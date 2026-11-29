@@ -1,0 +1,353 @@
+const icons = {
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect>',
+  bot: '<rect x="4" y="7" width="16" height="13" rx="3"></rect><path d="M12 3v4M8 13h.01M16 13h.01M8 17h8"></path>',
+  sliders: '<path d="M4 6h16M4 12h16M4 18h16M8 4v4M16 10v4M10 16v4"></path>',
+  wallet: '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H19a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 1 4 17.5z"></path><path d="M4 7h15M16 13h4"></path><circle cx="16" cy="13" r=".7" fill="currentColor" stroke="none"></circle>',
+  activity: '<path d="M3 12h4l2-7 4 14 2-7h6"></path>',
+  code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 4l-4 16"></path>',
+  shield: '<path d="M12 3 5 6v5c0 4.5 2.8 8 7 10 4.2-2 7-5.5 7-10V6z"></path><path d="m9 12 2 2 4-4"></path>',
+  bell: '<path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"></path>',
+  chevron: '<path d="m7 9 5 5 5-5"></path>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"></path>',
+  more: '<circle cx="5" cy="12" r="1" fill="currentColor" stroke="none"></circle><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"></circle><circle cx="19" cy="12" r="1" fill="currentColor" stroke="none"></circle>',
+  close: '<path d="m6 6 12 12M18 6 6 18"></path>',
+  check: '<path d="m5 12 4 4L19 6"></path>',
+  copy: '<rect x="8" y="8" width="11" height="11" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path>'
+};
+
+let robots = [
+  { id: 'atlas', name: 'Atlas', initials: 'AT', className: '', method: 'REST adapter · Verified', equity: '$4,280.40', allocation: '$4,000.00', pnl: '+$280.40', pnlPct: '+7.01%', status: 'Active', health: 'Healthy', limit: 'Weekly loss: 8%', color: 'amber' },
+  { id: 'kestrel', name: 'Kestrel', initials: 'KE', className: 'violet', method: 'Webhook · Verified', equity: '$2,915.70', allocation: '$3,000.00', pnl: '-$84.30', pnlPct: '-2.81%', status: 'Active', health: 'Healthy', limit: 'Exit-only at -5%', color: 'violet' },
+  { id: 'northstar', name: 'Northstar', initials: 'NS', className: 'teal', method: 'API example · Simulated', equity: '$1,860.20', allocation: '$2,000.00', pnl: '-$139.80', pnlPct: '-6.99%', status: 'Paused', health: 'Needs attention', limit: 'Manual pause', color: 'teal' }
+];
+
+const routeLabels = { landing: 'Landing', portfolio: 'Portfolio', robots: 'Robots', robot: 'Robot details', controls: 'Controls', funds: 'Funds', activity: 'Activity', developers: 'Developers' };
+let currentRoute = 'portfolio';
+let lastFocused;
+let dashboardSnapshot;
+let selectedRobotId = 'atlas';
+const DEMO_OWNER_KEY = 'demo_owner_key';
+const DEMO_ROBOT_KEYS = {
+  atlas: 'demo_atlas_key',
+  kestrel: 'demo_kestrel_key',
+  northstar: 'demo_northstar_key'
+};
+
+function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.grid}</svg>`; }
+function money(value) { return value; }
+function escapeHtml(value) { return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character])); }
+function demoStatus() {
+  const label = dashboardSnapshot ? `Local demo API connected · ${dashboardSnapshot.account.robotCount} isolated robots · no broadcast` : 'Representative UI · local demo API is loading';
+  return `<div class="mvp-status" role="status"><span class="status-dot teal"></span><strong>Demo mode</strong><span>${label}</span><button class="text-button" data-action="run-atlas-demo">Run Atlas demo order</button><button class="text-button" data-action="run-cross-robot-demo">Test cross-robot deny</button></div>`;
+}
+function shell(page, content) {
+  document.querySelector('#page-kicker').textContent = routeLabels[page] || 'Portfolio';
+  return `${demoStatus()}${content}`;
+}
+function button(label, action, kind = 'secondary', extra = '') {
+  return `<button class="button ${kind} ${extra}" data-action="${action}">${label}</button>`;
+}
+function robotAvatar(robot) { return `<span class="robot-avatar ${robot.className}">${robot.initials}</span>`; }
+function robotCard(robot) {
+  const negative = robot.pnl.startsWith('-');
+  const active = robot.active ?? robot.status === 'Active';
+  return `<article class="robot-card">
+    <div class="robot-card-header"><div class="robot-name">${robotAvatar(robot)}<div><h3>${robot.name}</h3><span class="robot-method">${robot.method}</span></div></div><span class="robot-status ${active ? 'active' : 'paused'}"><span class="status-dot ${active ? 'teal' : ''}"></span>${active ? 'Operating' : 'Paused'}</span></div>
+    <div class="robot-metric"><div><small class="kpi-label">Current equity</small><strong class="robot-equity">${robot.equity}</strong></div><span class="robot-pnl ${negative ? 'change-negative' : ''}">${robot.pnlPct}</span></div>
+    <div class="robot-details"><div class="detail-line"><span>Initial allocation</span><strong>${robot.allocation}</strong></div><div class="detail-line"><span>Connection health</span><strong class="${robot.health === 'Healthy' ? 'change-positive' : 'change-negative'}">${robot.health}</strong></div><div class="detail-line"><span>Restriction</span><strong>${robot.limit}</strong></div></div>
+    <div class="robot-actions"><button class="button small secondary" data-route="robot" data-robot="${robot.id}">View details</button>${active ? '<button class="button small ghost" data-action="pause-robot" data-robot="' + robot.id + '">Pause</button>' : '<button class="button small ghost" data-action="resume-robot" data-robot="' + robot.id + '">Resume</button>'}</div>
+  </article>`;
+}
+
+function renderLanding() {
+  return shell('landing', `<section class="hero">
+    <div><p class="eyebrow">Execution infrastructure for independent robots</p><h1>Multiple trading robots.<br><span>One portfolio.</span><br>Your rules.</h1><p class="hero-copy">Connect, fund, monitor, and control every robot from one calm operating layer on X Layer. Your strategies stay independent. Your capital stays yours.</p><div class="button-row">${button('Open portfolio', 'open-portfolio', 'primary')}<button class="button secondary" data-route="developers">Read developer docs <span class="icon">${icon('arrow')}</span></button></div><div class="hero-proof"><span><span class="status-dot teal"></span> X Layer ready</span><span><span class="status-dot"></span> Policy-aware execution</span><span><span class="status-dot" style="background:var(--violet);box-shadow:0 0 0 4px var(--violet-soft)"></span> Simulation preview</span></div></div>
+    <div class="hero-preview" aria-label="Simulated portfolio preview"><div class="preview-top"><strong>Portfolio overview</strong><span>● All systems healthy</span></div><div class="preview-balance"><small>Total portfolio equity · simulated</small><strong>$12,486.30</strong><span>+$612.80 · +5.16% this week</span></div><svg class="mini-chart" viewBox="0 0 420 92" preserveAspectRatio="none" role="img" aria-label="Simulated equity trend rising over seven days"><path d="M0 76 C36 70 54 73 78 61 S118 65 148 53 S196 59 220 43 S264 46 290 32 S330 39 356 19 S394 22 420 7" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/><path d="M0 92V76 C36 70 54 73 78 61 S118 65 148 53 S196 59 220 43 S264 46 290 32 S330 39 356 19 S394 22 420 7V92Z" fill="url(#miniFill)"/><defs><linearGradient id="miniFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f59e0b" stop-opacity=".18"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></linearGradient></defs></svg><div class="preview-rows">${robots.map(r => `<div class="preview-row">${robotAvatar(r)}<div><strong>${r.name}</strong><span>${r.status} · ${r.method.split(' · ')[0]}</span></div><b>${r.pnlPct}</b></div>`).join('')}</div></div>
+  </section><section class="split-section"><article class="proposition"><p class="eyebrow">For traders</p><h2>See every robot. Protect every allocation.</h2><p>Independent accounts, shared visibility, and policies that read like ordinary English. Pause one robot without touching the rest.</p><button class="text-button" data-route="portfolio">Explore the dashboard <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></button></article><article class="proposition violet"><p class="eyebrow">For developers</p><h2>Build the strategy. We'll handle the infrastructure.</h2><p>One restricted API for account data, order execution, status updates, and webhooks. No Solidity or RPC plumbing required in the robot.</p><button class="text-button" data-route="developers">Open quick start <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></button></article></section>`);
+}
+
+function renderPortfolio() {
+  return shell('portfolio', `<div class="page-header"><div><p class="eyebrow">Monday, 28 November 2026</p><h1>Good evening, Michael.</h1><p class="page-description">Your portfolio is balanced across three robot accounts. Atlas is leading the week while Northstar stays paused.</p><div class="simulation-note"><span class="status-dot"></span> Representative data — no live funds connected</div></div><div class="button-row">${button('Manage funds', 'open-funds', 'secondary')}${button('Connect robot', 'connect-robot', 'primary')}</div></div>
+    <section class="kpi-grid" aria-label="Portfolio summary"><article class="kpi-card"><div class="kpi-label">Total equity <span class="icon">${icon('activity')}</span></div><div class="kpi-value">$12,486.30</div><div class="kpi-foot"><span class="change-positive">+$612.80</span><span>+5.16% this week</span></div></article><article class="kpi-card"><div class="kpi-label">Allocated capital <span class="icon">${icon('grid')}</span></div><div class="kpi-value">$9,000.00</div><div class="kpi-foot"><span>72.1% of equity</span></div></article><article class="kpi-card"><div class="kpi-label">Available reserve <span class="icon">${icon('wallet')}</span></div><div class="kpi-value">$3,486.30</div><div class="kpi-foot"><span>Protected reserve on</span></div></article><article class="kpi-card"><div class="kpi-label">Policy decisions <span class="icon">${icon('shield')}</span></div><div class="kpi-value">42</div><div class="kpi-foot"><span class="change-positive">40 approved</span><span>2 rejected</span></div></article></section>
+    <section class="dashboard-grid"><article class="panel"><div class="panel-header"><div><h2>Equity history</h2><p class="panel-subtitle">Portfolio value · last 7 days · simulated snapshot</p></div><select class="select" aria-label="Equity history range"><option>7 days</option><option>30 days</option><option>90 days</option></select></div><div class="chart-wrap"><svg viewBox="0 0 700 230" role="img" aria-labelledby="equity-chart-title equity-chart-desc"><title id="equity-chart-title">Portfolio equity history</title><desc id="equity-chart-desc">Simulated equity rises from 11,690 dollars to 12,486 dollars over seven days.</desc><defs><linearGradient id="equity-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#f59e0b" stop-opacity=".2"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></linearGradient></defs><line class="chart-grid-line" x1="0" x2="700" y1="30" y2="30"/><line class="chart-grid-line" x1="0" x2="700" y1="90" y2="90"/><line class="chart-grid-line" x1="0" x2="700" y1="150" y2="150"/><path class="chart-area" d="M0 184 C45 177 70 167 112 172 S190 143 228 150 S295 120 338 129 S405 100 450 108 S510 70 557 83 S620 56 700 34 V220H0Z"/><path class="chart-line" d="M0 184 C45 177 70 167 112 172 S190 143 228 150 S295 120 338 129 S405 100 450 108 S510 70 557 83 S620 56 700 34"/><circle class="chart-point" cx="700" cy="34" r="5"/><text class="chart-label" x="0" y="224">Nov 22</text><text class="chart-label" x="224" y="224">Nov 24</text><text class="chart-label" x="450" y="224">Nov 26</text><text class="chart-label" x="660" y="224">Today</text></svg><div class="chart-legend"><span class="legend-line"></span><span>Portfolio equity</span><span class="legend-value">$12,486.30</span></div></div></article><article class="panel"><div class="panel-header"><div><h2>Policy events</h2><p class="panel-subtitle">Latest decisions affecting your robots</p></div><button class="text-button" data-route="controls">View controls</button></div><div class="policy-list"><div class="policy-event"><div><strong>Atlas order approved</strong><span>WOKB → USDC · 2.0% of robot equity</span></div><time>2m</time></div><div class="policy-event warning"><div><strong>Northstar remains paused</strong><span>Manual pause · no new orders accepted</span></div><time>1h</time></div><div class="policy-event rejected"><div><strong>Kestrel order rejected</strong><span>Weekly loss limit · exit-only mode</span></div><time>3h</time></div><div class="policy-event"><div><strong>Reserve protected</strong><span>Portfolio reserve stayed above 20%</span></div><time>Yesterday</time></div></div></article></section>
+    <div class="section-heading"><h2>Robot accounts</h2><button class="text-button" data-route="robots">View all robots <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></button></div><section class="robot-grid">${robots.map(robotCard).join('')}</section>
+    <div class="section-heading"><h2>Recent orders</h2><button class="text-button" data-route="activity">Open activity <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></button></div><section class="panel"><table class="order-table"><thead><tr><th>Order</th><th>Robot</th><th>Pair</th><th>Amount</th><th>Policy</th><th>Status</th></tr></thead><tbody><tr><td class="mono">ord_8F3A2</td><td><strong>Atlas</strong></td><td>WOKB / USDC</td><td>$84.20</td><td>Approved</td><td><span class="pill-status change-positive"><span class="status-dot teal"></span>Confirmed</span></td></tr><tr><td class="mono">ord_8F39C</td><td><strong>Kestrel</strong></td><td>USDC / xETH</td><td>$156.00</td><td>Weekly loss limit</td><td><span class="pill-status change-negative"><span class="status-dot" style="background:var(--coral)"></span>Rejected</span></td></tr><tr><td class="mono">ord_8F38A</td><td><strong>Atlas</strong></td><td>xBTC / USDC</td><td>$210.50</td><td>Approved</td><td><span class="pill-status" style="color:#fbd38d"><span class="status-dot"></span>Pending</span></td></tr></tbody></table></section>`);
+}
+
+function renderRobots() {
+  return shell('robots', `<div class="page-header"><div><p class="eyebrow">Capital stays independent</p><h1>Robot accounts</h1><p class="page-description">Each robot has its own allocation, controls, credentials, and operating state. The dashboard is simulated until a wallet is connected.</p></div><div class="button-row">${button('Connect robot', 'connect-robot', 'primary')}</div></div><section class="kpi-grid"><article class="kpi-card"><div class="kpi-label">Connected robots <span class="icon">${icon('bot')}</span></div><div class="kpi-value">3</div><div class="kpi-foot"><span>2 active · 1 paused</span></div></article><article class="kpi-card"><div class="kpi-label">Robot equity <span class="icon">${icon('activity')}</span></div><div class="kpi-value">$9,056.30</div><div class="kpi-foot"><span>72.5% of portfolio</span></div></article><article class="kpi-card"><div class="kpi-label">Healthy connections <span class="icon">${icon('shield')}</span></div><div class="kpi-value">2 / 3</div><div class="kpi-foot"><span class="change-negative">1 needs attention</span></div></article><article class="kpi-card"><div class="kpi-label">Scoped credentials <span class="icon">${icon('code')}</span></div><div class="kpi-value">3</div><div class="kpi-foot"><span>Last rotated 4d ago</span></div></article></section><div class="section-heading"><h2>All robots</h2><span class="panel-subtitle">Connection method and control state are always visible</span></div><section class="robot-grid">${robots.map(robotCard).join('')}</section>`);
+}
+
+function renderRobot() {
+  const robot = robots.find(candidate => candidate.id === selectedRobotId) || robots[0];
+  const robotActive = robot.active ?? robot.status === 'Active';
+  return shell('robot', `<div class="page-header"><div><button class="text-button" data-route="robots"><span class="icon" style="display:inline-flex;vertical-align:middle;transform:rotate(90deg)">${icon('chevron')}</span> Back to robots</button><div class="detail-hero" style="margin-top:18px">${robotAvatar(robot)}<div><h1>${robot.name}</h1><p>${robot.method} · local demo state</p></div><span class="robot-status ${robotActive ? 'active' : 'paused'}"><span class="status-dot ${robotActive ? 'teal' : ''}"></span>${robotActive ? 'Operating' : 'Paused'}</span></div></div><div class="button-row">${button(robotActive ? 'Pause robot' : 'Resume robot', robotActive ? 'pause-robot' : 'resume-robot', 'secondary', 'small')}${button('Move funds', 'open-funds', 'primary', 'small')}</div></div><section class="kpi-grid"><article class="kpi-card"><div class="kpi-label">Current equity</div><div class="kpi-value">${robot.equity}</div><div class="kpi-foot"><span class="${robot.pnl.startsWith('-') ? 'change-negative' : 'change-positive'}">${robot.pnl}</span><span>simulated snapshot</span></div></article><article class="kpi-card"><div class="kpi-label">Available balance</div><div class="kpi-value">${robot.equity}</div><div class="kpi-foot"><span>Demo API snapshot</span></div></article><article class="kpi-card"><div class="kpi-label">Initial allocation</div><div class="kpi-value">${robot.allocation}</div><div class="kpi-foot"><span>Reference: demo equity</span></div></article><article class="kpi-card"><div class="kpi-label">Max trade amount</div><div class="kpi-value">$${robot.controls?.maxTradeUsd?.toFixed(2) || '0.00'}</div><div class="kpi-foot"><span>0 means unlimited</span></div></article></section><section class="detail-layout" style="margin-top:14px"><article class="panel"><div class="panel-header"><div><h2>Holdings</h2><p class="panel-subtitle">No live balances are connected in demo mode.</p></div><span class="tag neutral">Simulated snapshot</span></div><table class="asset-table"><thead><tr><th>Asset</th><th>Balance</th><th>Value</th><th>Weight</th></tr></thead><tbody><tr><td><strong>USDC</strong></td><td>Demo balance</td><td>${robot.equity}</td><td>100%</td></tr></tbody></table></article><aside class="panel"><div class="panel-header"><div><h2>Account controls</h2><p class="panel-subtitle">Applied to ${robot.name} only</p></div></div><div class="metric-stack"><div class="mini-stat"><span>Allowed assets</span><strong>${robot.controls?.allowedAssets?.join(', ') || 'Not configured'}</strong></div><div class="mini-stat"><span>Exit mode</span><strong class="${robot.controls?.exitOnly ? 'change-negative' : 'change-positive'}">${robot.controls?.exitOnly ? 'Exit-only' : 'Normal'}</strong></div><div class="mini-stat"><span>Credential</span><strong class="mono">${robot.credentialId || 'demo scoped'}</strong></div></div><div class="button-row" style="margin-top:18px"><button class="button secondary" data-action="manage-controls">Manage controls</button><button class="button danger" data-action="revoke-robot" data-robot="${robot.id}">Revoke credential</button></div></aside></section><div class="section-heading"><h2>Recent order activity</h2><button class="text-button" data-route="activity">View all</button></div><section class="panel"><p class="panel-subtitle">Order history is available from the Activity page; rejection codes are shown there when present.</p></section>`);
+}
+
+function renderControlsLegacy() {
+  return shell('controls', `<div class="page-header"><div><p class="eyebrow">Plain-English financial policies</p><h1>Controls</h1><p class="page-description">Set boundaries for one robot, coordinate several, or protect the whole portfolio. Policies narrow permission; they never grant the executor more authority.</p></div><div class="button-row">${button('Add policy', 'add-policy', 'primary')}</div></div><section class="control-grid"><div class="control-column"><p class="eyebrow">Individual robot</p><article class="policy-card"><div class="policy-card-header"><div><h3>Atlas order size</h3><p>Keep every new order below 2% of current robot equity.</p></div><span class="tag positive">Active</span></div><div class="detail-line"><span>Reference value</span><strong>Current equity</strong></div><div class="detail-line"><span>Last evaluated</span><strong>2m ago</strong></div></article><article class="policy-card"><div class="policy-card-header"><div><h3>Kestrel loss guard</h3><p>When weekly losses reach 5%, allow exits and suspend new purchases.</p></div><span class="tag warning">Triggered</span></div><div class="detail-line"><span>Current state</span><strong class="change-negative">Exit-only</strong></div><div class="detail-line"><span>Week to date</span><strong>5.4% loss</strong></div></article></div><div class="control-column"><p class="eyebrow">Cross-robot</p><article class="policy-card priority"><div class="policy-card-header"><div><h3>Loss rotation</h3><p>When Atlas reaches its weekly loss limit, suspend new purchases and activate Kestrel.</p></div><span class="tag positive">Watching</span></div><div class="policy-flow"><span class="step">Atlas limit</span><span class="arrow">→</span><span class="step">Pause entries</span><span class="arrow">→</span><span class="step">Kestrel active</span></div></article><article class="policy-card"><div class="policy-card-header"><div><h3>Shared WOKB exposure</h3><p>Keep combined WOKB exposure under 35% across Atlas and Northstar.</p></div><span class="tag positive">Active</span></div><div class="detail-line"><span>Current exposure</span><strong>18.4%</strong></div><div class="detail-line"><span>Remaining headroom</span><strong class="change-positive">16.6%</strong></div></article></div><div class="control-column"><p class="eyebrow">Portfolio</p><article class="policy-card"><div class="policy-card-header"><div><h3>Protected reserve</h3><p>Keep at least 20% of total equity unallocated and withdrawable.</p></div><span class="tag positive">Active</span></div><div class="detail-line"><span>Current reserve</span><strong>$3,486.30 · 27.9%</strong></div><div class="detail-line"><span>Policy priority</span><strong>Global</strong></div></article><article class="policy-card"><div class="policy-card-header"><div><h3>Emergency pause</h3><p>Stop new entries across every robot. Risk-reducing exits remain available.</p></div><span class="tag neutral">Off</span></div><button class="button danger small" data-action="emergency-pause" style="margin-top:14px">Pause all entries</button></article></div></section><section class="panel" style="margin-top:34px"><div class="panel-header"><div><h2>How a decision is made</h2><p class="panel-subtitle">Security and global restrictions sit above robot preferences</p></div><span class="tag neutral">Priority order</span></div><div class="policy-flow" style="font-size:12px"><span class="step">Security</span><span class="arrow">→</span><span class="step">Portfolio</span><span class="arrow">→</span><span class="step">Cross-robot</span><span class="arrow">→</span><span class="step">Robot</span><span class="arrow">→</span><span class="step">Execution</span></div></section>`);
+}
+
+function renderFunds() {
+  return shell('funds', `<div class="page-header"><div><p class="eyebrow">Capital movement</p><h1>Funds</h1><p class="page-description">Keep a reserve, allocate independently, and see the consequence of every change before your wallet is asked to confirm.</p></div><div class="button-row">${button('Deposit', 'deposit-funds', 'secondary')}${button('Withdraw', 'withdraw-funds', 'primary')}</div></div><section class="funds-layout"><article class="reserve-card"><div><p class="eyebrow">Protected reserve</p><div class="kpi-value">$3,486.30</div><p>27.9% of portfolio equity is unallocated and available for future allocation or withdrawal.</p></div><div class="button-row">${button('Allocate capital', 'allocate-funds', 'primary', 'small')}${button('Move between robots', 'transfer-funds', 'ghost', 'small')}</div></article><article class="panel"><div class="panel-header"><div><h2>Allocation map</h2><p class="panel-subtitle">$9,000.00 allocated across three independent vaults</p></div><span class="tag positive">Within reserve policy</span></div><div class="allocation-list"><div class="allocation-row"><div>${robotAvatar(robots[0])}<div><label>Atlas</label><small>Active · $4,000 allocation</small></div></div><strong>44.4%</strong><div class="allocation-bar"><span style="width:44.4%"></span></div></div><div class="allocation-row"><div>${robotAvatar(robots[1])}<div><label>Kestrel</label><small>Active · $3,000 allocation</small></div></div><strong>33.3%</strong><div class="allocation-bar"><span style="width:33.3%;background:var(--violet)"></span></div></div><div class="allocation-row"><div>${robotAvatar(robots[2])}<div><label>Northstar</label><small>Paused · $2,000 allocation</small></div></div><strong>22.2%</strong><div class="allocation-bar"><span style="width:22.2%;background:var(--teal)"></span></div></div></div></article></section><div class="section-heading"><h2>Recent capital events</h2></div><section class="panel"><table class="order-table"><thead><tr><th>Event</th><th>Amount</th><th>From</th><th>To</th><th>State</th></tr></thead><tbody><tr><td><strong>Allocation</strong><br><span class="mono">Nov 27 · 09:42</span></td><td>$500.00</td><td>Reserve</td><td>Atlas</td><td><span class="pill-status change-positive"><span class="status-dot teal"></span>Confirmed</span></td></tr><tr><td><strong>Withdrawal</strong><br><span class="mono">Nov 24 · 16:18</span></td><td>$250.00</td><td>Reserve</td><td>Wallet</td><td><span class="pill-status change-positive"><span class="status-dot teal"></span>Confirmed</span></td></tr></tbody></table></section>`);
+}
+
+function renderActivity() {
+  const orders = dashboardSnapshot?.orders || [];
+  const rows = orders.length ? orders.map(order => {
+    const robot = robots.find(candidate => `robot_${candidate.id}` === order.robotId);
+    const rejected = order.status === 'rejected';
+    const description = rejected ? `Request rejected${order.rejectionCode ? ` · ${order.rejectionCode}` : ''}` : `${order.side} ${order.asset} request accepted in demo mode`;
+    return `<tr><td>${new Date(order.receivedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td><td><span class="tag ${rejected ? '' : 'positive'}">Order</span></td><td><strong>${robot?.name || order.robotId}</strong></td><td>${description}</td><td><span class="pill-status ${rejected ? 'change-negative' : 'change-positive'}"><span class="status-dot ${rejected ? '' : 'teal'}"></span>${order.status}</span></td><td class="mono">${order.id}</td></tr>`;
+  }).join('') : '<tr><td colspan="6">No demo orders yet. Run one of the explicitly labelled demo requests above or use the developer example.</td></tr>';
+  return shell('activity', `<div class="page-header"><div><p class="eyebrow">One audit trail</p><h1>Activity</h1><p class="page-description">Orders and policy decisions from the local demo snapshot. Rejected orders show their machine-readable reason.</p></div><div class="simulation-note" style="margin-top:0"><span class="status-dot"></span> Simulated only · no blockchain transaction status</div></div><section class="panel"><div class="activity-filters"><button class="filter-button active">All activity</button><button class="filter-button">Orders</button><button class="filter-button">Rejected</button><button class="filter-button">Policy events</button><button class="filter-button">Capital</button><button class="filter-button">Pending</button></div><table class="order-table"><thead><tr><th>Time</th><th>Type</th><th>Robot / scope</th><th>What happened</th><th>Status</th><th>Reference</th></tr></thead><tbody>${rows}</tbody></table></section>`);
+}
+
+function renderDevelopers() {
+  return shell('developers', `<div class="page-header"><div><p class="eyebrow">Infrastructure for strategy builders</p><h1>Developers</h1><p class="page-description">One scoped API for account data, policy-aware order execution, status, and webhooks. Your robot should not need to know Solidity, TapeOut, or X Layer RPC details.</p></div><div class="button-row">${button('Create sandbox key', 'create-key', 'primary')}</div></div><section class="developer-grid"><article class="panel"><div class="panel-header"><div><h2>Quick start</h2><p class="panel-subtitle">From first request to confirmed order</p></div><span class="tag neutral">Sandbox</span></div><div class="step-list"><div class="step"><span class="step-number">1</span><div><strong>Create a scoped credential</strong><p>One credential maps to one robot account. Rotate or revoke it at any time.</p></div></div><div class="step"><span class="step-number">2</span><div><strong>Read account equity</strong><p>Use the account endpoints to size orders from the correct robot equity.</p></div></div><div class="step"><span class="step-number">3</span><div><strong>Submit with an idempotency key</strong><p>Send asset, side, amount, slippage, expiry, and your external reference.</p></div></div><div class="step"><span class="step-number">4</span><div><strong>Receive the final result</strong><p>Poll status or listen for a signed webhook. Confirmation is never implied by acknowledgement.</p></div></div></div></article><article class="panel"><div class="panel-header"><div><h2>Core endpoints</h2><p class="panel-subtitle">Base URL · <span class="mono">https://api.octogate.dev/v1</span></p></div><button class="copy-button" data-action="copy-base-url">Copy base URL</button></div><div class="endpoint-list"><div class="endpoint-card"><span class="method">GET</span><div><strong>/account</strong><span>Robot identity, equity, permissions, and status</span></div><button class="copy-button" data-action="copy-endpoint" data-copy="GET /v1/account">Copy</button></div><div class="endpoint-card"><span class="method">GET</span><div><strong>/account/balances</strong><span>Available cash and token balances</span></div><button class="copy-button" data-action="copy-endpoint" data-copy="GET /v1/account/balances">Copy</button></div><div class="endpoint-card"><span class="method" style="color:var(--amber)">POST</span><div><strong>/orders</strong><span>Submit a validated, policy-aware order</span></div><button class="copy-button" data-action="copy-endpoint" data-copy="POST /v1/orders">Copy</button></div><div class="endpoint-card"><span class="method">GET</span><div><strong>/orders/:orderId</strong><span>Track the durable order lifecycle</span></div><button class="copy-button" data-action="copy-endpoint" data-copy="GET /v1/orders/:orderId">Copy</button></div></div><pre class="code-block"><span class="comment"># simulated sandbox request</span>
+curl https://api.octogate.dev/v1/orders \
+  -H <span class="string">"Authorization: Bearer $OCTOGATE_KEY"</span> \
+  -H <span class="string">"Idempotency-Key: atlas-20261128-001"</span> \
+  -d '{
+    <span class="key">"asset"</span>: <span class="string">"WOKB"</span>, <span class="key">"side"</span>: <span class="string">"buy"</span>,
+    <span class="key">"quoteAmount"</span>: <span class="string">"84.20"</span>, <span class="key">"slippageBps"</span>: <span class="string">"50"</span>,
+    <span class="key">"expiry"</span>: <span class="string">"2026-11-28T23:00:00Z"</span>
+  }'</pre></article></section>`);
+}
+
+// Functional demo control editor. Values are persisted by the local API and
+// deliberately marked demo-only; production authentication will be wallet/user scoped.
+function renderControls() {
+  const snapshot = dashboardSnapshot || { controls: { portfolio: { maxTradeUsd: 0, reserveFloorUsd: 0 }, robots: [], crossRobot: [] } };
+  const configured = snapshot.controls || { portfolio: { maxTradeUsd: 0, reserveFloorUsd: 0 }, robots: [], crossRobot: [] };
+  const robotForms = configured.robots.map(robot => `<article class="policy-card">
+    <div class="policy-card-header"><div><h3>${robot.name} · individual controls</h3><p>Only ${robot.name}'s scoped account is affected.</p></div><span class="tag positive">Persistent demo state</span></div>
+    <form class="control-form" data-control-form="robot" data-robot-id="${robot.id}">
+      <div class="form-grid"><label>Max trade USD<input name="maxTradeUsd" type="number" min="0" step="0.01" value="${robot.controls.maxTradeUsd}"></label><label>Reserve floor USD<input name="reserveFloorUsd" type="number" min="0" step="0.01" value="${robot.controls.reserveFloorUsd}"></label><label>Daily loss cap USD<input name="maxDailyLossUsd" type="number" min="0" step="0.01" value="${robot.controls.maxDailyLossUsd}"></label></div>
+      <label class="check-row"><input name="exitOnly" type="checkbox" ${robot.controls.exitOnly ? 'checked' : ''}> Exit-only mode</label>
+      <label>Allowed assets (comma separated)<input name="allowedAssets" value="${robot.controls.allowedAssets.join(', ')}"></label><button class="button small secondary" type="submit">Save ${robot.name} controls</button>
+    </form></article>`).join('');
+  const cross = configured.crossRobot[0] || { sourceRobotId: configured.robots[0]?.id || '', targetRobotId: configured.robots[1]?.id || '', enabled: false, reason: '' };
+  const robotOptions = configured.robots.map(robot => `<option value="${robot.id}">${robot.name}</option>`).join('');
+  return shell('controls', `<div class="page-header"><div><p class="eyebrow">Plain-English financial policies</p><h1>Controls</h1><p class="page-description">Define individual, cross-robot, and portfolio-wide financial boundaries. Every save below is durable demo state and never broadcasts a transaction.</p></div><span class="tag neutral">Demo owner controls</span></div>
+    <section class="control-grid"><div class="control-column"><p class="eyebrow">Portfolio-wide</p><article class="policy-card priority"><div class="policy-card-header"><div><h3>Protected reserve and order ceiling</h3><p>These constraints apply before a robot-specific permission is considered.</p></div><span class="tag positive">Active</span></div><form class="control-form" data-control-form="portfolio"><label>Max trade USD (0 = unlimited)<input name="maxTradeUsd" type="number" min="0" step="0.01" value="${configured.portfolio.maxTradeUsd}"></label><label>Protected reserve USD<input name="reserveFloorUsd" type="number" min="0" step="0.01" value="${configured.portfolio.reserveFloorUsd}"></label><button class="button small primary" type="submit">Save portfolio controls</button></form></article></div><div class="control-column"><p class="eyebrow">Cross-robot</p><article class="policy-card"><div class="policy-card-header"><div><h3>Independent robot coordination</h3><p>An active source robot can deny new entries for the selected target without changing any other robot.</p></div><span class="tag positive">Configurable</span></div><form class="control-form" data-control-form="cross"><label>Source robot<select name="sourceRobotId">${robotOptions}</select></label><label>Target robot<select name="targetRobotId">${robotOptions}</select></label><label>Reason<input name="reason" maxlength="240" value="${escapeHtml(cross.reason || '')}"></label><label class="check-row"><input name="enabled" type="checkbox" ${cross.enabled ? 'checked' : ''}> Enforce while source is active</label><button class="button small secondary" type="submit">Save cross-robot rule</button></form></article></div></section><section class="control-grid">${robotForms}</section><section class="panel" style="margin-top:34px"><div class="panel-header"><div><h2>Decision order</h2><p class="panel-subtitle">Security and portfolio restrictions remain above robot preferences</p></div><span class="tag neutral">No broadcast</span></div><div class="policy-flow" style="font-size:12px"><span class="step">Security</span><span class="arrow">→</span><span class="step">Portfolio</span><span class="arrow">→</span><span class="step">Cross-robot</span><span class="arrow">→</span><span class="step">Robot</span><span class="arrow">→</span><span class="step">Execution</span></div></section>`);
+}
+
+function usd(value) { return `$${Number(value || 0).toFixed(2)}`; }
+function robotName(robotId) { return robots.find(robot => robot.id === String(robotId).replace('robot_', ''))?.name || robotId; }
+function liveOrderRows(orders) {
+  if (!orders.length) return '<tr><td colspan="6">No demo orders yet. Run an explicitly labelled demo request or use the developer example.</td></tr>';
+  return orders.map(order => {
+    const rejected = order.status === 'rejected';
+    const reason = order.rejectionCode ? `Rejected · ${order.rejectionCode}` : 'Allowed · simulated';
+    return `<tr><td class="mono">${order.id}</td><td><strong>${robotName(order.robotId)}</strong></td><td>${order.asset}</td><td>${usd(order.quoteAmount ?? order.quantity)}</td><td>${reason}</td><td><span class="pill-status ${rejected ? 'change-negative' : 'change-positive'}"><span class="status-dot ${rejected ? '' : 'teal'}"></span>${rejected ? 'Rejected · simulated' : 'Confirmed · simulated'}</span></td></tr>`;
+  }).join('');
+}
+function renderPortfolioLive() {
+  const account = dashboardSnapshot?.account || { equityUsd: 0, availableUsd: 0, pnlUsd: 0, robotCount: robots.length };
+  const orders = dashboardSnapshot?.orders || [];
+  const activeCount = robots.filter(robot => robot.active ?? robot.status === 'Active').length;
+  return shell('portfolio', `<div class="page-header"><div><p class="eyebrow">Local demo snapshot</p><h1>Portfolio overview</h1><p class="page-description">${account.robotCount} isolated robot accounts with independent credentials and policy controls.</p><div class="simulation-note"><span class="status-dot"></span> Simulated data · no live funds connected · no broadcast</div></div><div class="button-row">${button('Preview funds', 'open-funds', 'secondary')}${button('Preview robot connection', 'connect-robot', 'primary')}</div></div><section class="kpi-grid" aria-label="Portfolio summary"><article class="kpi-card"><div class="kpi-label">Robot equity</div><div class="kpi-value">${usd(account.equityUsd)}</div><div class="kpi-foot"><span>${account.robotCount} isolated accounts</span></div></article><article class="kpi-card"><div class="kpi-label">Available demo reserve</div><div class="kpi-value">${usd(account.availableUsd)}</div><div class="kpi-foot"><span>No wallet balance connected</span></div></article><article class="kpi-card"><div class="kpi-label">P&amp;L snapshot</div><div class="kpi-value">${usd(account.pnlUsd)}</div><div class="kpi-foot"><span>Reference: local demo state</span></div></article><article class="kpi-card"><div class="kpi-label">Operating robots</div><div class="kpi-value">${activeCount} / ${robots.length}</div><div class="kpi-foot"><span>Pause state is owner-scoped</span></div></article></section><section class="dashboard-grid"><article class="panel"><div class="panel-header"><div><h2>Equity history</h2><p class="panel-subtitle">Unavailable in the local demo snapshot</p></div><span class="tag neutral">No fabricated chart</span></div><p class="empty-state">The MVP API stores the current account snapshot and order history. A production PostgreSQL equity series will populate this chart after reconciled balances are available.</p></article><article class="panel"><div class="panel-header"><div><h2>Policy state</h2><p class="panel-subtitle">Current operating boundary</p></div><span class="tag positive">${dashboardSnapshot?.policy?.circuit ? `Circuit ${dashboardSnapshot.policy.circuitId}` : 'Demo controls'}</span></div><div class="policy-list"><div class="policy-event"><div><strong>Scoped credentials</strong><span>Each robot can read and submit only within its own account.</span></div></div><div class="policy-event warning"><div><strong>Cross-robot rule</strong><span>Configured rules can change the target robot's entry permission.</span></div></div><div class="policy-event rejected"><div><strong>Testnet boundary</strong><span>Testnet policy is synthetic; live TapeOut is proven only on the mainnet fork.</span></div></div></div></article></section><div class="section-heading"><h2>Robot accounts</h2><button class="text-button" data-route="robots">View all robots <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></button></div><section class="robot-grid">${robots.map(robotCard).join('')}</section><div class="section-heading"><h2>Recent orders</h2><button class="text-button" data-route="activity">Open activity <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></button></div><section class="panel"><table class="order-table"><thead><tr><th>Order</th><th>Robot</th><th>Asset</th><th>Amount</th><th>Decision</th><th>Status</th></tr></thead><tbody>${liveOrderRows(orders)}</tbody></table></section>`);
+}
+function renderRobotsLive() {
+  const activeCount = robots.filter(robot => robot.active ?? robot.status === 'Active').length;
+  const equity = robots.reduce((sum, robot) => sum + Number(String(robot.equity).replace(/[$,]/g, '') || 0), 0);
+  return shell('robots', `<div class="page-header"><div><p class="eyebrow">Capital stays independent</p><h1>Robot accounts</h1><p class="page-description">Each robot has its own allocation, controls, credential scope, and operating state.</p><div class="simulation-note"><span class="status-dot"></span> Demo API snapshot · no live funds connected</div></div><div class="button-row">${button('Preview robot connection', 'connect-robot', 'primary')}</div></div><section class="kpi-grid"><article class="kpi-card"><div class="kpi-label">Connected robots</div><div class="kpi-value">${robots.length}</div><div class="kpi-foot"><span>${activeCount} operating · ${robots.length - activeCount} paused</span></div></article><article class="kpi-card"><div class="kpi-label">Robot equity</div><div class="kpi-value">${usd(equity)}</div><div class="kpi-foot"><span>Simulated account snapshots</span></div></article><article class="kpi-card"><div class="kpi-label">Connection health</div><div class="kpi-value">${robots.filter(robot => robot.health === 'Healthy').length} / ${robots.length}</div><div class="kpi-foot"><span>Demo adapter status</span></div></article><article class="kpi-card"><div class="kpi-label">Scoped credentials</div><div class="kpi-value">${robots.length}</div><div class="kpi-foot"><span>Revoke per robot</span></div></article></section><div class="section-heading"><h2>All robots</h2><span class="panel-subtitle">Operating state and restriction are always visible</span></div><section class="robot-grid">${robots.map(robotCard).join('')}</section>`);
+}
+function renderFundsLive() {
+  const available = dashboardSnapshot?.account?.availableUsd || 0;
+  return shell('funds', `<div class="page-header"><div><p class="eyebrow">Capital movement</p><h1>Funds</h1><p class="page-description">Review the source, destination, and consequence of a capital movement. Wallet actions are not connected in this demo.</p><div class="simulation-note"><span class="status-dot"></span> Preview only · no wallet request or balance change</div></div><div class="button-row">${button('Preview deposit', 'deposit-funds', 'secondary')}${button('Preview withdrawal', 'withdraw-funds', 'primary')}</div></div><section class="funds-layout"><article class="reserve-card"><div><p class="eyebrow">Available demo reserve</p><div class="kpi-value">${usd(available)}</div><p>Shown from the local API snapshot. This is not a wallet balance and cannot be withdrawn from this screen.</p></div><div class="button-row">${button('Preview allocation', 'allocate-funds', 'primary', 'small')}${button('Preview transfer', 'transfer-funds', 'ghost', 'small')}</div></article><article class="panel"><div class="panel-header"><div><h2>Allocation map</h2><p class="panel-subtitle">Independent demo account snapshots</p></div><span class="tag neutral">No on-chain balances</span></div><div class="allocation-list">${robots.map(robot => `<div class="allocation-row"><div>${robotAvatar(robot)}<div><label>${robot.name}</label><small>${robot.active ? 'Operating' : 'Paused'} · ${robot.equity} demo equity</small></div></div><strong>${robot.equity}</strong><div class="allocation-bar"><span style="width:100%"></span></div></div>`).join('')}</div></article></section><div class="section-heading"><h2>Capital events</h2></div><section class="panel"><p class="empty-state">No deposit, allocation, transfer, or withdrawal has been broadcast. The preview modal explains what a future wallet confirmation must contain.</p></section>`);
+}
+
+function renderRoute() {
+  const views = { landing: renderLanding, portfolio: renderPortfolioLive, robots: renderRobotsLive, robot: renderRobot, controls: renderControls, funds: renderFundsLive, activity: renderActivity, developers: renderDevelopers };
+  document.querySelector('#app-view').innerHTML = views[currentRoute]();
+  document.querySelectorAll('[data-icon]').forEach(node => { node.innerHTML = icon(node.dataset.icon); });
+  if (currentRoute === 'developers') {
+    const credentialButton = document.querySelector('[data-action="create-key"]');
+    if (credentialButton) credentialButton.textContent = 'View credential scope';
+    const quickStartSubtitle = document.querySelector('.developer-grid .panel .panel-subtitle');
+    if (quickStartSubtitle) quickStartSubtitle.textContent = 'From first request to recorded demo result';
+    const quickStartBadge = document.querySelector('.developer-grid .panel .tag.neutral');
+    if (quickStartBadge) quickStartBadge.textContent = 'Demo only';
+    const firstStep = document.querySelector('.developer-grid .step strong');
+    if (firstStep) firstStep.textContent = 'Use a scoped credential example';
+  }
+  updateNav();
+  document.querySelector('#app-view').focus({ preventScroll: true });
+}
+
+function updateNav() {
+  document.querySelectorAll('[data-route]').forEach(node => node.classList.toggle('active', node.dataset.route === currentRoute || (currentRoute === 'robot' && node.dataset.route === 'robots')));
+  document.querySelectorAll('.nav-item, .mobile-nav-item').forEach(node => { if (node.dataset.route === currentRoute || (currentRoute === 'robot' && node.dataset.route === 'robots')) node.setAttribute('aria-current', 'page'); else node.removeAttribute('aria-current'); });
+}
+
+function navigate(route) { currentRoute = route; renderRoute(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+
+function openModal({ title, description = '', body = '', actions = '', onOpen } = {}) {
+  lastFocused = document.activeElement;
+  const root = document.querySelector('#modal-root');
+  root.innerHTML = `<div class="modal-backdrop" data-action="backdrop-close"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-description"><div class="modal-header"><div><h2 id="modal-title">${title}</h2>${description ? `<p id="modal-description">${description}</p>` : ''}</div><button class="close-button" data-action="close-modal" aria-label="Close dialog"><span class="icon">${icon('close')}</span></button></div>${body}${actions ? `<div class="modal-actions">${actions}</div>` : ''}</section></div>`;
+  document.body.classList.add('modal-open');
+  root.querySelector('[data-action="close-modal"]').focus();
+  root.onclick = modalClick;
+  if (onOpen) onOpen(root);
+}
+function closeModal() { document.querySelector('#modal-root').innerHTML = ''; document.body.classList.remove('modal-open'); if (lastFocused && document.body.contains(lastFocused)) lastFocused.focus(); }
+function modalClick(event) { if (event.target.classList.contains('modal-backdrop')) closeModal(); }
+function openConnectionModal() {
+  openModal({ title: 'Preview a robot connection', description: 'This local demo shows the intended connection flow. It does not create an account, credential, or vault.', body: `<div class="form-stack"><div class="field"><label for="robot-name">Robot name</label><input id="robot-name" value="New strategy" /></div><div class="field"><label for="connection-method">Connection method</label><select id="connection-method"><option>REST adapter · Example</option><option>Webhook · Example</option><option>Custom adapter · Review required</option></select><p class="field-help">These are interface examples, not verified live integrations.</p></div><div class="confirmation-box"><strong>Demo boundary</strong><p>The three seeded robots already have separate demo credentials. A production flow must create the account, display recovery information, and issue a scoped credential only after wallet authorization.</p></div></div>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" data-action="finish-connect">Close preview</button>` });
+}
+function openFundsModal(kind = 'allocate') {
+  const copy = kind === 'withdraw' ? { title: 'Preview a withdrawal', action: 'Close preview', label: 'Amount to withdraw', hint: 'A real withdrawal would reduce the selected vault or reserve and return funds to a user-controlled wallet.' } : kind === 'deposit' ? { title: 'Preview a deposit', action: 'Close preview', label: 'Amount to deposit', hint: 'A real deposit would require an explicit wallet signature and a confirmed receipt.' } : kind === 'transfer' ? { title: 'Preview a capital move', action: 'Close preview', label: 'Amount to move', hint: 'A real allocation change would identify both source and destination vaults before confirmation.' } : { title: 'Preview an allocation', action: 'Close preview', label: 'Amount to allocate', hint: 'A real allocation would move capital from reserve to the selected robot vault after wallet confirmation.' };
+  openModal({ title: copy.title, description: 'Demo preview — no wallet request is sent and no balance changes.', body: `<div class="form-stack"><div class="field"><label for="fund-amount">${copy.label}</label><input id="fund-amount" inputmode="decimal" value="500.00" /></div><div class="field"><label for="fund-destination">${kind === 'withdraw' || kind === 'deposit' ? 'Wallet' : 'Destination robot'}</label><select id="fund-destination"><option>${kind === 'withdraw' || kind === 'deposit' ? '0x18...4A2F · simulated owner wallet' : 'Atlas · simulated robot vault'}</option><option>${kind === 'withdraw' || kind === 'deposit' ? 'Use another wallet · unavailable in demo' : 'Kestrel · simulated robot vault'}</option></select></div><div class="confirmation-box"><strong>What is not happening</strong><p>${copy.hint} This interface does not submit a transaction, change contract state, or claim a successful transfer.</p></div></div>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" data-action="preview-confirm">${copy.action}</button>` });
+}
+function openMoreMenu() {
+  openModal({ title: 'More workspace pages', description: 'Open a page from the mobile workspace.', body: `<div class="more-links"><button data-route="activity"><span class="icon">${icon('activity')}</span>Activity</button><button data-route="developers"><span class="icon">${icon('code')}</span>Developers</button><button data-route="landing"><span class="icon">${icon('grid')}</span>Public landing page</button></div>` });
+}
+function showToast(title, message) { const region = document.querySelector('#toast-region'); const toast = document.createElement('div'); toast.className = 'toast'; toast.innerHTML = `<span class="icon">${icon('check')}</span><div><strong>${title}</strong><span>${message}</span></div>`; region.appendChild(toast); setTimeout(() => toast.remove(), 3800); }
+function copyText(value) { if (navigator.clipboard) navigator.clipboard.writeText(value).then(() => showToast('Copied to clipboard', value)); else showToast('Copy unavailable', value); }
+
+function applyDashboard(snapshot) {
+  dashboardSnapshot = snapshot;
+  robots = snapshot.robots.map((robot, index) => ({
+    id: robot.id.replace('robot_', ''),
+    name: robot.name,
+    initials: robot.name.slice(0, 2).toUpperCase(),
+    className: index === 1 ? 'violet' : index === 2 ? 'teal' : '',
+    method: 'Demo API · Scoped',
+    equity: `$${robot.equityUsd.toFixed(2)}`,
+    allocation: `$${robot.equityUsd.toFixed(2)}`,
+    pnl: `${robot.pnlUsd >= 0 ? '+' : '-'}$${Math.abs(robot.pnlUsd).toFixed(2)}`,
+    pnlPct: `${robot.pnlPercent >= 0 ? '+' : ''}${robot.pnlPercent.toFixed(2)}%`,
+    active: robot.active === true,
+    status: robot.active === true ? 'Active' : 'Paused',
+    health: 'Healthy',
+    limit: `Max trade: $${robot.maxTradeUsd.toFixed(2)}`,
+    color: index === 1 ? 'violet' : index === 2 ? 'teal' : 'amber',
+    credentialId: robot.credentialId,
+    controls: robot.controls
+  }));
+  renderRoute();
+}
+
+async function hydrateDemoDashboard() {
+  try {
+    const response = await fetch('/v1/dashboard');
+    if (!response.ok) return;
+    applyDashboard(await response.json());
+  } catch (_error) {
+    // Opening prototype/index.html directly keeps the intentionally simulated fallback.
+  }
+}
+
+async function runDemoOrder(key, idempotencyKey) {
+  const response = await fetch('/v1/orders', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
+    body: JSON.stringify({ asset: 'USDC', side: 'buy', quoteAmount: 0.05, slippageBps: 50, expiry: '2099-01-01T00:00:00Z', provider: 'demo' })
+  });
+  const payload = await response.json();
+  if (!response.ok) throw new Error(payload.error?.message || 'Demo order failed');
+  return payload;
+}
+
+document.addEventListener('click', event => {
+  const routeNode = event.target.closest('[data-route]');
+  if (routeNode) { event.preventDefault(); closeModal(); if (routeNode.dataset.robot) selectedRobotId = routeNode.dataset.robot; navigate(routeNode.dataset.route); return; }
+  const actionNode = event.target.closest('[data-action]');
+  if (!actionNode) return;
+  const action = actionNode.dataset.action;
+  if (action === 'close-modal' || action === 'backdrop-close') { if (action === 'backdrop-close' && !event.target.classList.contains('modal-backdrop')) return; closeModal(); }
+  if (action === 'connect-wallet') { showToast('Wallet connection is simulated', 'Connect an EIP-1193 wallet after the architecture proof.'); }
+  if (action === 'connect-robot') openConnectionModal();
+  if (action === 'open-portfolio') navigate('portfolio');
+  if (action === 'open-funds') navigate('funds');
+  if (action === 'deposit-funds') openFundsModal('deposit');
+  if (action === 'withdraw-funds') openFundsModal('withdraw');
+  if (action === 'allocate-funds') openFundsModal('allocate');
+  if (action === 'transfer-funds') openFundsModal('transfer');
+  if (action === 'preview-confirm') { closeModal(); showToast('Preview closed', 'No wallet request, balance change, or transaction was created.'); }
+  if (action === 'finish-connect') { closeModal(); showToast('Connection preview closed', 'The local demo does not create a robot or credential.'); }
+  if (action === 'pause-robot' || action === 'resume-robot') {
+    const robotId = actionNode.dataset.robot || selectedRobotId;
+    const robot = robots.find(candidate => candidate.id === robotId);
+    const nextActive = action === 'resume-robot';
+    openModal({ title: nextActive ? `Resume ${robot?.name || 'robot'}?` : `Pause ${robot?.name || 'robot'}?`, description: nextActive ? 'New entries will be evaluated again.' : 'New entries will be rejected while the robot is paused. Risk-reducing exits remain available.', body: `<div class="confirmation-box"><strong>${robot?.name || 'Robot'} remains isolated</strong><p>This changes only the local persisted demo operating state. It does not move funds or cancel a pending transaction.</p></div>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" data-action="set-robot-active" data-robot="${robotId}" data-active="${nextActive}">${nextActive ? 'Resume robot' : 'Pause robot'}</button>` });
+  }
+  if (action === 'set-robot-active') {
+    fetch(`/v1/demo/robots/robot_${actionNode.dataset.robot}/active`, { method: 'POST', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ active: actionNode.dataset.active === 'true' }) })
+      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'Operating state was not changed'); return payload; })
+      .then(() => { closeModal(); return hydrateDemoDashboard(); })
+      .then(() => showToast('Operating state updated', 'The local persisted demo state was updated.'))
+      .catch(error => showToast('Operating state not changed', error.message));
+  }
+  if (action === 'revoke-robot') {
+    const robotId = actionNode.dataset.robot || selectedRobotId;
+    const robot = robots.find(candidate => candidate.id === robotId);
+    openModal({ title: `Revoke ${robot?.name || 'robot'} credential?`, description: 'This local demo action is durable and can only be reversed by creating a new credential in a production flow.', body: `<div class="confirmation-box"><strong>Future requests will be rejected</strong><p>No funds move and no contract transaction is sent. Existing on-chain vault ownership is unchanged.</p></div>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button danger" data-action="confirm-revoke" data-robot="${robotId}">Revoke credential</button>` });
+  }
+  if (action === 'confirm-revoke') {
+    const robotId = actionNode.dataset.robot || selectedRobotId;
+    const robot = robots.find(candidate => candidate.id === robotId);
+    fetch(`/v1/credentials/${robot?.credentialId || ''}/revoke`, { method: 'POST', headers: { Authorization: `Bearer ${DEMO_ROBOT_KEYS[robotId] || ''}` } })
+      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'Credential was not revoked'); return payload; })
+      .then(() => { closeModal(); return hydrateDemoDashboard(); })
+      .then(() => showToast('Credential revoked', `${robot?.name || 'Robot'} can no longer submit demo requests.`))
+      .catch(error => showToast('Credential not revoked', error.message));
+  }
+  if (action === 'manage-controls' || action === 'add-policy') { navigate('controls'); }
+  if (action === 'emergency-pause') showToast('Portfolio pause unavailable', 'The local demo exposes robot-level state only; no portfolio transaction or pause was sent.');
+  if (action === 'create-key') showToast('Credential preview only', 'The local demo does not mint credentials. Existing examples are scoped to one seeded robot each.');
+  if (action === 'copy-base-url') copyText('https://api.octogate.dev/v1');
+  if (action === 'copy-endpoint') copyText(actionNode.dataset.copy || '');
+  if (action === 'run-atlas-demo') {
+    runDemoOrder('demo_atlas_key', `atlas-ui-${Date.now()}`)
+      .then(order => showToast('Atlas order simulated', `${order.status} · no transaction was broadcast.`))
+      .catch(error => showToast('Demo request unavailable', error.message));
+  }
+  if (action === 'run-cross-robot-demo') {
+    fetch('/v1/demo/robots/robot_atlas/active', { method: 'POST', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ active: true }) })
+      .then(() => runDemoOrder('demo_kestrel_key', `kestrel-ui-${Date.now()}`))
+      .then(order => showToast('Cross-robot rule exercised', `${order.status} · ${order.rejectionCode || 'allowed'} · no transaction was broadcast.`))
+      .catch(error => showToast('Demo request unavailable', error.message))
+      .finally(() => fetch('/v1/demo/robots/robot_atlas/active', { method: 'POST', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ active: true }) }).then(() => hydrateDemoDashboard()));
+  }
+  if (action === 'open-more') openMoreMenu();
+});
+
+document.addEventListener('submit', event => {
+  const form = event.target.closest('[data-control-form]');
+  if (!form) return;
+  event.preventDefault();
+  const data = new FormData(form);
+  const kind = form.dataset.controlForm;
+  const number = name => Number(data.get(name) || 0);
+  let url;
+  let body;
+  if (kind === 'portfolio') {
+    url = '/v1/portfolio/controls';
+    body = { maxTradeUsd: number('maxTradeUsd'), reserveFloorUsd: number('reserveFloorUsd') };
+  } else if (kind === 'robot') {
+    url = `/v1/robots/${form.dataset.robotId}/controls`;
+    body = {
+      maxTradeUsd: number('maxTradeUsd'), reserveFloorUsd: number('reserveFloorUsd'), maxDailyLossUsd: number('maxDailyLossUsd'),
+      allowedAssets: String(data.get('allowedAssets') || '').split(',').map(asset => asset.trim().toUpperCase()).filter(Boolean),
+      exitOnly: data.get('exitOnly') === 'on'
+    };
+  } else {
+    url = '/v1/cross-robot/controls';
+    body = { sourceRobotId: data.get('sourceRobotId'), targetRobotId: data.get('targetRobotId'), reason: data.get('reason'), enabled: data.get('enabled') === 'on' };
+  }
+  fetch(url, { method: 'PUT', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'Control save failed'); return payload; })
+    .then(() => hydrateDemoDashboard().then(() => showToast('Control saved', 'The local persisted policy state was updated.')))
+    .catch(error => showToast('Control not saved', error.message));
+});
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && document.querySelector('#modal-root .modal-backdrop')) closeModal();
+});
+
+renderRoute();
+hydrateDemoDashboard();

@@ -1,0 +1,99 @@
+# OctoGate research and validation log
+
+## Verification legend
+
+- **Verified**: directly supported by a primary source or a read-only probe recorded here.
+- **Partially verified**: the component exists, but the exact OctoGate flow is not proven.
+- **Pending**: requires credentials, local tooling, fork tests, or explicit authorization.
+- **Blocked**: a required environment/tooling dependency is unavailable.
+
+## TapeOut
+
+**Verified / source:** The official TapeOut TAP-10 deployment table lists the X Layer processor factory at `0x1f09daefa827f02CBb40967cc91b259763760761` and the X Layer circuit beacon/implementation addresses. TAP-02 defines stored circuits as NAND/LATCH/REF netlists and documents one-beat evaluation semantics, including inputs, outputs, state, and REF circuits. Source: [TAP-10](https://github.com/TapeOutProtocol/TAPs/blob/main/TAPs/TAP-10.md) and [TAP-02](https://github.com/TapeOutProtocol/TAPs/blob/main/TAPs/TAP-02.md).
+
+**Verified / read-only probe:** On 2026-11-28, `https://rpc.xlayer.tech` returned non-empty code for the factory, `cpuCount()` = `0x1cb` (459), `cpuAt(0)` = `0x839bdd6fa7a66416a609a735e11de5411b98574e`, and `isSealed()` = `false`. The same chain identity was confirmed on `https://xlayerrpc.okx.com`.
+
+**Implication:** TapeOut is technically present and has a documented circuit model. The unsealed factory means upgradeability/immutability must be disclosed and rechecked. The Solidity-to-processor-to-vault allow/deny proof is now verified on a disposable fork for the existing OrderGuard Breaker circuit 17; this does not make the unsealed processor production-grade.
+
+**Verified / read-only cost probe (2026-11-29):** X Layer `eth_gasPrice` was 20,000,001 wei/gas (0.020000001 gwei). The TapeOut factory returned `deployFee() = 10,000,000 wei` and `protocolFee() = 1,000,000 wei`; the existing CPU #0 transistor contract returned `protocolFee() = 660,000,000,000,000 wei` (0.00066 OKB). CPU #0's circuits contract returned `TAPEOUT_FEE() = 1,300,000,000,000,000 wei` (0.0013 OKB). The opener's `FeeTooLow` revert for an un-opened circuit encoded a required fee of 0.08 OKB. These values are live and can change while the factory/opener remain unsealed.
+
+**Verified / disposable fork:** A local Anvil fork on chain ID 196 read Tape Pool Policy circuit 1 as 12 inputs, 1 output, 0 state bits, 44 gates, and Forgeout OrderGuard circuit 6 as 4 inputs, 4 outputs, 0 state bits, 56 gates. Read-only `eval` calls succeeded for both. Additional read-only probes found OrderGuard Breaker circuit 17 at processor `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355`: 4 inputs, 1 output, 1 state byte, 11 gates. `step(17, 0x00, 0x04)` returned `0x00 / 0x01` (allow); `step(17, 0x00, 0x0c)` returned `0x01 / 0x00` (deny). The fork test deploys the OctoGate controller/vault pair locally and proves the denied call reaches no router and the allowed call executes. This proves reuse and meaningful enforcement without buying transistors, BEM, or a container.
+
+## X Layer
+
+**Verified / source:** Official OKX documentation lists X Layer mainnet chain ID 196, OKB as the native token, explorer `https://www.okx.com/web3/explorer/xlayer`, and two mainnet RPC endpoints. It lists testnet chain ID 1952 with `/terigon` RPC paths. Source: [OKX X Layer network information](https://web3.okx.com/onchainos/dev-docs/xlayer/developer/build-on-xlayer/network-information).
+
+**Verified / read-only probe:** On 2026-11-28, both official RPC endpoints returned `0xc4` for `eth_chainId` and a current block number. The primary endpoint also returned deployed TapeOut factory bytecode.
+
+**Pending:** RPC rate limits, websocket behavior, production provider quotas, gas measurements, and confirmation latency must be measured with a controlled test harness. No public testnet dependency should be assumed.
+
+## Testnet faucet
+
+**Verified / read-only:** The official OKX X Layer faucet is available at [web3.okx.com/xlayer/faucet/xlayerfaucet](https://web3.okx.com/xlayer/faucet/xlayerfaucet). Its public configuration endpoint returned a testnet OKB allocation of 0.2 OKB per 43,200-second period for chain ID 1952 and its status endpoint reported a funded faucet queue. The claim bundle requires a wallet address plus a GeeTest verification payload (`lotNumber`, `captchaOutput`, `passToken`, `genTime`, `scene`, and `devId`).
+
+**Attempt status:** A disposable development-only keystore was created outside the repository; its public address is `0xdfCDDe2B33197cC92dE187630d9F3a2F7F1e7AEd`. The user completed the faucet verification and queued 0.2 OKB. A read-only balance check later confirmed the full 0.2 OKB arrived. No private key is stored in the project or exposed, and this testnet funding was not treated as mainnet authorization.
+
+## DEX execution
+
+**Verified / source:** OKX Onchain OS documents a quote endpoint and a swap endpoint. The swap response includes transaction data; the docs require authenticated headers with an HMAC-SHA256 signature. The docs also warn that Uni v3 routes can refund a remainder and that integrators must support refunds. Sources: [OKX DEX quote](https://web3.okx.com/onchainos/dev-docs-v5/dex-api/dex-get-quote), [OKX DEX swap](https://web3.okx.com/onchainos/dev-docs-v5/dex-api/dex-swap), and [API access/authentication](https://web3.okx.com/onchainos/dev-docs-v5/dex-api/dex-api-access-and-usage).
+
+**Verified / connection test:** A non-mutating request to the documented quote endpoint on 2026-11-28 reached OKX and returned HTTP 401 with `code: 50103` (`OK-ACCESS-KEY` cannot be empty). This verifies reachability and that auth is required; it does not verify a quote, liquidity, or swap.
+
+**Verified / source:** OKX's quote documentation says the input `amount` is expressed in the token's smallest divisible unit and the response reports route, output, price impact, trade fee, and estimated gas. It does not establish a universal minimum trade amount. The authenticated OKX path remains unverified, but the direct Uniswap path below supplies a verified fork minimum test for the chosen WOKB/USDT0 pool.
+
+**Verified / direct router:** A public X Layer deployment reference lists the Uniswap V3 factory, `SwapRouter02`, and QuoterV2 used above; the project independently verified non-empty bytecode and pool/quote responses by read-only RPC. Read-only calls found WOKB/USDT0 pools at fee tiers 100, 500, and 3000; the 500 pool had nonzero liquidity. A 0.0001 WOKB quote returned 8,230 USDT0 base units, and the 500-fee-tier route executed successfully in `XLayerFork.t.sol`. This proves a selected small trade on the fork, not a universal minimum for every token or future block. Reference: [X Layer deployment reference](https://www.xlaunch.fun/docs).
+
+**Pending:** Obtain approved OKX DEX API credentials, verify the X Layer `chainIndex`, obtain fresh aggregator quotes for the small supported token set, and test OKX calldata against a managed vault on a pinned fork. The direct Uniswap V3 router path is separately verified on the mainnet fork.
+
+## Assets and valuation
+
+**Partially verified:** The official OKX X Layer token list includes WOKB, USDC, USD₮0, DAI, USDG, xETH, xBTC, and other entries on chain 196. Source: [OKX X Layer token list](https://github.com/okx/xlayer-tokenlist/blob/main/xlayer.tokenlist.json).
+
+**Proposal:** Start with WOKB, USDC, and USD₮0 only after contract addresses and liquidity are rechecked. Use shared price/quote snapshots, label price freshness, and fail closed for loss-limit authorization when a required price is stale or unavailable. Do not claim broad token support.
+
+## Robot integrations
+
+**Pending:** Verify two independent strategy interfaces before claiming native compatibility. The first MVP contract should be a generic HTTPS REST adapter with scoped credentials plus one documented adapter example (for example, a webhook-capable strategy runtime). Python and JavaScript examples are SDK/examples, not separate commercial integrations.
+
+**Research leads:** [Hummingbot](https://github.com/hummingbot/hummingbot), [Freqtrade](https://github.com/freqtrade/freqtrade), [TradingView webhooks](https://www.tradingview.com/support/solutions/43000529348-how-to-configure-webhook-alerts/), and OKX Onchain OS docs. These are not yet verified OctoGate integrations.
+
+## Account isolation
+
+**Verified / local and fork tests:** `PortfolioController` creates distinct `RobotVault` addresses with immutable user/controller relationships. The test suite proves one scoped executor cannot call another arbitrary robot vault, the selected vault alone changes balance, malformed/denied TapeOut output never reaches the router, arbitrary robot IDs use the same conflict rule, and the user can withdraw after a pause. This is an MVP proof, not an audit.
+
+## Deployment and tooling
+
+**Verified / unblocked locally:** Foundry/Anvil/cast are installed only into `/private/tmp/octogate-foundry`; `forge` with the free Solar compiler runs the contract suite. The Fastify/TypeScript API typechecks and the demo server was exercised locally. No database, signer, OKX secret, or mainnet write path is configured.
+
+**Pending:** PostgreSQL/Drizzle production migration, wallet provider choice, OKX DEX project credentials, production worker/reconciliation, and explorer publication. The explicitly synthetic testnet deployment and live controller readback are complete.
+
+## Material blockers
+
+1. No OKX DEX API credentials; only endpoint reachability is verified, so minimum trade amount and liquidity remain unknown.
+2. No OctoGate contract has been deployed to X Layer mainnet. The testnet deployment is synthetic and must not be confused with live TapeOut enforcement.
+3. No approved live transaction authorization; all financial execution remains untested.
+4. TapeOut X Layer deployment is currently unsealed; immutability and upgrade risk need explicit treatment.
+
+## Current continuation validation (2026-11-29)
+
+**Verified / genuine mainnet-fork DEX path:** Officially documented X Layer Uniswap V3 contracts were checked by read-only RPC: factory `0x4B2ab38DBF28D31D467aA8993f6c2585981D6804`, `SwapRouter02` `0x4f0C28f5926AFDA16bf2506D5D9e57Ea190f9bcA`, WOKB `0xe538905cf8410324e03A5A23C1c177a474D59b2b`, and USDT0 `0x779Ded0c9e1022225f8E0630b35a9b54bE713736`. The WOKB/USDT0 500-fee-tier pool is `0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082`; it returned nonzero liquidity (`57,023,902,421,269,278`). QuoterV2 returned `8,230` USDT0 base units for `100,000,000,000,000` WOKB base units (0.0001 WOKB) at the read-only snapshot. The fork test then funded a vault with native OKB, wrapped it through the real WOKB contract, called the real `SwapRouter02` through `RobotVault.executeSwapV3`, and received nonzero USDT0. This is fork-only and uses no mock router.
+
+**Verified / exhaustive Breaker semantics:** Local and mainnet-fork tests evaluate every input byte `0x00` through `0x0f` with prior state `0x00` and `0x01`. All 32 live vectors match `trip = attempt AND suspect`, `next = set OR trip OR (prior AND NOT clear)`, and `allowed = NOT prior AND NOT trip`. Arbitrary hashed robot IDs also pass the same dynamic conflict rule; no robot name or account identity is used by the Solidity policy path.
+
+**Verified / durable controls and external robots:** The API now persists robot states, owner controls, cross-robot rules, orders, and idempotency mappings through atomic JSON snapshots. `PUT /v1/robots/:robotId/controls`, `PUT /v1/cross-robot/controls`, and `PUT /v1/portfolio/controls` require the portfolio-owner credential. Independent robot credentials submitted separate simulated orders; a configured Northstar→Atlas rule rejected Atlas only when Northstar was active; the state and order history survived a server restart; a robot credential received HTTP 401 for an owner-control write.
+
+**Verified / testnet deployment:** After the user reported the faucet queue had arrived, the development wallet `0xdfCDDe2B33197cC92dE187630d9F3a2F7F1e7AEd` was read at chain 1952 with `0.2 OKB`. The testnet-only script deployed a synthetic `MockTapeOut`, `PortfolioController`, three `RobotVault`s, two test tokens, and a test router, then completed one policy-gated swap. Fifteen receipts succeeded; actual total gas was `6,529,485`, actual spend was `130,589,706,529,485 wei = 0.000130589706529485 OKB`, and the remaining balance was `0.199869410293470515 OKB`. The live testnet controller readback reported the funded owner, three distinct vaults, circuit id 17, and the expected token balances. The testnet does **not** contain the pinned mainnet OrderGuard processor, so this proof is synthetic and must not be presented as live TapeOut enforcement.
+
+**Verified / backend contract state:** With `OCTOGATE_CONTROLLER_ADDRESS`, `OCTOGATE_CHAIN_ID=1952`, and the testnet RPC configured, `/v1/contract-state` read the deployed controller and all three vaults from X Layer testnet. Dashboard output carries separate `simulated`, `broadcastEnabled`, `chain`, and `contractState` fields so demo data, testnet state, and mainnet-fork evidence cannot be conflated.
+
+**Remaining material blockers:** OKX DEX credentials and authenticated quote/swap calldata remain unavailable; this blocks the OKX aggregator path, not the verified direct-router fork path. There has been no mainnet broadcast. The TapeOut factory remains unsealed, the backend still needs a production PostgreSQL/worker migration, and the contracts remain unaudited.
+
+## TapeOut trust refresh (2026-11-29)
+
+**Verified / read-only administration probe:** The X Layer factory `0x1f09daefa827f02CBb40967cc91b259763760761` returned `isSealed() = false` and `owner() = 0xB3D85b42A045c1A88D800CAD0F55d2566a4D3138`. Its ERC-1967 implementation slot returned `0x336e9f0f4c3fee7c8c803377e4dea00293f4ae2a`, not the TAP-10 seal implementation listed for X Layer (`0x74956236Ab64eD143933040B4137E8A352e4d17b`). The X Layer circuit beacon `0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C` returned owner `0x0000000000000000000000000000000000000000` and implementation `0x977f217887E085D298Cb3819cDAD5A0ee35F29B2`. TAP-10 requires the beacon owner to be the factory for its seal condition, so the current deployment is not sealed under that specification. The official TAP-10 administration table documents owner-only `upgradeToAndCall` while unsealed; no write was attempted.
+
+**Security implication:** The processor address and circuit ID alone do not pin the implementation or circuit semantics. Factory/beacon upgrades or circuit ownership changes could alter a valid `step` result while preserving the expected one-byte ABI. OctoGate's shape checks, allowlist, deadline, slippage, duplicate protection, and user withdrawal rights remain defenses, but they do not replace an implementation/code-hash and pinned-vector trust check. The deployment is therefore suitable for a fork demonstration, not an immutable or audited production trust claim.
+
+**Verified / testnet availability probe:** On X Layer testnet, `eth_getCode` returned `0x` for both the pinned TapeOut factory and OrderGuard processor addresses. The testnet deployment consequently cannot call genuine OrderGuard Breaker #17 at those addresses. The approved testnet script uses `MockTapeOut`; its policy-gated swap is synthetic and is labelled as such in the API, dashboard, and docs. Making genuine TapeOut available on testnet would require a testnet processor/circuit deployment or a separately available provider endpoint; neither was found in the zero-budget scope, and no purchase or deployment was attempted.
+
+**Exact OctoGate integration:** The vault sends `step(17, state, 0x04)` for a normal entry and `step(17, state, 0x0c)` when the configured conflicting robot is active. The live fork exercised all 32 combinations for prior state `0x00`/`0x01`, then proved the resulting output gates a real Uniswap V3 router call. Exit-only behavior intentionally bypasses entry policy evaluation only behind the pause/exit-only controller boundary; it does not grant robot withdrawal rights.

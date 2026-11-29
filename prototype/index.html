@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0f172a" />
+    <title>OctoGate — Your robots. Your capital. Your rules.</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#app-view">Skip to content</a>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="Primary navigation">
+        <div class="brand-lockup">
+          <button class="brand-button" data-route="landing" aria-label="Open OctoGate landing page">
+            <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+            <span class="brand-name">OctoGate</span>
+          </button>
+          <span class="simulation-badge"><span class="status-dot"></span> Simulation</span>
+        </div>
+        <nav class="nav-list" aria-label="App pages">
+          <button class="nav-item" data-route="portfolio"><span class="icon" data-icon="grid" aria-hidden="true"></span><span>Portfolio</span></button>
+          <button class="nav-item" data-route="robots"><span class="icon" data-icon="bot" aria-hidden="true"></span><span>Robots</span></button>
+          <button class="nav-item" data-route="controls"><span class="icon" data-icon="sliders" aria-hidden="true"></span><span>Controls</span></button>
+          <button class="nav-item" data-route="funds"><span class="icon" data-icon="wallet" aria-hidden="true"></span><span>Funds</span></button>
+          <button class="nav-item" data-route="activity"><span class="icon" data-icon="activity" aria-hidden="true"></span><span>Activity</span></button>
+          <button class="nav-item" data-route="developers"><span class="icon" data-icon="code" aria-hidden="true"></span><span>Developers</span></button>
+        </nav>
+        <div class="sidebar-foot">
+          <div class="policy-signal"><span class="signal-icon"><span class="icon" data-icon="shield" aria-hidden="true"></span></span><div><strong>Policy engine</strong><span>Ready to evaluate</span></div><span class="status-dot teal"></span></div>
+          <button class="account-chip" data-action="connect-wallet"><span class="avatar">MT</span><span><strong>michael.t</strong><small>0x18...4A2F</small></span><span class="icon" data-icon="chevron" aria-hidden="true"></span></button>
+        </div>
+      </aside>
+
+      <div class="content-wrap">
+        <header class="topbar">
+          <div class="mobile-brand"><button class="brand-button" data-route="landing" aria-label="Open OctoGate landing page"><span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span><span class="brand-name">OctoGate</span></button></div>
+          <div class="breadcrumbs" aria-label="Breadcrumb"><span>Workspace</span><span class="icon" data-icon="chevron" aria-hidden="true"></span><strong id="page-kicker">Portfolio</strong></div>
+          <div class="topbar-actions">
+            <span class="network-pill"><span class="network-dot"></span>X Layer <span class="chain-id">196</span></span>
+            <button class="icon-button" aria-label="Open notifications" title="Notifications"><span class="icon" data-icon="bell" aria-hidden="true"></span><span class="notification-dot"></span></button>
+            <button class="wallet-button" data-action="connect-wallet"><span class="wallet-avatar">MT</span><span class="wallet-address">0x18...4A2F</span><span class="icon" data-icon="chevron" aria-hidden="true"></span></button>
+          </div>
+        </header>
+
+        <main id="app-view" tabindex="-1"></main>
+
+        <nav class="mobile-nav" aria-label="Mobile navigation">
+          <button class="mobile-nav-item" data-route="portfolio"><span class="icon" data-icon="grid" aria-hidden="true"></span><span>Portfolio</span></button>
+          <button class="mobile-nav-item" data-route="robots"><span class="icon" data-icon="bot" aria-hidden="true"></span><span>Robots</span></button>
+          <button class="mobile-nav-item" data-route="controls"><span class="icon" data-icon="sliders" aria-hidden="true"></span><span>Controls</span></button>
+          <button class="mobile-nav-item" data-route="funds"><span class="icon" data-icon="wallet" aria-hidden="true"></span><span>Funds</span></button>
+          <button class="mobile-nav-item" data-action="open-more"><span class="icon" data-icon="more" aria-hidden="true"></span><span>More</span></button>
+        </nav>
+      </div>
+    </div>
+
+    <div id="modal-root"></div>
+    <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+    <script src="app.js"></script>
+  </body>
+</html>

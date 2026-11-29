@@ -1,0 +1,27 @@
+node_modules/
+dist/
+cache/
+broadcast/
+contracts/out/
+contracts/cache/
+backend/data/
+.local/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Local databases and wallet/key material
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+*.mnemonic
+*.seed
+keystore/
+
+# OS/editor/runtime noise
+.DS_Store
+*.log

@@ -1,0 +1,91 @@
+# OctoGate — Codex instructions
+
+## Product identity
+
+OctoGate is execution and trade-management infrastructure for independent trading robots on X Layer.
+
+- Product promise: **Your robots. Your capital. Your rules.**
+- Developer promise: **Build the strategy. We'll handle the infrastructure.**
+- OctoGate is not an AI trading robot, strategy generator, market-prediction product, or strategy marketplace.
+
+## Architectural constraints
+
+- Prefer a modular monolith with Fastify, TypeScript, PostgreSQL, Drizzle, Viem, Solidity, Foundry, and a persistent execution worker.
+- Keep domain logic independent from Fastify.
+- Keep DEX execution behind a replaceable adapter.
+- Keep TapeOut policy evaluation explicit and verifiable; never advertise ordinary backend checks as TapeOut enforcement.
+- Keep dashboard reads in PostgreSQL. Do not query RPC endpoints on every page visit.
+- Do not introduce React, Next.js, Redis, Kafka, Kubernetes, or microservices without a demonstrated requirement.
+- Preserve user ownership, recovery, and withdrawal rights. A robot credential must be scoped to one robot account.
+
+## Scope boundaries
+
+The MVP supports spot execution on X Layer, multiple isolated robot accounts, policy evaluation, portfolio controls, activity history, and developer API documentation. It excludes AI strategies, futures/leverage, social features, a strategy marketplace, a native mobile app, and unrelated Web3 functionality.
+
+Treat live integrations as unverified until a read-only probe, fork test, or transaction receipt proves them. Label representative UI data as simulated.
+
+## Development standards
+
+- Inspect relevant files before editing.
+- Prefer the smallest verified implementation.
+- Preserve supported order parameters. Never silently change amount, assets, slippage, or expiry.
+- Use durable order records, unique order IDs, idempotency keys, explicit lifecycle states, bounded retries, and reconciliation.
+- Keep percentages tied to an explicit reference value.
+- Do not perform unrelated refactors.
+- Do not claim a test passed unless it actually ran and its result is recorded.
+
+## Security requirements
+
+- Never expose secrets or private keys.
+- Never execute a live financial transaction without explicit user authorization.
+- Never give an executor unrestricted withdrawal or arbitrary-call rights.
+- Reject unauthorized transfers, unsafe approvals, policy bypasses, prohibited assets, expired signals, and duplicate orders.
+- Do not blindly retry unknown transaction status; establish the original status first.
+- Entry restrictions must not unnecessarily block risk-reducing exits.
+- Global security restrictions take precedence over optional user policies.
+- Do not claim audited security or production readiness.
+
+## UI conventions
+
+- Use plain language, sentence case, and consistent action labels.
+- Use accessible custom modals; never use `alert()`, `confirm()`, or `prompt()`.
+- Show submitted, pending, confirmed, rejected, failed, expired, and unknown states distinctly.
+- Provide contextual errors, success toasts, visible keyboard focus, minimum 44px touch targets, reduced-motion support, and mobile layouts.
+- Do not rely on color alone for financial meaning. Provide text labels, values, and accessible chart fallbacks.
+- Mark simulated, snapshot, and live data explicitly.
+
+## Testing requirements
+
+Prioritize capital isolation, policy bypass prevention, duplicate-order protection, credential revocation, correct robot-specific equity, concurrent capital limits, permitted exits, RPC/quote failures, stale quotes, transaction reverts, unknown broadcast status, responsive UI, modal behavior, and developer quick-start flows.
+
+Use local Foundry/Anvil and application tests for most coverage. Reserve live network activity for read-only probes and essential, explicitly authorized demonstrations.
+
+## Documentation requirements
+
+Update `RESEARCH.md` when a technical fact is verified or disproved. Update `ARCHITECTURE.md` for material design decisions. Maintain `PROGRESS.md` with current task, blockers, test results, and next action. Keep the README evidence-based and avoid unsupported claims.
+
+## Continuation across sessions
+
+At the start of a session, read this file plus `PROGRESS.md`, `RESEARCH.md`, and the relevant section of `ARCHITECTURE.md`. Continue from the documented next action. Do not repeat research that is already marked verified unless the source may have changed or the implementation needs a fresh probe.
+
+## STRICT ZERO-BUDGET POLICY
+
+The project has a budget of $0, both now and for future development.
+
+All architectural decisions must respect this constraint.
+
+Use free APIs, free hosting, free databases, open-source libraries, free RPC endpoints and existing development resources.
+
+Avoid services that require payment details or automatically convert free trials into paid subscriptions.
+
+Do not assume the user can purchase gas tokens, trading funds, API credits, domains or infrastructure.
+
+Verify free-tier limits before selecting external dependencies.
+
+Where blockchain transactions require funds, investigate testnet faucets, sponsored transactions and hackathon-provided resources.
+
+If a feature cannot operate without payment, identify a free alternative or reduce its scope.
+
+Never incur costs without explicit user authorization.
+
+Zero cost is a mandatory architectural constraint.

@@ -1,0 +1,27 @@
+{
+  "name": "octogate-mvp",
+  "private": true,
+  "version": "0.1.0",
+  "description": "OctoGate zero-budget X Layer execution infrastructure MVP",
+  "type": "module",
+  "scripts": {
+    "dev": "node --import tsx backend/src/server.ts",
+    "start": "node --import tsx backend/src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test:contracts": "forge test --use /private/tmp/octogate-foundry/bin/solar --match-path contracts/test/PortfolioController.t.sol",
+    "test:fork": "forge test --use /private/tmp/octogate-foundry/bin/solar --match-path contracts/test/fork/XLayerFork.t.sol --fork-url https://rpc.xlayer.tech",
+    "test:security": "node scripts/security-smoke.mjs",
+    "demo:robots": "node scripts/demo-three-robots.mjs"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.0.1",
+    "fastify": "^5.2.1",
+    "viem": "^2.21.55"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
