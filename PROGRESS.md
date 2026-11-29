@@ -96,3 +96,35 @@ Keep mainnet broadcast disabled. Use `DEMO_RUNBOOK.md`, `npm run test:wallet-aut
 ### Next action
 
 Run the existing build/type/security/contract suites, start the local app for manual browser inspection, and resolve any static or runtime regressions before further visual refinement. Do not broadcast mainnet transactions.
+
+## UI defect correction and functional validation (2026-11-29)
+
+### Completed in this pass
+
+- Replaced the Controls page's simultaneous editable forms with three summary sections: portfolio controls, individual robot controls, and cross-robot rules. Each editor opens in a custom modal; form tracks use `minmax(0, 1fr)`, `min-width: 0`, and full-width box sizing so fields shrink inside their parent instead of overlapping or creating horizontal overflow. Frontend and backend both reject self-referencing rules.
+- Completed the local sandbox workflow: register robots, allocate virtual capital, set individual permissions, submit scoped simulated orders, withdraw virtual capital, persist activity, and record equity snapshots. The sandbox has one status banner and all simulated order responses remain `broadcast: false`.
+- Separated the public landing page from the application shell with a public header/footer; disconnected app pages now show one set of wallet/sandbox actions. The active sandbox portfolio uses recorded equity history and a concise insufficient-history empty state.
+- Made X Layer testnet chain 1952 the local default, aligned backend auth, wallet chain switching, RPC, explorer, and existing synthetic controller/token/router configuration, and removed the default dashboard RPC read from every page load.
+- Added `npm run test:sandbox` for registration, capital, scoped order, snapshots, self-reference, and restart persistence coverage.
+
+### Verification
+
+- `node --check prototype/app.js` and `scripts/sandbox-smoke.mjs`: PASS.
+- `npm run typecheck`: PASS.
+- `npm run build`: PASS.
+- `npm run test:sandbox`: PASS.
+- `npm run test:security`: PASS.
+- `npm run test:wallet-auth`: PASS on chain 1952.
+- `npm run demo:robots`: PASS.
+- `PATH=/private/tmp/octogate-foundry/bin:$PATH npm run test:contracts`: PASS, 16 tests.
+- Read-only X Layer testnet probe: PASS, chain ID 1952, controller bytecode present, `/v1/contract-state` returned owner, circuit 17, three vaults, and balances.
+- Browser responsive screenshots, wallet prompts, keyboard traversal, and viewport interaction remain unverified: no browser executable or Playwright/Puppeteer installation is available in the workspace.
+
+### Blockers
+
+- The requested autonomous testnet executor demonstration cannot run from the existing deployment: no factory is configured, all three existing vault executors are zero addresses, and no authorized owner/executor private keys are present. No testnet or mainnet broadcast was attempted in this pass.
+- Direct GitHub push/PR creation is not available through the installed capabilities; the earlier direct push to the default branch was rejected by the environment policy. Use a permitted branch/PR credential when available; no force-push or branch-protection bypass was attempted.
+
+### Next action
+
+Start the final local server for manual browser inspection at the reported loopback URL. If an owner-authorized testnet wallet and dedicated executor are supplied, deploy/configure the missing factory/executor path and run the receipt/balance/security transaction proof; otherwise preserve the current no-broadcast boundary.

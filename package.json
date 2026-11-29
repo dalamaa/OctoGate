@@ -12,6 +12,7 @@
     "test:contracts": "forge test --use /private/tmp/octogate-foundry/bin/solar --match-path contracts/test/PortfolioController.t.sol",
     "test:fork": "forge test --use /private/tmp/octogate-foundry/bin/solar --match-path contracts/test/fork/XLayerFork.t.sol --fork-url https://rpc.xlayer.tech",
     "test:security": "node scripts/security-smoke.mjs",
+    "test:sandbox": "node scripts/sandbox-smoke.mjs",
     "demo:robots": "node scripts/demo-three-robots.mjs",
     "test:wallet-auth": "node scripts/live-auth-smoke.mjs"
   },

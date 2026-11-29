@@ -2,6 +2,8 @@ import { createPublicClient, getAddress, http, parseAbi, type Address } from "vi
 import { xlayerMainnet, xlayerTestnet } from "../../config/xlayer.js";
 import { liveAssets } from "../../live/config.js";
 
+const defaultTestnetController: Address = "0x202BcDEA70F42924587293F6A6Ee4B6d908DaB09";
+
 const controllerAbi = parseAbi([
   "function owner() view returns (address)",
   "function globalPaused() view returns (bool)",
@@ -50,8 +52,8 @@ export type PortfolioContractState = {
   error?: string;
 };
 
-function configuredAddress(raw = process.env.OCTOGATE_CONTROLLER_ADDRESS): Address | undefined {
-  if (!raw) return undefined;
+function configuredAddress(raw = process.env.OCTOGATE_CONTROLLER_ADDRESS ?? (Number(process.env.OCTOGATE_CHAIN_ID ?? 1952) === 1952 ? defaultTestnetController : undefined)): Address | undefined {
+  if (!raw || /^0x0{40}$/i.test(raw)) return undefined;
   try {
     return getAddress(raw);
   } catch {
@@ -62,10 +64,10 @@ function configuredAddress(raw = process.env.OCTOGATE_CONTROLLER_ADDRESS): Addre
 export class XLayerContractStateReader {
   private readonly controllerAddress = configuredAddress();
   private readonly rpcUrl = process.env.OCTOGATE_RPC_URL
-    ?? ((process.env.OCTOGATE_CHAIN_ID ?? "196") === "1952"
+    ?? ((process.env.OCTOGATE_CHAIN_ID ?? "1952") === "1952"
       ? xlayerTestnet.rpcUrls.default.http[0]
       : xlayerMainnet.rpcUrls.default.http[0]);
-  private readonly chain = (process.env.OCTOGATE_CHAIN_ID ?? "196") === "1952" ? xlayerTestnet : xlayerMainnet;
+  private readonly chain = (process.env.OCTOGATE_CHAIN_ID ?? "1952") === "1952" ? xlayerTestnet : xlayerMainnet;
   private readonly client = createPublicClient({ chain: this.chain, transport: http(this.rpcUrl) });
 
   async read(addressOverride?: Address): Promise<PortfolioContractState> {

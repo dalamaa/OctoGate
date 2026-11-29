@@ -32,12 +32,12 @@ async function request(path, options) {
 
 try {
   await waitForServer();
-  const nonce = await request('/v1/auth/nonce', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address, chainId: 196 }) });
+  const nonce = await request('/v1/auth/nonce', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address, chainId: 1952 }) });
   if (!nonce.response.ok) throw new Error(`nonce failed: ${JSON.stringify(nonce.body)}`);
   const signature = await account.signMessage({ message: nonce.body.message });
-  const verified = await request('/v1/auth/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address, chainId: 196, nonce: nonce.body.nonce, signature }) });
+  const verified = await request('/v1/auth/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address, chainId: 1952, nonce: nonce.body.nonce, signature }) });
   if (!verified.response.ok || typeof verified.body.token !== 'string') throw new Error(`verify failed: ${JSON.stringify(verified.body)}`);
-  const replay = await request('/v1/auth/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address, chainId: 196, nonce: nonce.body.nonce, signature }) });
+  const replay = await request('/v1/auth/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address, chainId: 1952, nonce: nonce.body.nonce, signature }) });
   if (replay.response.status !== 401) throw new Error(`nonce replay was accepted: ${JSON.stringify(replay.body)}`);
   const session = await request('/v1/auth/session', { headers: { authorization: `Bearer ${verified.body.token}` } });
   if (!session.response.ok || session.body.session.address.toLowerCase() !== account.address.toLowerCase()) throw new Error(`session failed: ${JSON.stringify(session.body)}`);

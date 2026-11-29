@@ -66,6 +66,22 @@ export type DemoOrder = OrderInput & {
   provider: "demo";
 };
 
+export type SandboxActivity = {
+  id: string;
+  type: "deposit" | "allocation" | "withdrawal" | "order";
+  robotId?: string;
+  amountUsd: number;
+  status: "confirmed" | "rejected";
+  detail: string;
+  createdAt: string;
+};
+
+export type EquitySnapshot = {
+  timestamp: string;
+  equityUsd: number;
+  reason: string;
+};
+
 type Credential = {
   id: string;
   key: string;
@@ -74,7 +90,7 @@ type Credential = {
 };
 
 type PersistedDemoState = {
-  version: 1;
+  version: 2;
   sequence: number;
   ownerKey: string;
   robots: RobotAccount[];
@@ -83,6 +99,9 @@ type PersistedDemoState = {
   idempotency: Array<[string, string]>;
   portfolioControls: PortfolioControls;
   crossRobotControls: CrossRobotControl[];
+  sandboxReserveUsd?: number;
+  sandboxActivities?: SandboxActivity[];
+  equitySnapshots?: EquitySnapshot[];
 };
 
 const DEMO_OWNER_KEY = "demo_owner_key";
@@ -123,7 +142,7 @@ function initialState(): PersistedDemoState {
     },
   ];
   return {
-    version: 1, sequence: 0, ownerKey: DEMO_OWNER_KEY, robots,
+    version: 2, sequence: 0, ownerKey: DEMO_OWNER_KEY, robots,
     credentials: [
       { id: "cred_atlas_demo", key: "demo_atlas_key", robotId: "robot_atlas", revoked: false },
       { id: "cred_kestrel_demo", key: "demo_kestrel_key", robotId: "robot_kestrel", revoked: false },
@@ -135,6 +154,9 @@ function initialState(): PersistedDemoState {
       sourceRobotId: "robot_atlas", targetRobotId: "robot_kestrel", enabled: true,
       reason: "Configured mutual-exclusion example",
     }],
+    sandboxReserveUsd: 1000,
+    sandboxActivities: [],
+    equitySnapshots: [],
   };
 }
 
@@ -162,6 +184,9 @@ export class DemoStore {
   private readonly idempotency = new Map<string, string>();
   private portfolioControls: PortfolioControls;
   private crossRobotControls: CrossRobotControl[];
+  private sandboxReserveUsd: number;
+  private sandboxActivities: SandboxActivity[];
+  private equitySnapshots: EquitySnapshot[];
   private sequence: number;
   private readonly ownerKey: string;
 
@@ -172,6 +197,9 @@ export class DemoStore {
     this.ownerKey = state.ownerKey;
     this.portfolioControls = state.portfolioControls;
     this.crossRobotControls = state.crossRobotControls;
+    this.sandboxReserveUsd = state.sandboxReserveUsd ?? 1000;
+    this.sandboxActivities = state.sandboxActivities ?? [];
+    this.equitySnapshots = state.equitySnapshots ?? [];
     for (const robot of state.robots) this.robots.set(robot.id, robot);
     for (const credential of state.credentials) this.credentials.set(credential.id, credential);
     for (const order of state.orders) this.orders.set(order.id, order);
@@ -182,11 +210,24 @@ export class DemoStore {
 
   private persist(): void {
     this.stateStore.save({
-      version: 1, sequence: this.sequence, ownerKey: this.ownerKey,
+      version: 2, sequence: this.sequence, ownerKey: this.ownerKey,
       robots: [...this.robots.values()], credentials: [...this.credentials.values()],
       orders: [...this.orders.values()], idempotency: [...this.idempotency.entries()],
       portfolioControls: this.portfolioControls, crossRobotControls: this.crossRobotControls,
+      sandboxReserveUsd: this.sandboxReserveUsd, sandboxActivities: this.sandboxActivities,
+      equitySnapshots: this.equitySnapshots,
     });
+  }
+
+  private recordSnapshot(reason: string): void {
+    const equityUsd = this.sandboxReserveUsd + [...this.robots.values()].reduce((sum, robot) => sum + robot.equityUsd, 0);
+    this.equitySnapshots.push({ timestamp: new Date().toISOString(), equityUsd: Number(equityUsd.toFixed(2)), reason });
+    if (this.equitySnapshots.length > 180) this.equitySnapshots = this.equitySnapshots.slice(-180);
+  }
+
+  private recordActivity(activity: Omit<SandboxActivity, "id" | "createdAt">): void {
+    this.sandboxActivities.push({ ...activity, id: `sandbox_activity_${++this.sequence}`, createdAt: new Date().toISOString() });
+    if (this.sandboxActivities.length > 240) this.sandboxActivities = this.sandboxActivities.slice(-240);
   }
 
   authenticate(rawKey: string | undefined): RobotAccount {
@@ -238,6 +279,66 @@ export class DemoStore {
       robots: this.listRobots(),
       crossRobot: this.crossRobotControls.map((rule) => ({ ...rule })),
     };
+  }
+
+  getSandboxState(): { reserveUsd: number; activities: SandboxActivity[]; equitySnapshots: EquitySnapshot[] } {
+    return {
+      reserveUsd: this.sandboxReserveUsd,
+      activities: this.sandboxActivities.slice().reverse(),
+      equitySnapshots: this.equitySnapshots.slice(-90),
+    };
+  }
+
+  registerSandboxRobot(nameInput: string, initialCapitalInput = 0): { robot: RobotAccount; credential: string } {
+    const name = String(nameInput ?? "").trim();
+    if (!name || name.length > 80) throw new DomainError(422, "ROBOT_NAME_INVALID", "Robot name must contain between 1 and 80 characters.");
+    const initialCapital = finiteNonNegative(Number(initialCapitalInput), "initialCapital") ?? 0;
+    if (initialCapital > this.sandboxReserveUsd) throw new DomainError(422, "SANDBOX_RESERVE_INSUFFICIENT", "The sandbox reserve does not have enough virtual capital for this allocation.");
+    const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 28) || "robot";
+    let id = `robot_${base}`;
+    let suffix = 1;
+    while (this.robots.has(id)) id = `robot_${base}_${suffix++}`;
+    const credentialId = `cred_${base}_${++this.sequence}_sandbox`;
+    const credential = `sandbox_${base}_${this.sequence}_${Date.now().toString(36)}`;
+    const robotControls = controls({ maxTradeUsd: 0 });
+    const robot: RobotAccount = {
+      id, name, status: "active", active: true, equityUsd: initialCapital, availableUsd: initialCapital,
+      reservedUsd: 0, pnlUsd: 0, pnlPercent: 0, maxTradeUsd: robotControls.maxTradeUsd,
+      policy: "Sandbox account · configurable controls", credentialId, controls: robotControls,
+    };
+    this.robots.set(id, robot);
+    this.credentials.set(credentialId, { id: credentialId, key: credential, robotId: id, revoked: false });
+    this.sandboxReserveUsd -= initialCapital;
+    if (initialCapital > 0) this.recordActivity({ type: "allocation", robotId: id, amountUsd: initialCapital, status: "confirmed", detail: `Allocated virtual capital to ${name}.` });
+    this.recordSnapshot("robot registered");
+    this.persist();
+    return { robot: { ...robot, controls: { ...robot.controls } }, credential };
+  }
+
+  moveSandboxCapital(action: "deposit" | "allocate" | "withdrawal", amountInput: number, robotId?: string): { reserveUsd: number; robot?: RobotAccount } {
+    const amount = Number(amountInput);
+    if (!Number.isFinite(amount) || amount <= 0) throw new DomainError(422, "SANDBOX_AMOUNT_INVALID", "Virtual capital must be greater than zero.");
+    const robot = robotId ? this.getRobot(robotId) : undefined;
+    if ((action === "allocate" || action === "withdrawal") && !robot) throw new DomainError(422, "SANDBOX_ROBOT_REQUIRED", "Choose a robot for this capital action.");
+    if (action === "deposit") {
+      this.sandboxReserveUsd += amount;
+      this.recordActivity({ type: "deposit", amountUsd: amount, status: "confirmed", detail: "Added virtual capital to the sandbox reserve." });
+    } else if (action === "allocate") {
+      if (amount > this.sandboxReserveUsd) throw new DomainError(422, "SANDBOX_RESERVE_INSUFFICIENT", "The sandbox reserve does not have enough virtual capital.");
+      this.sandboxReserveUsd -= amount;
+      robot!.equityUsd += amount;
+      robot!.availableUsd += amount;
+      this.recordActivity({ type: "allocation", robotId: robot!.id, amountUsd: amount, status: "confirmed", detail: `Allocated virtual capital to ${robot!.name}.` });
+    } else {
+      if (amount > robot!.availableUsd) throw new DomainError(422, "SANDBOX_BALANCE_INSUFFICIENT", `The selected robot has only ${robot!.availableUsd.toFixed(2)} virtual USD available.`);
+      robot!.availableUsd -= amount;
+      robot!.equityUsd -= amount;
+      this.sandboxReserveUsd += amount;
+      this.recordActivity({ type: "withdrawal", robotId: robot!.id, amountUsd: amount, status: "confirmed", detail: `Returned virtual capital from ${robot!.name} to the sandbox reserve.` });
+    }
+    this.recordSnapshot(action);
+    this.persist();
+    return { reserveUsd: this.sandboxReserveUsd, robot: robot ? { ...robot, controls: { ...robot.controls } } : undefined };
   }
 
   setPortfolioControls(input: Partial<PortfolioControls>): PortfolioControls {
@@ -336,6 +437,15 @@ export class DemoStore {
     };
     this.orders.set(order.id, order);
     this.idempotency.set(`${robot.id}:${idempotencyKey}`, order.id);
+    if (order.status === "confirmed") {
+      const delta = order.side === "sell" ? amount : -amount;
+      robot.availableUsd = Number(Math.max(0, robot.availableUsd + delta).toFixed(8));
+      robot.equityUsd = Number(Math.max(0, robot.equityUsd + delta).toFixed(8));
+      robot.pnlUsd = Number((robot.pnlUsd + delta).toFixed(8));
+      robot.pnlPercent = robot.equityUsd > 0 ? Number(((robot.pnlUsd / robot.equityUsd) * 100).toFixed(2)) : 0;
+    }
+    this.recordActivity({ type: "order", robotId: robot.id, amountUsd: amount, status: order.status, detail: order.status === "confirmed" ? `${robot.name} simulated ${order.side} order confirmed.` : `${robot.name} simulated order rejected${order.rejectionCode ? `: ${order.rejectionCode}.` : "."}` });
+    this.recordSnapshot(order.status === "confirmed" ? "order confirmed" : "order rejected");
     this.persist();
     return order;
   }

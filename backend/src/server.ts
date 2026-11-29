@@ -27,7 +27,7 @@ const sessions = new WalletSessionStore();
 const liveTransactions = new LiveTransactionService();
 const liveRobots = new LiveRobotRegistry();
 const reconciliationWorker = new LiveReconciliationWorker(liveRobots, (hash, from, to) => liveTransactions.transactionStatus(hash, from, to));
-const runtimeChainId = Number(process.env.OCTOGATE_CHAIN_ID ?? 196);
+const runtimeChainId = Number(process.env.OCTOGATE_CHAIN_ID ?? 1952);
 
 const openApi = {
   openapi: "3.0.3",
@@ -42,6 +42,9 @@ const openApi = {
     "/cross-robot/controls": { put: { summary: "Update a cross-robot rule" } },
     "/portfolio/controls": { put: { summary: "Update portfolio-wide controls" } },
     "/demo/robots/{robotId}/active": { post: { summary: "Update a robot's persisted demo operating state (owner only)" } },
+    "/sandbox/robots": { post: { summary: "Register a virtual sandbox robot (owner only)" } },
+    "/sandbox/funds": { post: { summary: "Move virtual sandbox capital (owner only)" } },
+    "/sandbox": { get: { summary: "Read persisted virtual sandbox state" } },
     "/credentials/{id}/revoke": { post: { summary: "Revoke the calling robot credential" } },
     "/contract-state": { get: { summary: "Read configured X Layer controller and vault state" } },
     "/config": { get: { summary: "Read wallet and live-network configuration" } },
@@ -275,18 +278,20 @@ export function buildServer(): FastifyInstance {
     }
   });
 
-  app.get("/v1/dashboard", async (_request, reply) => {
+  app.get("/v1/dashboard", async (request, reply) => {
     try {
       const robots = store.listRobots();
-      const onChain = await contractState.read();
+      const query = request.query as { includeContractState?: string };
+      const onChain = query.includeContractState === "true" ? await contractState.read() : undefined;
+      const sandbox = store.getSandboxState();
       return {
         mode: "demo",
         simulated: true,
         broadcastEnabled: false,
         chain: { name: runtimeChainId === 1952 ? "X Layer testnet" : "X Layer mainnet", chainId: runtimeChainId, rpcMode: "read-only / fork-only" },
         account: {
-          equityUsd: Number(robots.reduce((sum, robot) => sum + robot.equityUsd, 0).toFixed(2)),
-          availableUsd: Number(robots.reduce((sum, robot) => sum + robot.availableUsd, 0).toFixed(2)),
+          equityUsd: Number((sandbox.reserveUsd + robots.reduce((sum, robot) => sum + robot.equityUsd, 0)).toFixed(2)),
+          availableUsd: Number((sandbox.reserveUsd + robots.reduce((sum, robot) => sum + robot.availableUsd, 0)).toFixed(2)),
           pnlUsd: Number(robots.reduce((sum, robot) => sum + robot.pnlUsd, 0).toFixed(2)),
           robotCount: robots.length,
         },
@@ -299,7 +304,8 @@ export function buildServer(): FastifyInstance {
           crossRobotRule: "Configured cross-robot controls",
         },
         controls: store.getControls(),
-        contractState: onChain,
+        sandbox,
+        ...(onChain ? { contractState: onChain } : {}),
         orders: robots.flatMap((robot) => store.getOrders(robot.id)).slice(0, 8),
       };
     } catch (error) {
@@ -344,7 +350,7 @@ export function buildServer(): FastifyInstance {
   });
 
   app.get("/v1/markets", async () => ({
-    chainId: 196,
+    chainId: runtimeChainId,
     provider: "demo",
     quoteStatus: "not verified",
     minimumTradeVerified: false,
@@ -365,6 +371,39 @@ export function buildServer(): FastifyInstance {
     try {
       const robot = scopedRobot(request);
       return { robotId: robot.id, orders: store.getOrders(robot.id) };
+    } catch (error) {
+      sendDomainError(reply, error);
+    }
+  });
+
+  app.get("/v1/sandbox", async (_request, reply) => {
+    try {
+      const robots = store.listRobots();
+      return { mode: "sandbox", simulated: true, broadcastEnabled: false, sandbox: store.getSandboxState(), robots, orders: robots.flatMap((robot) => store.getOrders(robot.id)).slice(0, 40) };
+    } catch (error) {
+      sendDomainError(reply, error);
+    }
+  });
+
+  app.post("/v1/sandbox/robots", async (request, reply) => {
+    try {
+      portfolioOwner(request);
+      const body = request.body as { name?: unknown; initialCapital?: unknown } | null;
+      if (!body || typeof body.name !== "string") return reply.code(400).send({ error: { code: "ROBOT_REGISTRATION_INVALID", message: "Provide a robot name." } });
+      const result = store.registerSandboxRobot(body.name, Number(body.initialCapital ?? 0));
+      return reply.code(201).send({ mode: "sandbox", simulated: true, broadcastEnabled: false, robot: result.robot, credential: result.credential, credentialWarning: "Sandbox credential only; no blockchain permission or real funds are involved." });
+    } catch (error) {
+      sendDomainError(reply, error);
+    }
+  });
+
+  app.post("/v1/sandbox/funds", async (request, reply) => {
+    try {
+      portfolioOwner(request);
+      const body = request.body as { action?: unknown; amountUsd?: unknown; robotId?: unknown } | null;
+      if (!body || !["deposit", "allocate", "withdrawal"].includes(String(body.action))) return reply.code(400).send({ error: { code: "SANDBOX_ACTION_INVALID", message: "Action must be deposit, allocate, or withdrawal." } });
+      const result = store.moveSandboxCapital(String(body.action) as "deposit" | "allocate" | "withdrawal", Number(body.amountUsd), typeof body.robotId === "string" ? body.robotId : undefined);
+      return { mode: "sandbox", simulated: true, broadcastEnabled: false, ...result, sandbox: store.getSandboxState() };
     } catch (error) {
       sendDomainError(reply, error);
     }
