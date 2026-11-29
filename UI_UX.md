@@ -2,91 +2,72 @@
 
 ## Product experience
 
-OctoGate should feel like a premium fintech control room: calm, legible, and decisive. The memorable element is the policy timeline showing how a robot request moves from received to allowed or blocked. The product should feel easier to understand than a strategy builder.
+OctoGate is a calm financial control layer for independently developed trading robots. It is not a trading bot, AI strategy builder, or strategy marketplace. The interface should make ownership, isolation, rules, and transaction state easy to understand.
+
+The memorable product element is the policy timeline: a robot request moves from received to allowed or blocked, with the reason visible. Everything else stays quiet and operational.
+
+## Design direction
+
+- Light mode is the default. Dark mode is optional and uses the same neutral token system.
+- Background `#F7F8FA`, surfaces `#FFFFFF`, primary text `#18181B`, secondary text `#71717A`, borders `#E4E4E7`, and graphite primary actions `#27272A`.
+- Green, muted amber, and red are reserved for positive, warning, and negative states. Bright orange, teal, purple, gradients, glow, and decorative financial typography are not used as product branding.
+- UI and body text use the native system sans stack. Financial figures use tabular numerals. Monospace is limited to hashes, IDs, addresses, and code.
+- Cards are structured containers, not decorative tiles. Borders are subtle, radii are restrained, and shadows are reserved for modals and the landing preview.
+- Motion is limited to action feedback and short transitions. `prefers-reduced-motion` is respected.
+
+## Product boundary and states
+
+The default route is the public landing page. Launching the app opens a disconnected account state until the user connects and authenticates a wallet. The app never silently seeds a live-looking workspace.
+
+The sandbox is an explicit, separate entry point. Its sample data is labelled in the shell and is never mixed with wallet-owned data. Live mode shows only authenticated, owner-scoped reads and actions. Missing live configuration is shown as an actionable setup error.
+
+All financial actions distinguish submitted, pending, confirmed, rejected, failed, expired, and unknown states. Unknown transaction status is never presented as success. Technical details remain available in activity or developer views rather than leading the primary workflow.
 
 ## Navigation
 
-Desktop uses a compact left rail with the OctoGate mark, Portfolio, Robots, Controls, Funds, Activity, and Developers. A contextual Robot details view is opened from Robots. Landing is the public entry route. Mobile uses a fixed bottom navigation for Portfolio, Robots, Controls, Funds, and Activity, with a More menu for Developers and account actions. The nav must never obscure content.
-
-## Design system
-
-- Base: deep ink `#0F172A`; elevated surfaces `#222735`; quiet surface `#272F42`.
-- Trust/action: amber `#F59E0B` with dark text.
-- Technical/TapeOut accent: violet `#8B5CF6`, used as a restrained signal, never as a gradient wash.
-- Positive: teal `#2DD4BF`; warning: amber; negative: coral `#F87171`.
-- Primary type: Exo 2 for UI and body; Orbitron reserved for the OctoGate mark and selected numeric display.
-- Data type: tabular numerals or a system monospace fallback for hashes, IDs, and API examples only.
-- Spacing: 4/8/16/24/32/48/64px scale. Cards are structured containers, not every piece of content.
-- Motion: 150–250ms state transitions; one subtle page entrance; no decorative looping animation; honor `prefers-reduced-motion`.
+Desktop uses a compact left rail with Portfolio, Robots, Controls, Funds, Activity, and Developers. Mobile uses a fixed bottom navigation for the four primary workspace pages and a More menu for Activity, Developers, and account actions. The navigation remains consistent across pages and does not obscure content.
 
 ## Page structure
 
 ### Landing
 
-Shows both propositions: “Multiple trading robots. One portfolio. Your rules.” and “Build the strategy. We'll handle the infrastructure.” Includes a portfolio preview, API request example, independent/cross-robot controls, X Layer/TapeOut evidence placeholders, and clear Launch App / Developer docs actions. Any evidence shown in the prototype is labeled simulated or pending verification.
+Explains “Your robots. Your capital. Your rules.” for traders and “Build the strategy. We'll handle the infrastructure.” for developers. It includes Launch app, Developer docs, an ownership/isolation/rules operating model, and a clearly separated sandbox entry. It does not display fictional performance numbers or seeded robot identities as product proof.
 
-### Portfolio overview
+### Portfolio
 
-Shows total equity, allocated capital, reserve, P&L, last update time, an equity history line chart, robot cards, recent orders, rejected-order reasons, and policy events. Quick actions lead to Funds, Robots, and Controls. The chart has a text summary and accessible data table fallback.
+Authenticated mode prioritizes total equity, available capital, allocated capital, P&L, active robots, recorded equity history, recent activity, and meaningful alerts. Charts must use recorded snapshots and show a compact empty state when history is unavailable. Disconnected mode explains how to connect without fabricating balances.
 
-### Robots
+### Robots and robot details
 
-Shows connected robots with name, connection method, current equity, initial allocation, P&L, status, restrictions, and connection health. Connect, pause, resume, and manage actions open contextual flows. Connection methods are labeled verified adapter, generic API, example, or unverified.
-
-### Robot details
-
-Shows current equity, available cash, initial allocation, holdings, performance history, deposits/withdrawals, individual controls, connection details, order activity, and approved/rejected orders. Configuration can be changed in place without losing context.
+Robot views show the user-defined name, operating status, allocated capital, current equity, P&L, connection health, restrictions, performance, permissions, activity, credential scope, and pause/resume/revoke actions. Each robot remains a separate account boundary.
 
 ### Controls
 
-Uses three sections: individual robot controls, cross-robot controls, and global portfolio controls. Users choose from predefined templates expressed as ordinary English. Each policy displays scope, reference value, priority, current state, and what happens on trigger. Circular or conflicting rules are blocked with an explanation.
+Controls are organized into portfolio-wide, individual robot, and cross-robot sections. Forms are progressive and contained; they do not all render as an overlapping wall of inputs. Cross-robot rules use natural language and reject self-references and contradictions.
 
 ### Funds
 
-Shows reserve, per-robot capital, deposit, withdrawal, allocation, and transfer actions. Before any financial change, the confirmation modal explains source, destination, amount, resulting reserve, and what requires wallet confirmation. Withdrawal consequences are explicit.
+Funds distinguishes wallet balance, reserve, and robot equity. Deposit, allocation, reserve, and withdrawal flows use custom confirmation dialogs that show source, destination, amount, resulting state, and wallet confirmation requirements.
 
 ### Activity
 
-Provides filters for incoming, approved, rejected, pending, confirmed, failed, expired, policy, allocation, and withdrawal events. Each rejected order includes a human-readable reason and machine-readable code. Confirmed blockchain events link to the explorer; unknown status is never presented as success.
+Activity includes orders, executions, rejections, policy events, capital movements, and pending transactions. Rejections show human-readable explanations with technical references available on demand.
 
 ### Developers
 
-Provides sandbox quick start, scoped credentials, account/order/status endpoints, webhook instructions, Python/JavaScript/cURL examples, error reference, and revoke controls. Examples must use placeholders and never include real secrets.
+Developer onboarding uses the configured API origin (`window.location.origin/v1` in the prototype), scoped credentials, working endpoint examples, order preparation, idempotency, lifecycle reconciliation, and implemented webhook guidance. Examples use placeholders and runtime/future expiry values rather than expired hardcoded timestamps. Code blocks are horizontally contained and copy buttons expose the exact value copied.
 
-## Representative data
+## Accessibility and responsive requirements
 
-The prototype uses deterministic sample values for three robots: Atlas, Kestrel, and Northstar. A persistent “Simulation data” label appears in the app shell and on key cards. The final app must replace these values from PostgreSQL snapshots and include `lastUpdatedAt`.
+- Provide skip-to-content, visible focus, sequential headings, keyboard-complete actions, and focus management for custom dialogs.
+- Keep interactive targets at least 44×44px with clear spacing. Never use color alone for financial meaning.
+- Use visible labels, helper text, inline errors, and a recovery action for failed forms.
+- Provide chart summaries and a table fallback. Do not rely on hover for essential information.
+- Respect reduced motion and keep focused controls visible above fixed navigation.
+- Test at 360px, 390px, 768px, 1024px, 1440px, and 1920px. No page should create unintended horizontal scrolling.
 
-## States and actions
+## Verification status
 
-- Loading: preserve layout with skeleton rows and say what is loading.
-- Empty: explain why the view is empty and offer the next safe action.
-- Error: state what failed, whether the user can retry, and whether any blockchain transaction may still exist.
-- Success: use the same verb as the action and show the resulting state.
-- Pending: show submitted vs pending vs confirmed; do not show success before confirmation.
-- Rejected: explain policy/security reason and next allowed action.
-- Confirmation: custom accessible modal with labelled fields, consequence summary, Cancel, and the exact action button.
-- Toasts: contextual, dismissible, non-blocking, and not the only place a critical state is communicated.
+The product shell, disconnected/live/sandbox state boundary, light-first theme, neutral dark mode, developer origin handling, and responsive CSS have been implemented in `prototype/index.html`, `prototype/styles.css`, and `prototype/app.js`.
 
-## Accessibility
-
-- Provide skip-to-content, sequential headings, visible focus rings, keyboard-complete flows, and logical tab order.
-- Keep all touch targets at least 44×44px with 8px separation.
-- Use labels, not placeholder-only forms. Associate errors with fields.
-- Use text and icons in addition to color for positive, warning, rejection, and pending states.
-- Provide accessible chart summaries and a table fallback. Hover is supplementary.
-- Manage focus on modal open/close, keep focus visible, support Escape, and prevent background interaction.
-- Respect reduced motion and do not hide required content behind animation.
-- Test at 375px, 768px, 1024px, and 1440px widths with keyboard and screen-reader landmarks.
-
-## Prototype design review
-
-The generated design-system suggestion was revised in one deliberate place: Orbitron is limited to brand/numeric moments instead of becoming the whole interface, and the accent is a single policy signal instead of a purple gradient. This keeps the crypto context while making the user experience read as financial infrastructure rather than a generic Web3 landing page.
-
-## Implemented review (2026-11-29)
-
-The actual prototype now has two explicit paths. Visitor mode routes Portfolio, Robots, Funds, Activity, and Controls from the local API snapshot with simulated/no-broadcast labels. Wallet mode removes the fake default identity, connects through EIP-1193, switches to configured X Layer, signs a nonce-bound session, reads authenticated controller/vault/token state, and presents owner-signed factory, vault, approval, deposit, withdrawal, pause, and limit transactions. Live robot swap preparation is deliberately described as “prepare” until the independent executor submits and attaches a receipt hash.
-
-The highest-impact trust fixes were removing preview language from wallet-capable actions, keeping demo and live modes visually distinct, and making pending/confirmed/failed/reverted/unknown outcomes explicit. Backend-only restrictions remain labelled as backend controls; no UI claims that they are trustless on-chain guarantees.
-
-No browser executable or screenshot renderer is available in this workspace, so visual verification at 375px, 768px, 1024px, and 1440px, wallet-provider prompts, keyboard navigation, and screen-reader execution remain pending. Static JavaScript checks and the wallet authentication smoke test pass. The literal owner key remains only in the local demo path. Remaining UI risks are production-grade focus trapping, a live receipt/fill browser test, and a PostgreSQL-backed activity timeline.
+No browser executable is installed in this workspace, so pixel screenshots, wallet-provider prompts, keyboard traversal, and real responsive interaction remain pending manual browser verification. Static JavaScript checks, build checks, and the existing contract/security tests remain the source of truth for non-browser behavior.

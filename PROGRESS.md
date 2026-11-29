@@ -70,3 +70,29 @@ The approved vertical slice is functional across three explicitly separated envi
 ## Next safe action
 
 Keep mainnet broadcast disabled. Use `DEMO_RUNBOOK.md`, `npm run test:wallet-auth`, and the existing contract/demo scripts for repeatable evidence. The next safe work is a real browser/provider test with a user-authorized testnet wallet, deployment/configuration of the factory/controller on a testnet, and a PostgreSQL/worker migration only if a free reliable database becomes available. Do not purchase a container, transistors, BEM, or API credits.
+
+## Product design overhaul (2026-11-29)
+
+- Changed the prototype to open on the public landing page instead of a seeded portfolio.
+- Added an explicit disconnected account state with wallet connection and sandbox actions; sandbox data is loaded only after the user chooses the sandbox.
+- Added neutral light-first tokens, optional neutral dark mode, system typography, tabular financial numerals, restrained borders/radii, semantic state colors, responsive empty states, and a theme toggle.
+- Removed the normal shell's demo test actions and replaced them with account connection guidance. Sandbox-only example actions remain explicitly labelled.
+- Reworked landing copy to the approved positioning and removed fictional performance preview data from the public page.
+- Changed developer onboarding to use the current origin as the API base URL and placeholder/future expiry values instead of a fictional host and expired timestamp.
+- Replaced `UI_UX.md` with the revised design direction, account-state boundary, page requirements, and browser-verification status.
+
+### Verification for this pass
+
+- `node --check prototype/app.js`: PASS.
+- `git diff --check`: PASS.
+- `npm run typecheck`: PASS.
+- `npm run build`: PASS.
+- `npm run test:security`: PASS; scoped credentials, owner-only controls, expiry rejection, idempotency, concurrent orders, cross-order isolation, venue allowlist, exit behavior, and JSON restart persistence all passed.
+- `npm run test:wallet-auth`: PASS; nonce issuance, signature verification, replay rejection, session persistence, and logout revocation all passed.
+- `PATH=/private/tmp/octogate-foundry/bin:$PATH npm run test:contracts`: PASS; 16 contract tests passed.
+- Local API startup and asset delivery: PASS on `http://127.0.0.1:3019`; `/`, `/v1/config`, `/health`, `/prototype/styles.css`, and `/prototype/app.js` responded successfully. The health response still reports `broadcastEnabled: false`.
+- Browser screenshots, wallet prompts, keyboard traversal, and viewport interaction remain unverified because no browser executable is installed in the workspace.
+
+### Next action
+
+Run the existing build/type/security/contract suites, start the local app for manual browser inspection, and resolve any static or runtime regressions before further visual refinement. Do not broadcast mainnet transactions.
