@@ -124,6 +124,7 @@ Run the existing build/type/security/contract suites, start the local app for ma
 
 - The requested autonomous testnet executor demonstration cannot run from the existing deployment: no factory is configured, all three existing vault executors are zero addresses, and no authorized owner/executor private keys are present. No testnet or mainnet broadcast was attempted in this pass.
 - Direct GitHub push/PR creation is not available through the installed capabilities; the earlier direct push to the default branch was rejected by the environment policy. Use a permitted branch/PR credential when available; no force-push or branch-protection bypass was attempted.
+- This pass is committed locally as `02a2787` on `fix/ui-functional-validation`. A normal `git push -u origin fix/ui-functional-validation` was also rejected by the environment's sensitive-egress review because the configured GitHub destination is unverified; no push workaround was attempted.
 
 ### Next action
 
