@@ -12,6 +12,11 @@ The approved vertical slice is functional across three explicitly separated envi
 
 ## Completed milestones
 
+- Added a real wallet boundary: EIP-1193 connect/switch, nonce-bound personal-sign authentication, signature recovery, replay rejection, hashed persistent sessions, logout, account-change/chain-change disconnect handling, and no private-key handling.
+- Added a `PortfolioFactory` contract and deployment script for one user-owned controller per wallet. The wallet UI can prepare factory, controller, vault, approval, deposit, withdrawal, pause, resume, and limit transactions; the connected wallet remains the only broadcaster.
+- Added account-specific controller discovery through the configured factory, authenticated live controller/vault/token reads, one-time hash-only live robot credentials, credential rotation/revocation, independent robot swap preparation, idempotent prepared-order records, transaction-hash attachment, and opt-in read-only receipt reconciliation.
+- Removed the dashboard's fake default wallet identity. Wallet mode is explicitly live-read/owner-signed; visitor mode remains explicitly demo/simulated and never silently substitutes for live state.
+
 - Implemented user-owned `PortfolioController` and three isolated `RobotVault`s with scoped executors, arbitrary robot IDs, token/router permissions, exact-input V2/V3 swap surfaces, duplicate protection, deadlines, slippage/min-output checks, pause/exit handling, fail-closed policy decoding, and user recovery.
 - Proved every Breaker #17 input byte `0x00`–`0x0f` for prior state `0x00` and `0x01` against the live mainnet processor: 32/32 vectors match the reference semantics.
 - Proved a genuine mainnet-fork DEX execution path with no mock router: 0.0001 WOKB through the real X Layer Uniswap V3 router produced nonzero USDT0 in the isolated vault.
@@ -23,7 +28,7 @@ The approved vertical slice is functional across three explicitly separated envi
 - Used the arrived faucet balance for the approved testnet-only synthetic deployment and swap.
 - Added a repeatable three-robot API demo and a no-broadcast security smoke test covering scoped credentials, owner-only pause/control writes, duplicate and concurrent orders, cross-order access, malicious venue rejection, exit-only behavior, revocation, and JSON restart persistence.
 - Changed the demo pause/resume route to owner-only and made the dashboard pause/resume and revoke flows update the persisted local demo state. Funds and robot-connection previews now state that no wallet request, credential, vault, or balance change occurs.
-- Added malformed-router, unapproved-router, and expired-deadline Solidity tests. The local suite now has 15 passing tests.
+- Added malformed-router, unapproved-router, expired-deadline, and factory ownership Solidity tests. The local suite now has 16 passing tests.
 - Refreshed TapeOut trust evidence: the live X Layer factory is unsealed, its current owner and implementation slot differ from the TAP-10 seal constants, the beacon owner is zero rather than the factory, and the pinned TapeOut addresses have no bytecode on testnet.
 
 ### Testnet deployment evidence
@@ -36,7 +41,7 @@ The approved vertical slice is functional across three explicitly separated envi
 
 ## Test results
 
-- `contracts/test/PortfolioController.t.sol`: PASS, 15 tests.
+- `contracts/test/PortfolioController.t.sol`: PASS, 16 tests.
 - `contracts/test/fork/XLayerFork.t.sol`: PASS, 4 tests, including live all-input Breaker semantics and genuine Uniswap V3 execution.
 - `forge build --force --use /private/tmp/octogate-foundry/bin/solar`: PASS, warnings only.
 - `npm run typecheck`: PASS.
@@ -45,6 +50,8 @@ The approved vertical slice is functional across three explicitly separated envi
 - API acceptance: PASS for health, dashboard, controls, two independent robot orders, dynamic cross-robot denial, idempotency, owner-scope rejection, restart persistence, and live testnet contract-state reads.
 - `npm run test:security`: PASS. See `scripts/security-smoke.mjs`; it also records that transaction reconciliation is not implemented because demo mode never broadcasts.
 - `node scripts/demo-three-robots.mjs`: PASS against a temporary no-broadcast API. Three scoped credentials returned separate accounts, three independent strategy references were recorded, cross-vault order read returned 404, the configured conflict rejected the target, pause rejected entries while an exit succeeded, and revocation returned 401 on the next use.
+- `npm run test:wallet-auth`: PASS. An ephemeral in-memory wallet signed a nonce, signature recovery succeeded, nonce replay returned 401, the persisted session was readable, and logout revoked it. The generated private key was not written to disk.
+- `node --check prototype/app.js`: PASS after wallet/live UI integration. No browser executable is installed in the workspace, so desktop/mobile browser interaction, wallet-provider prompts, focus behavior, and responsive screenshots remain unverified here.
 - Testnet broadcast: PASS, 15/15 receipts, 6,529,485 gas, 0.000130589706529485 OKB (≈$0.01075798 at the documented snapshot) spent, 0.199869410293470515 OKB remaining.
 
 ## Remaining blockers and boundaries
@@ -55,9 +62,11 @@ The approved vertical slice is functional across three explicitly separated envi
 - The testnet proof uses a synthetic policy/router and is not live TapeOut enforcement.
 - The current live factory probe also fails TAP-10's seal conditions: factory owner is non-zero, the ERC-1967 implementation slot is not the listed seal implementation, and the circuit beacon owner is zero. The processor address/circuit ID are therefore not immutable trust anchors.
 - The pinned TapeOut factory and processor addresses have no bytecode on X Layer testnet, so genuine testnet enforcement is unavailable without a separately deployed processor/circuit.
-- Production PostgreSQL/Drizzle, durable worker/reconciliation, wallet signature UX, audit, and production DEX refund/quote handling remain.
+- Production PostgreSQL/Drizzle, an execution signer/relay, audit, and production DEX refund/quote handling remain. The opt-in worker reconciles attached hashes read-only; it never broadcasts or retries unknown transactions.
+- The wallet UX and read-only reconciliation implementation now exist, but no live wallet transaction was submitted in this workspace. Live swap preparation requires a configured deployed controller/factory, verified token/router registry, a robot executor address, and an independent robot wallet to sign/submit; the server intentionally has no signer.
+- PostgreSQL/Drizzle is still not introduced: no local PostgreSQL client/server or free reliable hosted database is available in the zero-budget environment. JSON persistence remains single-process only, although auth/session, live robot registrations, prepared orders, and status transitions are now durable snapshots.
 - JSON persistence is sufficient for the single-process demo only; public multi-instance use needs transactional storage, credential protection, audit events, and a reconciliation worker. No free reliable PostgreSQL service was added under the $0 policy.
 
 ## Next safe action
 
-Keep mainnet broadcast disabled. Use `DEMO_RUNBOOK.md` and the two scripts for repeatable submission evidence. The next implementation work is a production repository/worker design and a pinned TapeOut trust check, or an explicitly authorized OKX credential path. Do not purchase a container, transistors, BEM, or API credits.
+Keep mainnet broadcast disabled. Use `DEMO_RUNBOOK.md`, `npm run test:wallet-auth`, and the existing contract/demo scripts for repeatable evidence. The next safe work is a real browser/provider test with a user-authorized testnet wallet, deployment/configuration of the factory/controller on a testnet, and a PostgreSQL/worker migration only if a free reliable database becomes available. Do not purchase a container, transistors, BEM, or API credits.

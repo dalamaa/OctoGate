@@ -22,7 +22,7 @@
 
 ### Completed local/fork proofs
 
-- `contracts/test/PortfolioController.t.sol`: 15 passing tests for three distinct vaults, scoped executors, arbitrary robot IDs, all 16 Breaker inputs across both prior states, authorized swap routing, active-conflict denial before router call, malformed policy fail-closed behavior, duplicate request rejection, expired deadlines, unapproved routers, malformed approved-router responses, pause/exit behavior, executor exit-bypass prevention, owner-only withdrawals, and user-scoped approval/deposit.
+- `contracts/test/PortfolioController.t.sol`: 16 passing tests for three distinct vaults, scoped executors, arbitrary robot IDs, all 16 Breaker inputs across both prior states, authorized swap routing, active-conflict denial before router call, malformed policy fail-closed behavior, duplicate request rejection, expired deadlines, unapproved routers, malformed approved-router responses, pause/exit behavior, executor exit-bypass prevention, owner-only withdrawals, user-scoped approval/deposit, and factory ownership.
 - `contracts/test/fork/XLayerFork.t.sol`: 4 passing tests against the live X Layer OrderGuard processor, including all 32 Breaker state/input combinations, policy-gated vault execution, and a genuine Uniswap V3 `SwapRouter02` WOKB/USDT0 swap on a disposable chain-196 fork.
 
 ## API and persistence tests
@@ -35,6 +35,8 @@
 - Revoked credentials cannot submit new orders.
 - `scripts/demo-three-robots.mjs` proves three different credential/order/strategy-reference paths, cross-order isolation, a configured cross-robot rejection, owner pause with exit availability, and credential revocation.
 - `scripts/security-smoke.mjs` proves scoped account reads, owner-only controls/pause, expiry validation, idempotency, concurrent demo orders, cross-order 404 isolation, venue allowlists, pause/exit behavior, and JSON restart persistence. It explicitly reports transaction reconciliation as unimplemented because demo mode never broadcasts.
+- `scripts/live-auth-smoke.mjs` proves ephemeral wallet signing, server-side address recovery, one-time nonce consumption, persistent session lookup, and logout revocation without writing a private key.
+- Live routes are covered at the implementation boundary: owner-authenticated on-chain reads, validated transaction preparation, one-time hash-only robot credentials, idempotent independent swap preparation, transaction-hash attachment, and opt-in read-only reconciliation. A live receipt/fill has not been broadcast in this workspace.
 - Order lifecycle persists `received`, `validated`, `rejected`, `submitted`, `pending`, `confirmed`, `failed`, `expired`, and `unknown`.
 - Restarting the worker resumes reconciliation without rebroadcasting unknown transactions.
 - Webhooks are signed, retried with backoff, deduplicated, and recorded.
@@ -64,15 +66,15 @@ Cover HTTP 429, RPC timeout, network disconnect, backend restart, stale quote, e
 
 ## UI tests
 
-- Wallet connection, chain mismatch, and disconnect states.
+- Wallet connection, X Layer chain mismatch/switch, nonce signature, account-change disconnect, and session logout states.
 - Robot connection, pause, resume, and scoped credential flows.
 - Capital allocation, transfer, withdrawal, and consequence modals.
 - Policy creation, conflict error, and cross-robot state change.
 - Custom modal focus, Escape, cancel, confirm, and no background interaction.
 - Error, pending, confirmed, rejected, failed, and unknown transaction states.
 - Developer quick start and copyable examples with no real secrets.
-- Responsive and keyboard checks at 375px, 768px, 1024px, and 1440px.
+- Responsive and keyboard checks at 375px, 768px, 1024px, and 1440px. No browser executable is installed in the current workspace, so these remain pending browser-level verification.
 
 ## Final acceptance criteria
 
-The MVP now shows multiple independent accounts, separate vaults, independent scoped order submission, account-specific controls, real TapeOut-backed policy enforcement on a disposable mainnet fork, a genuine X Layer fork trade, a blocked prohibited order, configurable cross-robot state, local demo pause/recovery/revocation/withdrawal workflows, durable dashboard state, live testnet contract-state reads, API docs, and recorded critical failure tests. Testnet policy enforcement is synthetic. Wallet UX, authenticated OKX aggregation, production PostgreSQL/worker reconciliation, audit, TapeOut sealing/trust review, and any mainnet broadcast remain pending and must stay labelled accordingly.
+The MVP now shows multiple independent accounts, separate vaults, independent scoped order submission, account-specific controls, real TapeOut-backed policy enforcement on a disposable mainnet fork, a genuine X Layer fork trade, a blocked prohibited order, configurable cross-robot state, local demo pause/recovery/revocation/withdrawal workflows, durable dashboard state, wallet signature/session handling, owner-signed live transaction preparation, hash-only live robot credentials, live testnet contract-state reads, API docs, and recorded critical failure tests. Testnet policy enforcement is synthetic. A browser/provider test with a configured deployed factory/controller, actual live receipt/fill, authenticated OKX aggregation, PostgreSQL migration, audit, TapeOut sealing/trust review, and any mainnet broadcast remain pending and must stay labelled accordingly.

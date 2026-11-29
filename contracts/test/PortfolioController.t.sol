@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {PortfolioController} from "../src/PortfolioController.sol";
+import {PortfolioFactory} from "../src/PortfolioFactory.sol";
 import {RobotVault} from "../src/RobotVault.sol";
 import {TestBase} from "./TestBase.sol";
 import {MalformedRouter, MockERC20, MockRouter, MockTapeOut} from "./TestDoubles.sol";
@@ -64,6 +65,21 @@ contract PortfolioControllerTest is TestBase {
         assertEq(kestrelVault.user(), OWNER);
         assertEq(northstarVault.user(), OWNER);
         assertEq(controller.vaultOf(ATLAS), address(atlasVault));
+    }
+
+    function testFactoryDeploysOneControllerOwnedByCaller() public {
+        PortfolioFactory factory = new PortfolioFactory(policy, 17);
+        vm.prank(OWNER);
+        address created = factory.createPortfolio();
+        PortfolioController createdController = PortfolioController(payable(created));
+        assertEq(factory.portfolioOf(OWNER), created);
+        assertEq(createdController.owner(), OWNER);
+        assertEq(address(createdController.policyProcessor()), address(policy));
+        assertEq(createdController.policyCircuitId(), 17);
+
+        vm.prank(OWNER);
+        vm.expectRevert(PortfolioFactory.PortfolioAlreadyExists.selector);
+        factory.createPortfolio();
     }
 
     function testAuthorizedTradeUsesOnlyTheSelectedVault() public {

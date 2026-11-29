@@ -26,7 +26,7 @@ PostgreSQL snapshots, orders, events, reconciliations
 
 ## Account ownership and isolation
 
-The implemented MVP contract model is a user-owned `PortfolioController` that creates one `RobotVault` per robot. Each vault has an immutable controller/user relationship, allowed token and router sets, order limits, a TapeOut processor reference, and explicit methods for quote-shaped swaps, deposits, withdrawals, and recovery. The executor can request an authorized action but cannot withdraw arbitrary assets, call arbitrary contracts, or access a different vault. See `contracts/src/PortfolioController.sol` and `contracts/src/RobotVault.sol`.
+The implemented MVP contract model is a user-owned `PortfolioFactory`/`PortfolioController` pair. The factory maps one wallet to one controller; the controller creates one `RobotVault` per robot. Each vault has an immutable controller/user relationship, allowed token and router sets, order limits, a TapeOut processor reference, and explicit methods for quote-shaped swaps, deposits, withdrawals, and recovery. The executor can request an authorized action but cannot withdraw arbitrary assets, call arbitrary contracts, or access a different vault. See `contracts/src/PortfolioFactory.sol`, `contracts/src/PortfolioController.sol`, and `contracts/src/RobotVault.sol`.
 
 The controller retains user recovery and withdrawal rights. Robot credentials identify one vault only. The contracts reject cross-vault references, arbitrary target calls, unsafe approvals, and unauthorized transfers. The controller/vault isolation and policy path are now proven by local tests and a disposable X Layer fork; this remains an MVP proof, not an audit.
 
@@ -35,6 +35,7 @@ TapeOut ERC-6551 containers are useful as a reference for deterministic account 
 ### Implemented contract boundary
 
 - `PortfolioController` stores the robot registry, executor scopes, active/conflict mapping, global pause, and user-owned reserve withdrawal methods.
+- `PortfolioFactory` creates a controller owned by `msg.sender`, rejects a second portfolio for the same wallet, and never custodies funds.
 - `RobotVault` stores one robot's assets and permissions. It exposes only an exact-input, two-token path through a user-approved router; there is no arbitrary target/call method.
 - `RobotVault.executeSwapV3` adds a narrow Uniswap `SwapRouter02`-compatible exact-input single-hop path with an explicit pool fee. The live X Layer mainnet fork proves it against the documented router and a live WOKB/USDT0 pool.
 - `RobotVault.executeSwap` calls OrderGuard Breaker circuit 17 with `0x04` for an ordinary attempt and `0x0c` when the controller's configured conflicting robot is active. A malformed, reverted, or zero-output policy call fails closed.
@@ -55,6 +56,14 @@ The live processor's factory is unsealed, and the current read also fails the TA
 - `adapters/dex`: interface with an OKX DEX API implementation and a direct-router implementation only after verification.
 - `worker`: durable queue table, bounded concurrency, backoff, and unknown-status resolution.
 - `web`: vanilla HTML/CSS/JS prototype now; production UI may stay framework-free unless a demonstrated need appears.
+
+## Wallet and live transaction boundary
+
+The browser uses an EIP-1193 provider for account access, X Layer chain switching, personal-sign authentication, and user-confirmed transaction submission. `WalletSessionStore` issues a short-lived nonce, recovers the signer, consumes the nonce exactly once, stores only a SHA-256 session-token hash, and persists expiry metadata. A wallet session authenticates owner reads and transaction preparation; it does not authorize a transaction by itself.
+
+`LiveTransactionService` encodes only known factory/controller/vault/ERC-20 methods. It validates the configured controller owner, factory discovery, robot vault, configured asset registry, configured Uniswap V3 router, withdrawal destination, integer amounts, and action-specific limits before returning `{ from, to, data, value }`. The browser or an independent robot executor then submits that exact request through its own wallet. The OctoGate server has no signer and `serverBroadcastEnabled` remains false.
+
+Live robot credentials are issued once by the owner after a vault exists. `LiveRobotRegistry` stores only a credential hash and maps the credential to one controller/robot/vault/executor scope. A live robot can prepare a direct Uniswap V3 `executeSwapV3` call with its own executor as `from`, attach the transaction hash it submitted, and read its own prepared order. The opt-in `LiveReconciliationWorker` only reads receipts and moves durable records to `pending`, `confirmed`, `failed`, or `unknown`; it never retries or rebroadcasts an unknown transaction.
 
 ## Order execution flow
 
@@ -94,6 +103,19 @@ PUT  /v1/cross-robot/controls           portfolio-owner credential
 PUT  /v1/portfolio/controls             portfolio-owner credential
 POST /v1/demo/robots/:robotId/active   demo owner credential only
 GET  /v1/contract-state                 configured X Layer RPC, read-only
+GET  /v1/config                         wallet/network configuration, no secrets
+POST /v1/auth/nonce                     wallet sign-in challenge
+POST /v1/auth/verify                    recover signer and create session
+GET  /v1/auth/session                   read current session
+POST /v1/auth/logout                    revoke current session
+GET  /v1/live/portfolio                 owner-checked on-chain state
+POST /v1/live/transactions/prepare      owner-signed transaction preparation
+GET  /v1/live/transactions/:hash        owner-associated receipt read
+GET  /v1/live/robots                    list live robot registrations
+POST /v1/live/robots                    issue one-time scoped robot credential
+POST /v1/live/orders/prepare            independent robot swap preparation
+POST /v1/live/orders/:id/transaction    attach robot-submitted hash
+GET  /v1/live/orders/:id                scoped prepared-order status
 POST /v1/webhooks/test
 POST /v1/credentials/:id/revoke
 ```
@@ -135,7 +157,7 @@ This creates a specific security boundary: OctoGate pins a processor address and
 
 ## Security boundaries
 
-The browser never receives DEX API secrets, robot private keys, or server signing keys. The local prototype embeds the literal `demo_owner_key` only to exercise owner-scoped demo routes; this is a deliberate demo fixture and must be replaced by wallet signatures/session authentication before any public deployment. The API authenticates scoped credentials and user wallet signatures. The worker can submit only through the vault's narrow execution method. Contracts validate chain, vault, token, amount, policy result, deadline, min output, and caller role. Withdrawals are user-authorized and cannot be initiated by a robot credential.
+The browser never receives DEX API secrets, robot private keys, or server signing keys. Demo mode retains the literal `demo_owner_key` only as an explicitly labelled local fixture. Wallet mode uses nonce-bound signature sessions and user-confirmed EIP-1193 transactions. Live robot credentials are hash-only on the server and scoped to one controller/robot/vault/executor. The server prepares calls but does not submit them. Contracts validate chain, vault, token, amount, policy result, deadline, min output, and caller role. Withdrawals are user-authorized and cannot be initiated by a robot credential.
 
 ## Caching and reconciliation
 

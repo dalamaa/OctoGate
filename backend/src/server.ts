@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { getAddress, isAddress, recoverMessageAddress, type Hex } from "viem";
 import {
   DomainError,
   DemoStore,
@@ -12,16 +13,25 @@ import {
   type RobotControls,
 } from "./domain/demo-store.js";
 import { XLayerContractStateReader } from "./adapters/xlayer/contract-state.js";
+import { WalletSessionStore, signInMessage, type WalletSession } from "./auth/session-store.js";
+import { publicLiveConfig } from "./live/config.js";
+import { LiveRobotRegistry } from "./live/robot-registry.js";
+import { LiveReconciliationWorker } from "./live/reconciliation-worker.js";
+import { LiveTransactionService, robotIdFromInput } from "./live/transaction-service.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const projectRoot = join(here, "../..");
 const store = new DemoStore();
 const contractState = new XLayerContractStateReader();
+const sessions = new WalletSessionStore();
+const liveTransactions = new LiveTransactionService();
+const liveRobots = new LiveRobotRegistry();
+const reconciliationWorker = new LiveReconciliationWorker(liveRobots, (hash, from, to) => liveTransactions.transactionStatus(hash, from, to));
 const runtimeChainId = Number(process.env.OCTOGATE_CHAIN_ID ?? 196);
 
 const openApi = {
   openapi: "3.0.3",
-  info: { title: "OctoGate Robot API", version: "0.1.0", description: "Demo-mode, no-broadcast API for the MVP." },
+  info: { title: "OctoGate Robot API", version: "0.2.0", description: "Wallet-authenticated transaction preparation plus an explicitly simulated demo API." },
   servers: [{ url: "/v1" }],
   paths: {
     "/account": { get: { summary: "Read the scoped robot account" } },
@@ -34,6 +44,20 @@ const openApi = {
     "/demo/robots/{robotId}/active": { post: { summary: "Update a robot's persisted demo operating state (owner only)" } },
     "/credentials/{id}/revoke": { post: { summary: "Revoke the calling robot credential" } },
     "/contract-state": { get: { summary: "Read configured X Layer controller and vault state" } },
+    "/config": { get: { summary: "Read wallet and live-network configuration" } },
+    "/auth/nonce": { post: { summary: "Create a replay-protected wallet sign-in challenge" } },
+    "/auth/verify": { post: { summary: "Verify a wallet signature and create a session" } },
+    "/auth/session": { get: { summary: "Read the current wallet session" } },
+    "/auth/logout": { post: { summary: "Revoke the current wallet session" } },
+    "/live/portfolio": { get: { summary: "Read authenticated on-chain portfolio state" } },
+    "/live/transactions/prepare": { post: { summary: "Prepare a validated user-signed transaction" } },
+    "/live/transactions/{hash}": { get: { summary: "Read a transaction receipt after wallet submission" } },
+    "/live/robots": { get: { summary: "List authenticated portfolio robot registrations" }, post: { summary: "Register a created vault and issue a one-time scoped robot credential" } },
+    "/live/robots/{robotId}/credentials/rotate": { post: { summary: "Rotate a scoped live robot credential" } },
+    "/live/robots/{robotId}/credentials/revoke": { post: { summary: "Revoke a scoped live robot credential" } },
+    "/live/orders/prepare": { post: { summary: "Prepare an independent robot's signed swap transaction" } },
+    "/live/orders/{orderId}": { get: { summary: "Read a prepared live robot order" } },
+    "/live/orders/{orderId}/transaction": { post: { summary: "Attach a robot-submitted transaction hash for reconciliation" } },
   },
 };
 
@@ -50,6 +74,13 @@ function portfolioOwner(request: FastifyRequest): void {
   store.authenticateOwner(authHeader(request));
 }
 
+function walletSession(request: FastifyRequest): WalletSession {
+  const session = sessions.authenticate(authHeader(request));
+  if (!session) throw new DomainError(401, "WALLET_SESSION_REQUIRED", "Connect and sign in with the portfolio wallet.");
+  if (session.chainId !== runtimeChainId) throw new DomainError(409, "CHAIN_MISMATCH", `Wallet session is for chain ${session.chainId}; this server is configured for chain ${runtimeChainId}.`);
+  return session;
+}
+
 function sendDomainError(reply: FastifyReply, error: unknown): void {
   if (error instanceof DomainError) {
     void reply.code(error.statusCode).send({ error: { code: error.code, message: error.message } });
@@ -61,16 +92,188 @@ function sendDomainError(reply: FastifyReply, error: unknown): void {
 export function buildServer(): FastifyInstance {
   const app = Fastify({ logger: true });
   void app.register(cors, { origin: true });
+  if (process.env.OCTOGATE_RECONCILIATION_ENABLED === "true") reconciliationWorker.start();
+  app.addHook("onClose", async () => { reconciliationWorker.stop(); });
 
   app.get("/health", async () => ({
     ok: true,
     service: "octogate-api",
-    mode: "demo",
+    mode: "demo-and-wallet-preparation",
     broadcastEnabled: false,
     persistentState: store.persistencePath,
+    authState: sessions.persistencePath,
     contractStateConfigured: Boolean(process.env.OCTOGATE_CONTROLLER_ADDRESS),
   }));
   app.get("/v1/openapi.json", async () => openApi);
+  app.get("/v1/config", async () => publicLiveConfig());
+
+  app.post("/v1/auth/nonce", async (request, reply) => {
+    const body = request.body as { address?: unknown; chainId?: unknown } | null;
+    if (!body || typeof body.address !== "string" || !isAddress(body.address) || !Number.isInteger(body.chainId)) {
+      return reply.code(400).send({ error: { code: "AUTH_INPUT_INVALID", message: "Provide a valid wallet address and integer chainId." } });
+    }
+    if (Number(body.chainId) !== runtimeChainId) {
+      return reply.code(409).send({ error: { code: "CHAIN_MISMATCH", message: `Connect to X Layer chain ${runtimeChainId} before signing in.` } });
+    }
+    const challenge = sessions.issueChallenge(getAddress(body.address), Number(body.chainId));
+    return { ...challenge, sessionStorage: "browser sessionStorage only; the server stores only a token hash" };
+  });
+
+  app.post("/v1/auth/verify", async (request, reply) => {
+    try {
+      const body = request.body as { address?: unknown; chainId?: unknown; nonce?: unknown; signature?: unknown } | null;
+      if (!body || typeof body.address !== "string" || !isAddress(body.address) || !Number.isInteger(body.chainId) || typeof body.nonce !== "string" || typeof body.signature !== "string" || !/^0x[0-9a-fA-F]+$/.test(body.signature)) {
+        return reply.code(400).send({ error: { code: "AUTH_INPUT_INVALID", message: "Provide address, chainId, nonce, and signature." } });
+      }
+      const address = getAddress(body.address);
+      const chainId = Number(body.chainId);
+      if (chainId !== runtimeChainId) return reply.code(409).send({ error: { code: "CHAIN_MISMATCH", message: `Sign in on X Layer chain ${runtimeChainId}.` } });
+      const challenge = sessions.getChallenge(address, chainId);
+      if (!challenge || challenge.nonce !== body.nonce) return reply.code(401).send({ error: { code: "AUTH_CHALLENGE_INVALID", message: "The sign-in challenge is missing or expired. Request a new one." } });
+      const recovered = await recoverMessageAddress({ message: signInMessage(challenge), signature: body.signature as Hex });
+      if (recovered.toLowerCase() !== address.toLowerCase()) return reply.code(401).send({ error: { code: "SIGNATURE_MISMATCH", message: "The signature does not belong to the requested wallet." } });
+      sessions.consumeChallenge(address, chainId, body.nonce);
+      const result = sessions.createSession(address, chainId);
+      return { address: result.session.address, chainId: result.session.chainId, expiresAt: result.session.expiresAt, token: result.token };
+    } catch (error) {
+      if (error instanceof Error) return reply.code(401).send({ error: { code: "AUTH_FAILED", message: error.message } });
+      return reply.code(401).send({ error: { code: "AUTH_FAILED", message: "Wallet signature verification failed." } });
+    }
+  });
+
+  app.get("/v1/auth/session", async (request, reply) => {
+    const session = sessions.authenticate(authHeader(request));
+    if (!session) return reply.code(401).send({ error: { code: "WALLET_SESSION_REQUIRED", message: "No active wallet session." } });
+    return { authenticated: true, session };
+  });
+
+  app.post("/v1/auth/logout", async (request) => {
+    sessions.revoke(authHeader(request));
+    return { authenticated: false };
+  });
+
+  app.get("/v1/live/portfolio", async (request, reply) => {
+    try {
+      const session = walletSession(request);
+      const discoveredController = await liveTransactions.discoverController(session.address);
+      const state = await contractState.read(discoveredController);
+      if (!state.configured) return reply.code(404).send({ error: { code: "LIVE_PORTFOLIO_NOT_FOUND", message: "No controller owned by this wallet was found. Configure a deployed controller or factory, then create or discover the portfolio." } });
+      if (state.source === "error") return reply.code(503).send({ error: { code: "LIVE_RPC_READ_FAILED", message: state.error ?? "The configured X Layer RPC could not be read." } });
+      if (!state.owner || state.owner.toLowerCase() !== session.address.toLowerCase()) return reply.code(403).send({ error: { code: "PORTFOLIO_OWNER_MISMATCH", message: "This wallet does not own the configured portfolio controller." } });
+      return { mode: "live", simulated: false, serverBroadcastEnabled: false, walletTransactionsEnabled: true, state };
+    } catch (error) {
+      sendDomainError(reply, error);
+    }
+  });
+
+  app.post("/v1/live/transactions/prepare", async (request, reply) => {
+    try {
+      const session = walletSession(request);
+      const body = request.body as { action?: unknown; input?: unknown } | null;
+      if (!body || typeof body.action !== "string" || !body.input || typeof body.input !== "object") {
+        return reply.code(400).send({ error: { code: "TRANSACTION_INPUT_INVALID", message: "Provide an action and object input." } });
+      }
+      const transaction = await liveTransactions.prepare(session.address, body.action, body.input as Record<string, unknown>);
+      return { mode: "live", simulated: false, serverBroadcastEnabled: false, transaction };
+    } catch (error) {
+      if (error instanceof DomainError) return sendDomainError(reply, error);
+      return reply.code(422).send({ error: { code: "TRANSACTION_PREPARATION_FAILED", message: error instanceof Error ? error.message : "Transaction could not be prepared." } });
+    }
+  });
+
+  app.get<{ Params: { hash: string } }>("/v1/live/transactions/:hash", async (request, reply) => {
+    try {
+      const session = walletSession(request);
+      if (!/^0x[0-9a-fA-F]{64}$/.test(request.params.hash)) return reply.code(400).send({ error: { code: "TRANSACTION_HASH_INVALID", message: "Provide a 32-byte transaction hash." } });
+      const receipt = await liveTransactions.receipt(request.params.hash as Hex, session.address);
+      return { mode: "live", simulated: false, receipt };
+    } catch (error) {
+      return reply.code(404).send({ error: { code: "TRANSACTION_NOT_AVAILABLE", message: error instanceof Error ? error.message : "Receipt is not available." } });
+    }
+  });
+
+  app.get("/v1/live/robots", async (request, reply) => {
+    try {
+      const session = walletSession(request);
+      return { mode: "live", simulated: false, robots: liveRobots.list(session.address) };
+    } catch (error) {
+      sendDomainError(reply, error);
+    }
+  });
+
+  app.post("/v1/live/robots", async (request, reply) => {
+    try {
+      const session = walletSession(request);
+      const controller = await liveTransactions.discoverController(session.address);
+      if (!controller) return reply.code(503).send({ error: { code: "LIVE_CONTROLLER_NOT_CONFIGURED", message: "Configure OCTOGATE_CONTROLLER_ADDRESS before registering robots." } });
+      const body = request.body as { robotId?: unknown; name?: unknown; executor?: unknown } | null;
+      if (!body || typeof body.robotId !== "string" || typeof body.name !== "string") return reply.code(400).send({ error: { code: "ROBOT_REGISTRATION_INVALID", message: "robotId and name are required after the on-chain vault exists." } });
+      const robotId = robotIdFromInput(body.robotId);
+      const vault = await liveTransactions.resolveVault(controller, robotId);
+      const executor = body.executor === undefined || body.executor === "" ? undefined : getAddress(String(body.executor));
+      const result = liveRobots.register({ owner: session.address, controller, robotId, name: body.name, vault, executor });
+      return reply.code(201).send({ mode: "live", simulated: false, robot: result.robot, credential: result.credential, credentialWarning: "This is the only response containing the credential. Store it in the robot's secret manager; OctoGate stores only a hash." });
+    } catch (error) {
+      return reply.code(422).send({ error: { code: "ROBOT_REGISTRATION_FAILED", message: error instanceof Error ? error.message : "Robot registration failed." } });
+    }
+  });
+
+  app.post<{ Params: { robotId: string } }>("/v1/live/robots/:robotId/credentials/rotate", async (request, reply) => {
+    try {
+      const session = walletSession(request);
+      const result = liveRobots.rotate(session.address, robotIdFromInput(request.params.robotId));
+      return { mode: "live", simulated: false, ...result, credentialWarning: "Store this credential now; it will not be shown again." };
+    } catch (error) {
+      return reply.code(422).send({ error: { code: "CREDENTIAL_ROTATION_FAILED", message: error instanceof Error ? error.message : "Credential rotation failed." } });
+    }
+  });
+
+  app.post<{ Params: { robotId: string } }>("/v1/live/robots/:robotId/credentials/revoke", async (request, reply) => {
+    try {
+      const session = walletSession(request);
+      liveRobots.revoke(session.address, robotIdFromInput(request.params.robotId));
+      return { mode: "live", simulated: false, status: "revoked" };
+    } catch (error) {
+      return reply.code(422).send({ error: { code: "CREDENTIAL_REVOCATION_FAILED", message: error instanceof Error ? error.message : "Credential revocation failed." } });
+    }
+  });
+
+  app.post("/v1/live/orders/prepare", async (request, reply) => {
+    try {
+      const robot = liveRobots.authenticate(authHeader(request));
+      const idempotencyKey = request.headers["idempotency-key"];
+      if (typeof idempotencyKey !== "string" || idempotencyKey.length < 8 || idempotencyKey.length > 128) return reply.code(400).send({ error: { code: "IDEMPOTENCY_KEY_REQUIRED", message: "Provide an Idempotency-Key between 8 and 128 characters." } });
+      const body = request.body as Record<string, unknown> | null;
+      if (!body || typeof body !== "object") return reply.code(400).send({ error: { code: "ORDER_BODY_REQUIRED", message: "A structured swap request is required." } });
+      const transaction = await liveTransactions.prepareRobotSwap(robot, body);
+      const order = liveRobots.recordOrder(robot, idempotencyKey, transaction);
+      return reply.code(200).send(order);
+    } catch (error) {
+      return reply.code(422).send({ error: { code: "LIVE_ORDER_PREPARATION_FAILED", message: error instanceof Error ? error.message : "Live order could not be prepared." } });
+    }
+  });
+
+  app.get<{ Params: { orderId: string } }>("/v1/live/orders/:orderId", async (request, reply) => {
+    try {
+      const robot = liveRobots.authenticate(authHeader(request));
+      return liveRobots.getOrder(robot, request.params.orderId);
+    } catch (error) {
+      return reply.code(404).send({ error: { code: "LIVE_ORDER_NOT_FOUND", message: error instanceof Error ? error.message : "Live order was not found." } });
+    }
+  });
+
+  app.post<{ Params: { orderId: string } }>("/v1/live/orders/:orderId/transaction", async (request, reply) => {
+    try {
+      const robot = liveRobots.authenticate(authHeader(request));
+      const body = request.body as { hash?: unknown } | null;
+      if (!body || typeof body.hash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(body.hash)) return reply.code(400).send({ error: { code: "TRANSACTION_HASH_INVALID", message: "Provide the 32-byte hash returned by the robot wallet." } });
+      if (!robot.executor) return reply.code(422).send({ error: { code: "EXECUTOR_NOT_CONFIGURED", message: "The robot has no executor address configured." } });
+      await liveTransactions.transactionStatus(body.hash as Hex, robot.executor, robot.controller);
+      return liveRobots.attachTransaction(robot, request.params.orderId, body.hash as Hex);
+    } catch (error) {
+      return reply.code(422).send({ error: { code: "TRANSACTION_ATTACHMENT_FAILED", message: error instanceof Error ? error.message : "The transaction could not be attached." } });
+    }
+  });
 
   app.get("/v1/dashboard", async (_request, reply) => {
     try {

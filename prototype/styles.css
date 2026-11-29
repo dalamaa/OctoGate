@@ -32,6 +32,7 @@ body { margin: 0; min-width: 320px; color: var(--text); background: var(--ink); 
 .mvp-status { display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-height:38px; margin-bottom:18px; padding:9px 12px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,.025); color:var(--muted); font-size:12px; }
 .mvp-status strong { color:var(--text); font-size:11px; letter-spacing:.08em; text-transform:uppercase; }
 .mvp-status .text-button { margin-left:auto; font-size:12px; }
+.mvp-status.live-status { border-color: rgba(45, 212, 191, .28); background: var(--teal-soft); }
 @media (max-width: 720px) { .mvp-status .text-button { margin-left:0; } }
 button, input, select, textarea { font: inherit; }
 button { color: inherit; touch-action: manipulation; }
@@ -119,6 +120,8 @@ h3 { margin-bottom: 4px; font-size: 16px; }
 
 .simulation-note { display: inline-flex; align-items: center; gap: 8px; width: fit-content; margin-top: 14px; padding: 8px 11px; border: 1px solid rgba(245, 158, 11, .21); border-radius: 999px; color: #fbd38d; background: var(--amber-soft); font-size: 12px; }
 .simulation-note .status-dot { width: 5px; height: 5px; }
+.live-note { display: inline-flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; margin-top: 14px; padding: 8px 11px; border: 1px solid rgba(45, 212, 191, .24); border-radius: 999px; color: #c8fff6; background: var(--teal-soft); font-size: 12px; overflow-wrap: anywhere; }
+.live-note .status-dot { width: 5px; height: 5px; }
 .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .kpi-card, .panel, .robot-card, .policy-card, .endpoint-card { border: 1px solid rgba(148, 163, 184, .14); border-radius: var(--radius-md); background: var(--surface); }
 .kpi-card { min-height: 142px; padding: 18px 18px 16px; }

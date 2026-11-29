@@ -1,5 +1,6 @@
 import { createPublicClient, getAddress, http, parseAbi, type Address } from "viem";
 import { xlayerMainnet, xlayerTestnet } from "../../config/xlayer.js";
+import { liveAssets } from "../../live/config.js";
 
 const controllerAbi = parseAbi([
   "function owner() view returns (address)",
@@ -20,6 +21,7 @@ const vaultAbi = parseAbi([
   "function maxTradeAmount() view returns (uint256)",
   "function policyState() view returns (bytes)",
 ]);
+const tokenAbi = parseAbi(["function balanceOf(address account) view returns (uint256)"]);
 
 export type OnChainRobotState = {
   robotId: string;
@@ -32,6 +34,7 @@ export type OnChainRobotState = {
   exitOnly: boolean;
   maxTradeAmount: string;
   policyState: string;
+  balances: Array<{ symbol: string; token: Address; amount: string; decimals: number }>;
 };
 
 export type PortfolioContractState = {
@@ -47,8 +50,7 @@ export type PortfolioContractState = {
   error?: string;
 };
 
-function configuredAddress(): Address | undefined {
-  const raw = process.env.OCTOGATE_CONTROLLER_ADDRESS;
+function configuredAddress(raw = process.env.OCTOGATE_CONTROLLER_ADDRESS): Address | undefined {
   if (!raw) return undefined;
   try {
     return getAddress(raw);
@@ -66,25 +68,26 @@ export class XLayerContractStateReader {
   private readonly chain = (process.env.OCTOGATE_CHAIN_ID ?? "196") === "1952" ? xlayerTestnet : xlayerMainnet;
   private readonly client = createPublicClient({ chain: this.chain, transport: http(this.rpcUrl) });
 
-  async read(): Promise<PortfolioContractState> {
-    if (!this.controllerAddress) {
+  async read(addressOverride?: Address): Promise<PortfolioContractState> {
+    const controllerAddress = addressOverride ?? this.controllerAddress;
+    if (!controllerAddress) {
       return { configured: false, source: "not-configured", chainId: this.chain.id, robots: [] };
     }
     try {
       const [chainId, blockNumber, owner, globalPaused, policyCircuitId, robotIds] = await Promise.all([
         this.client.getChainId(),
         this.client.getBlockNumber(),
-        this.client.readContract({ address: this.controllerAddress, abi: controllerAbi, functionName: "owner" }),
-        this.client.readContract({ address: this.controllerAddress, abi: controllerAbi, functionName: "globalPaused" }),
-        this.client.readContract({ address: this.controllerAddress, abi: controllerAbi, functionName: "policyCircuitId" }),
-        this.client.readContract({ address: this.controllerAddress, abi: controllerAbi, functionName: "robotIds" }),
+        this.client.readContract({ address: controllerAddress, abi: controllerAbi, functionName: "owner" }),
+        this.client.readContract({ address: controllerAddress, abi: controllerAbi, functionName: "globalPaused" }),
+        this.client.readContract({ address: controllerAddress, abi: controllerAbi, functionName: "policyCircuitId" }),
+        this.client.readContract({ address: controllerAddress, abi: controllerAbi, functionName: "robotIds" }),
       ]);
       const robots = await Promise.all((robotIds as readonly `0x${string}`[]).map(async (robotId) => {
         const [vault, executor, active, conflictingRobot] = await Promise.all([
-          this.client.readContract({ address: this.controllerAddress!, abi: controllerAbi, functionName: "vaultOf", args: [robotId] }),
-          this.client.readContract({ address: this.controllerAddress!, abi: controllerAbi, functionName: "executorOf", args: [robotId] }),
-          this.client.readContract({ address: this.controllerAddress!, abi: controllerAbi, functionName: "robotActive", args: [robotId] }),
-          this.client.readContract({ address: this.controllerAddress!, abi: controllerAbi, functionName: "conflictOf", args: [robotId] }),
+          this.client.readContract({ address: controllerAddress, abi: controllerAbi, functionName: "vaultOf", args: [robotId] }),
+          this.client.readContract({ address: controllerAddress, abi: controllerAbi, functionName: "executorOf", args: [robotId] }),
+          this.client.readContract({ address: controllerAddress, abi: controllerAbi, functionName: "robotActive", args: [robotId] }),
+          this.client.readContract({ address: controllerAddress, abi: controllerAbi, functionName: "conflictOf", args: [robotId] }),
         ]);
         const [user, paused, exitOnly, maxTradeAmount, policyState] = await Promise.all([
           this.client.readContract({ address: vault as Address, abi: vaultAbi, functionName: "user" }),
@@ -93,6 +96,12 @@ export class XLayerContractStateReader {
           this.client.readContract({ address: vault as Address, abi: vaultAbi, functionName: "maxTradeAmount" }),
           this.client.readContract({ address: vault as Address, abi: vaultAbi, functionName: "policyState" }),
         ]);
+        const balances = await Promise.all(liveAssets().map(async (asset) => ({
+          symbol: asset.symbol,
+          token: asset.address,
+          amount: (await this.client.readContract({ address: asset.address, abi: tokenAbi, functionName: "balanceOf", args: [vault as Address] })).toString(),
+          decimals: asset.decimals,
+        })));
         return {
           robotId,
           vault: vault as Address,
@@ -104,13 +113,14 @@ export class XLayerContractStateReader {
           exitOnly: exitOnly as boolean,
           maxTradeAmount: (maxTradeAmount as bigint).toString(),
           policyState: policyState as string,
+          balances,
         };
       }));
       return {
         configured: true,
         source: "xlayer-rpc",
         chainId,
-        controllerAddress: this.controllerAddress,
+        controllerAddress,
         blockNumber: blockNumber.toString(),
         owner: owner as Address,
         globalPaused: globalPaused as boolean,
@@ -122,7 +132,7 @@ export class XLayerContractStateReader {
         configured: true,
         source: "error",
         chainId: this.chain.id,
-        controllerAddress: this.controllerAddress,
+        controllerAddress,
         robots: [],
         error: error instanceof Error ? error.message : "RPC read failed",
       };
