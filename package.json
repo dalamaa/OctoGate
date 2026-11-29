@@ -13,16 +13,19 @@
     "test:fork": "forge test --use /private/tmp/octogate-foundry/bin/solar --match-path contracts/test/fork/XLayerFork.t.sol --fork-url https://rpc.xlayer.tech",
     "test:security": "node scripts/security-smoke.mjs",
     "test:sandbox": "node scripts/sandbox-smoke.mjs",
+    "test:postgres": "node --import tsx scripts/postgres-smoke.mjs",
     "demo:robots": "node scripts/demo-three-robots.mjs",
     "test:wallet-auth": "node scripts/live-auth-smoke.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.1",
     "fastify": "^5.2.1",
+    "pg": "^8.13.1",
     "viem": "^2.21.55"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
+    "@types/pg": "^8.11.10",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   }

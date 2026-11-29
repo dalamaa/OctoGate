@@ -18,10 +18,10 @@ export class LiveReconciliationWorker {
       if (!order.transactionHash) continue;
       try {
         const result = await this.resolve(order.transactionHash, order.transaction.from, order.transaction.to);
-        this.registry.updateStatus(order.id, result.status);
+        await this.registry.updateStatus(order.id, result.status);
         reconciled += 1;
       } catch {
-        this.registry.updateStatus(order.id, "unknown");
+        await this.registry.updateStatus(order.id, "unknown");
       }
     }
     return reconciled;

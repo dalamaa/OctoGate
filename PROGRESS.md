@@ -129,3 +129,16 @@ Run the existing build/type/security/contract suites, start the local app for ma
 ### Next action
 
 Start the final local server for manual browser inspection at the reported loopback URL. If an owner-authorized testnet wallet and dedicated executor are supplied, deploy/configure the missing factory/executor path and run the receipt/balance/security transaction proof; otherwise preserve the current no-broadcast boundary.
+
+## Testnet execution recovery audit (2026-11-29)
+
+- The funded development address remains funded on X Layer testnet: read-only RPC returned chain `1952` and `199869410293470515` wei (approximately `0.199869410293470515` testnet OKB).
+- The previous deployment receipt bundle remains present and records 15 successful receipts; the deployed controller, synthetic policy, three vaults, mock tokens, and mock router are unchanged. No factory deployment is present.
+- A candidate encrypted Foundry keystore still exists outside the repository at `/private/tmp/octogate-dev-keystore/octogate-dev`, and `cast wallet list --dir /private/tmp/octogate-dev-keystore` recognizes the account name `octogate-dev`. Its password is not available in the current environment, so the keystore-to-funded-address match and any signing operation remain unverified. No private key was printed, read into project files, or committed.
+- No testnet broadcast was attempted in this audit. The remaining deployment blocker is the missing unlock authorization for the candidate owner keystore; a factory deployment, owner portfolio creation, executor configuration, and all subsequent receipts require that signer.
+- Homebrew PostgreSQL 16 is installed but not running as a service (`brew services` reports `postgresql@16 none`, port 5432 closed). The application now supports `OCTOGATE_DATABASE_URL` through a free local PostgreSQL snapshot repository, with JSON fallback; an isolated PostgreSQL restart/idempotency/reconciliation smoke test passed. No paid hosted service was introduced.
+- GitHub push remains blocked by the environment's sensitive-egress review for the configured `https://github.com/dalamaa/OctoGate.git` origin. Local commits are preserved on `fix/ui-functional-validation`; no force-push or branch-protection bypass was attempted.
+
+### Required user intervention
+
+Unlock the existing testnet-only keystore by supplying its password through the terminal or provide a separately authorized testnet owner signer. Do not send a private key in chat. After the signer is unlocked, rerun the deployment/workflow commands from the repository and capture the resulting receipts before claiming the autonomous execution proof.

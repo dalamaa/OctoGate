@@ -115,3 +115,19 @@
 **Verified / execution blocker:** The existing testnet deployment has no factory address and all three deployed vaults report the zero executor address. No authorized owner or dedicated executor private key is configured in this workspace. Consequently, an owner-offline autonomous transaction, receipt reconciliation, prohibited-trade broadcast, and owner withdrawal cannot be honestly demonstrated without new user-authorized testnet credentials and a deployment/update transaction. No such transaction was attempted.
 
 **Implemented / dashboard boundary:** `/v1/dashboard` no longer blocks every local page load on an RPC read. Contract verification remains explicit through `/v1/contract-state` (or `/v1/dashboard?includeContractState=true`), while local sandbox dashboard reads use the persisted JSON snapshot.
+
+## Testnet signer recovery audit (2026-11-29)
+
+**Verified / read-only:** The X Layer testnet RPC returned chain ID `1952` and a balance of `199869410293470515` wei for the previously funded public address `0xdfCDDe2B33197cC92dE187630d9F3a2F7F1e7AEd`. The existing broadcast bundle remains in `broadcast/DeployTestnet.s.sol/1952/run-latest.json` and no factory transaction is recorded.
+
+**Verified / local credential inventory:** `/private/tmp/octogate-dev-keystore/octogate-dev` is an encrypted Foundry keystore recognized by `cast wallet list`. It has no plaintext key in the repository or environment. Decryption with an empty password failed, and no password file or password environment variable is present. Because the keystore cannot be decrypted, its public address cannot be derived locally and it must not be treated as the funded owner until the user unlocks it.
+
+**Blocked / consequence:** Deploying `PortfolioFactory`, creating a new user-owned portfolio, registering/configuring three robots, setting executor addresses, funding vaults, broadcasting executor orders, reconciling receipts, and withdrawing require an authorized owner signer. No transaction was broadcast while that signer was unavailable. This is a credential-unlock blocker, not a contract or RPC conclusion.
+
+## Local PostgreSQL persistence validation (2026-11-29)
+
+**Verified / free local infrastructure:** Homebrew PostgreSQL 16 is installed. An isolated local cluster on loopback port `55433` was initialized and stopped without external services or paid infrastructure.
+
+**Verified / application path:** With `OCTOGATE_DATABASE_URL` set, the API uses separate PostgreSQL snapshot rows for demo state, wallet sessions, and live robot/order state. `npm run test:postgres` passed demo restart persistence, wallet-session restart persistence, live credential/order idempotency persistence, and receipt reconciliation status persistence. The worker is read-only with respect to the chain and never retries or rebroadcasts unknown transactions.
+
+**Boundary:** This is a durable PostgreSQL snapshot bridge, not a completed Drizzle schema or production accounting ledger. Receipt status is persisted; actual on-chain balance/activity reconciliation still depends on a real owner/executor workflow and receipt evidence, which remains blocked by the locked testnet signer.

@@ -19,7 +19,7 @@ npm run dev
 
 Then open `http://127.0.0.1:3000`. Without a browser wallet, the page stays in clearly labelled demo mode. With `window.ethereum` and a configured controller/factory, Connect wallet switches to authenticated wallet mode; transactions are prepared by the server and confirmed/submitted only by the user's wallet.
 
-Demo state persists to `backend/data/state.json`; wallet sessions persist only token hashes and expiry metadata in `backend/data/auth.json`; live robot registrations and prepared order/receipt state use `backend/data/live.json`. These JSON stores are atomic single-process persistence, not a public multi-instance database. Set `OCTOGATE_CHAIN_ID`, `OCTOGATE_RPC_URL`, `OCTOGATE_FACTORY_ADDRESS` and/or `OCTOGATE_CONTROLLER_ADDRESS`, plus the configured router/token addresses, before enabling wallet mode. The server does not store wallet private keys, seed phrases, or raw live robot credentials.
+By default, local state uses atomic JSON snapshots under `backend/data/`. For a free local PostgreSQL 16 instance, set `OCTOGATE_DATABASE_URL`; demo state, wallet-session hashes, live robot registrations, prepared orders, idempotency keys, and reconciliation statuses then use durable PostgreSQL snapshots and survive API restarts. `npm run test:postgres` verifies this path against an isolated local cluster. Set `OCTOGATE_CHAIN_ID`, `OCTOGATE_RPC_URL`, `OCTOGATE_FACTORY_ADDRESS` and/or `OCTOGATE_CONTROLLER_ADDRESS`, plus the configured router/token addresses, before enabling wallet mode. The server does not store wallet private keys, seed phrases, or raw live robot credentials.
 
 To run the contract proof locally with the disposable Foundry installation used for this investigation:
 
@@ -61,6 +61,9 @@ node scripts/demo-three-robots.mjs
 
 # Starts its own temporary API, checks security boundaries, then cleans up.
 npm run test:security
+
+# With a local PostgreSQL 16 cluster running:
+OCTOGATE_DATABASE_URL=postgresql://localhost:5432/octogate npm run test:postgres
 ```
 
 Both scripts use only local demo credentials and simulated orders. They do not use a signer, RPC write client, testnet funds, or a live provider.
@@ -84,4 +87,4 @@ Fastify + TypeScript, HTML/CSS/vanilla JavaScript, PostgreSQL + Drizzle, Viem, S
 
 ## Evidence status
 
-X Layer mainnet RPC identity, TapeOut factory presence and current unsealed trust state, all 32 Breaker input/state combinations, and genuine Uniswap V3 execution are verified by read-only probes and a disposable fork test. Wallet authentication and transaction preparation are locally tested; no wallet transaction has been broadcast by this workspace. The testnet receipt proof is synthetic and separately labelled. OKX DEX credentials remain unavailable, so the aggregator path and any mainnet broadcast remain unverified and unauthorized. PostgreSQL, a production signer/relay, browser-wallet automation, live token valuation, and external robot receipt submission still require an environment-specific integration test. See [COST_FEASIBILITY.md](COST_FEASIBILITY.md) for the measured gas ledger and [PROGRESS.md](PROGRESS.md) for blockers.
+X Layer mainnet RPC identity, TapeOut factory presence and current unsealed trust state, all 32 Breaker input/state combinations, and genuine Uniswap V3 execution are verified by read-only probes and a disposable fork test. Wallet authentication and transaction preparation are locally tested; no wallet transaction has been broadcast by this workspace. The testnet receipt proof is synthetic and separately labelled. OKX DEX credentials remain unavailable, so the aggregator path and any mainnet broadcast remain unverified and unauthorized. PostgreSQL persistence and read-only receipt reconciliation are verified against a free isolated local PostgreSQL 16 cluster, but testnet executor submission and balance reconciliation still require an authorized signer. See [COST_FEASIBILITY.md](COST_FEASIBILITY.md) for the measured gas ledger and [PROGRESS.md](PROGRESS.md) for blockers.

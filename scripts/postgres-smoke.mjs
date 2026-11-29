@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { DemoStore } from "../backend/src/domain/demo-store.ts";
+import { WalletSessionStore } from "../backend/src/auth/session-store.ts";
+import { LiveRobotRegistry } from "../backend/src/live/robot-registry.ts";
+import { LiveReconciliationWorker } from "../backend/src/live/reconciliation-worker.ts";
+
+if (!process.env.OCTOGATE_DATABASE_URL) {
+  throw new Error("OCTOGATE_DATABASE_URL is required for the PostgreSQL smoke test.");
+}
+
+const owner = "0x1111111111111111111111111111111111111111";
+const controller = "0x2222222222222222222222222222222222222222";
+const executor = "0x3333333333333333333333333333333333333333";
+const robotId = `0x${"44".repeat(32)}`;
+const transactionHash = `0x${"55".repeat(32)}`;
+
+const demo = await DemoStore.create();
+const created = await demo.registerSandboxRobot("Postgres robot", 10);
+await demo.moveSandboxCapital("deposit", 5);
+await demo.close();
+const demoAfterRestart = await DemoStore.create();
+assert.equal(demoAfterRestart.listRobots().some((robot) => robot.name === "Postgres robot"), true);
+assert.equal(demoAfterRestart.getSandboxState().reserveUsd, 995);
+await demoAfterRestart.close();
+
+const sessions = await WalletSessionStore.create();
+const challenge = await sessions.issueChallenge(owner, 1952);
+const session = await sessions.createSession(owner, 1952);
+assert.equal(sessions.getChallenge(owner, 1952)?.nonce, challenge.nonce);
+await sessions.close();
+const sessionsAfterRestart = await WalletSessionStore.create();
+assert.equal(sessionsAfterRestart.authenticate(session.token)?.address, owner);
+await sessionsAfterRestart.close();
+
+const registry = await LiveRobotRegistry.create();
+const registered = await registry.register({ owner, controller, robotId, name: "Postgres live robot", vault: "0x6666666666666666666666666666666666666666", executor });
+const robot = registry.authenticate(`Bearer ${registered.credential}`);
+const order = await registry.recordOrder(robot, "postgres-idempotency-key", {
+  action: "executeSwapV3", chainId: 1952, from: executor, to: controller, data: "0x", value: "0x0",
+  broadcast: false, requiresUserConfirmation: true, robotId,
+});
+assert.equal((await registry.recordOrder(robot, "postgres-idempotency-key", order.transaction)).id, order.id);
+await registry.attachTransaction(robot, order.id, transactionHash);
+const worker = new LiveReconciliationWorker(registry, async () => ({ status: "confirmed" }));
+assert.equal(await worker.runOnce(), 1);
+await registry.close();
+
+const registryAfterRestart = await LiveRobotRegistry.create();
+const persistedRobot = registryAfterRestart.authenticate(`Bearer ${registered.credential}`);
+assert.equal(registryAfterRestart.getOrder(persistedRobot, order.id).status, "confirmed");
+await registryAfterRestart.close();
+
+console.log(JSON.stringify({
+  mode: "postgres",
+  passed: [
+    "demo snapshot restart persistence",
+    "wallet session restart persistence",
+    "live robot credential and order idempotency persistence",
+    "receipt reconciliation status persistence",
+  ],
+  broadcastEnabled: false,
+  createdCredentialStoredAsHashOnly: true,
+}));

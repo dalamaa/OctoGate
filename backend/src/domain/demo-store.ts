@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { JsonStateStore } from "../persistence/json-store.js";
+import { openStateStore, type AsyncStateStore } from "../persistence/state-store.js";
 
 export type OrderSide = "buy" | "sell";
 export type OrderStatus = "confirmed" | "rejected";
@@ -177,7 +177,7 @@ function normalizeAssets(value: string[] | undefined): string[] | undefined {
 }
 
 export class DemoStore {
-  private readonly stateStore: JsonStateStore<PersistedDemoState>;
+  private readonly stateStore: AsyncStateStore<PersistedDemoState>;
   private readonly robots = new Map<string, RobotAccount>();
   private readonly credentials = new Map<string, Credential>();
   private readonly orders = new Map<string, DemoOrder>();
@@ -190,9 +190,8 @@ export class DemoStore {
   private sequence: number;
   private readonly ownerKey: string;
 
-  constructor(statePath = process.env.OCTOGATE_STATE_FILE ?? join(process.cwd(), "backend/data/state.json")) {
-    this.stateStore = new JsonStateStore<PersistedDemoState>(statePath, initialState);
-    const state = this.stateStore.load();
+  private constructor(stateStore: AsyncStateStore<PersistedDemoState>, state: PersistedDemoState) {
+    this.stateStore = stateStore;
     this.sequence = state.sequence;
     this.ownerKey = state.ownerKey;
     this.portfolioControls = state.portfolioControls;
@@ -206,10 +205,17 @@ export class DemoStore {
     for (const [key, orderId] of state.idempotency) this.idempotency.set(key, orderId);
   }
 
+  static async create(statePath = process.env.OCTOGATE_STATE_FILE ?? join(process.cwd(), "backend/data/state.json")): Promise<DemoStore> {
+    const stateStore = await openStateStore({ key: "demo", filePath: statePath, initialState });
+    return new DemoStore(stateStore, await stateStore.load());
+  }
+
   get persistencePath(): string { return this.stateStore.path; }
 
-  private persist(): void {
-    this.stateStore.save({
+  async close(): Promise<void> { await this.stateStore.close(); }
+
+  private async persist(): Promise<void> {
+    await this.stateStore.save({
       version: 2, sequence: this.sequence, ownerKey: this.ownerKey,
       robots: [...this.robots.values()], credentials: [...this.credentials.values()],
       orders: [...this.orders.values()], idempotency: [...this.idempotency.entries()],
@@ -250,11 +256,11 @@ export class DemoStore {
     return robot;
   }
 
-  setRobotActive(robotId: string, active: boolean): RobotAccount {
+  async setRobotActive(robotId: string, active: boolean): Promise<RobotAccount> {
     const robot = this.getRobot(robotId);
     robot.active = active;
     robot.status = active ? "active" : "paused";
-    this.persist();
+    await this.persist();
     return robot;
   }
 
@@ -289,7 +295,7 @@ export class DemoStore {
     };
   }
 
-  registerSandboxRobot(nameInput: string, initialCapitalInput = 0): { robot: RobotAccount; credential: string } {
+  async registerSandboxRobot(nameInput: string, initialCapitalInput = 0): Promise<{ robot: RobotAccount; credential: string }> {
     const name = String(nameInput ?? "").trim();
     if (!name || name.length > 80) throw new DomainError(422, "ROBOT_NAME_INVALID", "Robot name must contain between 1 and 80 characters.");
     const initialCapital = finiteNonNegative(Number(initialCapitalInput), "initialCapital") ?? 0;
@@ -311,11 +317,11 @@ export class DemoStore {
     this.sandboxReserveUsd -= initialCapital;
     if (initialCapital > 0) this.recordActivity({ type: "allocation", robotId: id, amountUsd: initialCapital, status: "confirmed", detail: `Allocated virtual capital to ${name}.` });
     this.recordSnapshot("robot registered");
-    this.persist();
+    await this.persist();
     return { robot: { ...robot, controls: { ...robot.controls } }, credential };
   }
 
-  moveSandboxCapital(action: "deposit" | "allocate" | "withdrawal", amountInput: number, robotId?: string): { reserveUsd: number; robot?: RobotAccount } {
+  async moveSandboxCapital(action: "deposit" | "allocate" | "withdrawal", amountInput: number, robotId?: string): Promise<{ reserveUsd: number; robot?: RobotAccount }> {
     const amount = Number(amountInput);
     if (!Number.isFinite(amount) || amount <= 0) throw new DomainError(422, "SANDBOX_AMOUNT_INVALID", "Virtual capital must be greater than zero.");
     const robot = robotId ? this.getRobot(robotId) : undefined;
@@ -337,21 +343,21 @@ export class DemoStore {
       this.recordActivity({ type: "withdrawal", robotId: robot!.id, amountUsd: amount, status: "confirmed", detail: `Returned virtual capital from ${robot!.name} to the sandbox reserve.` });
     }
     this.recordSnapshot(action);
-    this.persist();
+    await this.persist();
     return { reserveUsd: this.sandboxReserveUsd, robot: robot ? { ...robot, controls: { ...robot.controls } } : undefined };
   }
 
-  setPortfolioControls(input: Partial<PortfolioControls>): PortfolioControls {
+  async setPortfolioControls(input: Partial<PortfolioControls>): Promise<PortfolioControls> {
     if (!input || typeof input !== "object") throw new DomainError(422, "CONTROL_BODY_REQUIRED", "Portfolio controls must be an object.");
     const maxTradeUsd = finiteNonNegative(input.maxTradeUsd, "maxTradeUsd");
     const reserveFloorUsd = finiteNonNegative(input.reserveFloorUsd, "reserveFloorUsd");
     if (maxTradeUsd !== undefined) this.portfolioControls.maxTradeUsd = maxTradeUsd;
     if (reserveFloorUsd !== undefined) this.portfolioControls.reserveFloorUsd = reserveFloorUsd;
-    this.persist();
+    await this.persist();
     return { ...this.portfolioControls };
   }
 
-  setRobotControls(robotId: string, input: Partial<RobotControls>): RobotAccount {
+  async setRobotControls(robotId: string, input: Partial<RobotControls>): Promise<RobotAccount> {
     if (!input || typeof input !== "object") throw new DomainError(422, "CONTROL_BODY_REQUIRED", "Robot controls must be an object.");
     const robot = this.getRobot(robotId);
     const maxTradeUsd = finiteNonNegative(input.maxTradeUsd, "maxTradeUsd");
@@ -370,11 +376,11 @@ export class DemoStore {
     }
     if (input.exitOnly !== undefined) robot.controls.exitOnly = input.exitOnly;
     robot.maxTradeUsd = robot.controls.maxTradeUsd;
-    this.persist();
+    await this.persist();
     return robot;
   }
 
-  setCrossRobotControl(input: CrossRobotControl): CrossRobotControl {
+  async setCrossRobotControl(input: CrossRobotControl): Promise<CrossRobotControl> {
     if (!input || typeof input !== "object") throw new DomainError(422, "CONTROL_BODY_REQUIRED", "Cross-robot controls must be an object.");
     this.getRobot(input.sourceRobotId);
     this.getRobot(input.targetRobotId);
@@ -385,11 +391,11 @@ export class DemoStore {
     const next = { ...input };
     this.crossRobotControls = this.crossRobotControls.filter((rule) => rule.sourceRobotId !== input.sourceRobotId || rule.targetRobotId !== input.targetRobotId);
     this.crossRobotControls.push(next);
-    this.persist();
+    await this.persist();
     return { ...next };
   }
 
-  placeOrder(robot: RobotAccount, input: OrderInput, idempotencyKey: string): DemoOrder {
+  async placeOrder(robot: RobotAccount, input: OrderInput, idempotencyKey: string): Promise<DemoOrder> {
     const existingId = this.idempotency.get(`${robot.id}:${idempotencyKey}`);
     if (existingId) return this.getOrder(robot.id, existingId);
     if (!input.asset || !/^[A-Z0-9_/-]{2,24}$/.test(input.asset)) throw new DomainError(422, "UNSUPPORTED_ASSET", "Use a supported uppercase spot asset symbol.");
@@ -446,15 +452,15 @@ export class DemoStore {
     }
     this.recordActivity({ type: "order", robotId: robot.id, amountUsd: amount, status: order.status, detail: order.status === "confirmed" ? `${robot.name} simulated ${order.side} order confirmed.` : `${robot.name} simulated order rejected${order.rejectionCode ? `: ${order.rejectionCode}.` : "."}` });
     this.recordSnapshot(order.status === "confirmed" ? "order confirmed" : "order rejected");
-    this.persist();
+    await this.persist();
     return order;
   }
 
-  revokeCredential(credentialId: string): void {
+  async revokeCredential(credentialId: string): Promise<void> {
     const credential = this.credentials.get(credentialId);
     if (!credential) throw new DomainError(404, "CREDENTIAL_NOT_FOUND", "Credential was not found.");
     credential.revoked = true;
-    this.persist();
+    await this.persist();
   }
 }
 
