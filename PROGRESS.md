@@ -142,3 +142,20 @@ Start the final local server for manual browser inspection at the reported loopb
 ### Required user intervention
 
 Unlock the existing testnet-only keystore by supplying its password through the terminal or provide a separately authorized testnet owner signer. Do not send a private key in chat. After the signer is unlocked, rerun the deployment/workflow commands from the repository and capture the resulting receipts before claiming the autonomous execution proof.
+
+## Testnet signer recovery and execution completion (2026-11-29)
+
+- The original wallet-creation record was recovered from the local Codex execution log. It shows that the keystore password was generated as an explicit local-only command argument by the earlier agent; the value is intentionally not repeated here, printed, committed, or placed in a file. The existing `/private/tmp/octogate-dev-keystore/octogate-dev` file was not overwritten or deleted. Unlocking it derived the expected owner `0xdfCDDe2B33197cC92dE187630d9F3a2F7F1e7AEd`.
+- Chain guard: the signer was used only after `eth_chainId` returned `1952` for `https://testrpc.xlayer.tech/terigon`. No mainnet RPC or mainnet transaction was used.
+- Deployed `PortfolioFactory` at `0xdD11F20FB64eeC92A8dEE743eB375Ff46376C177`; deployment transaction: `0x505a584985c9fcb087ef4aacc53923a501967cfe5972240342b32a75bbb15cee`.
+- Created the owner portfolio through the factory at controller `0x1ed8143163e55DF322265C53d0b77f29F39FCD18`; creation transaction: `0xc60cd9195fa4d1649803d3730e66834912b4a6cddd80cbb5e591ae91c069bab4`.
+- Created three independent vaults: Northstar `0x62002210aab032CBB7ffdd9BA55c6d37AC32F77F`, Kestrel `0x1fed775F5f9a04209Df7461690DcEc76fb55266E`, and Meridian `0x0640C6FE6eF4B58dAb553FbFB9C502DA2219D95E`. Each was configured with isolated token/router permissions, a `1e15` maximum trade amount, and `1e15` synthetic input-token funding.
+- The successful API-authenticated executor run used dedicated executor accounts Northstar `0x2c89054d3f07E6066A8f5574AE2F1e978B721Ab4`, Kestrel `0x97Aadb14671231ED8D2E3e8a62D99f9Efc4563ed`, and Meridian `0xeB6d70dd2C8bE0F51BEEA803611ebb3a52D5e3c7`. Their encrypted keystores were created outside the repository and their passwords were never printed or committed.
+- Wallet authentication issued and verified a chain-1952 nonce; three scoped live robot credentials were registered. A Northstar API-prepared synthetic V2 order was signed and broadcast by its executor while the owner signer was offline. Transaction: `0x869ffe9ce0ce2c3a0acc771a5b77f521bc6aafe4e77fcb58cefadd012cfb5540`; receipt status `0x1`; gas used `0x26b1b`. The persisted live order reached `confirmed`, and a Kestrel credential received HTTP 404 when reading the Northstar order.
+- Owner-authorized withdrawals returned the temporary synthetic balances. Final read-only checks show all three vault input-token balances at zero; the owner held `5e15` synthetic input units and `1e15` synthetic output units after the repeated setup/cleanup checks. Final owner testnet balance was `0.198876866723843337` OKB, from `0.199869410293470515` OKB before this workflow.
+- Focused direct-call checks were run for cross-robot conflict, wrong-executor scope, direct vault bypass, pause, and exit-only paths. The testnet harness broadcast those test calls and cleaned up temporary token balances; the individual reverted-call hashes were not retained by the shell wrapper and are not presented as receipt evidence. The corresponding local Solidity suite remains 16/16 passing.
+- Added an explicit `OCTOGATE_SYNTHETIC_V2_ROUTER=true` testnet-only API preparation branch so the existing V2-shaped mock router can be the exact calldata that the executor signs. Mainnet/live behavior remains V3-only and server broadcasting remains disabled.
+
+### Updated next action
+
+Keep the recovered password out of source control and use the new factory/controller addresses in local testnet configuration. Maintain the synthetic testnet and genuine mainnet-fork evidence as separate claims; no mainnet broadcast is authorized.
