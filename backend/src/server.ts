@@ -1,6 +1,7 @@
 import cors from "@fastify/cors";
 import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,7 +22,7 @@ import { LiveReconciliationWorker } from "./live/reconciliation-worker.js";
 import { LiveTransactionService, robotIdFromInput } from "./live/transaction-service.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const projectRoot = join(here, "../..");
+const projectRoot = existsSync(join(here, "../prototype/index.html")) ? join(here, "..") : join(here, "../..");
 const store = await DemoStore.create();
 const contractState = new XLayerContractStateReader();
 const sessions = await WalletSessionStore.create();
