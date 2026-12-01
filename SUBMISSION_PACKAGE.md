@@ -51,23 +51,35 @@ The chain-1952 public deployment is intentionally synthetic. Its OctoGate factor
 
 ## Evidence available now
 
+- Real MetaMask account authorization, chain-1952 authentication, signature verification and authenticated navbar state were manually observed. The current release still requires one final refresh/onboarding acceptance pass; OKX's persistent warning is disclosed rather than suppressed.
+- Normal application routes contain no floating wallet diagnostic overlay, even with a legacy diagnostic preference or query string. The isolated troubleshooting surface is `/wallet-diagnostics`.
 - Public Playwright smoke: `npm run test:browser:public`, passed at 1440×900 and 390×844; no wallet or blockchain write.
 - Local browser smoke: `npm run test:browser`, passed landing, sandbox registration/funding/order/activity, controls, modal focus/Escape and responsive overflow.
 - Standalone robot integration: `npm run test:robots`, passed Atlas momentum, Nova mean-reversion and Orion periodic-buy through three independent API credentials in prepare-only mode; no keys or chain writes.
 - Contract suite: `npm run test:contracts`, 17 passed.
 - Fork suite: `npm run test:fork`, 5 passed, including live Breaker #17 vectors, genuine Uniswap V3 execution and conflict rejection.
-- Application security, sandbox, wallet-auth and PostgreSQL persistence smokes passed.
+- Application security, sandbox, wallet-auth and PostgreSQL persistence smokes passed. PostgreSQL coverage includes owner-scoped activity isolation, concurrent updates, restart recovery, durable receipt/fill metadata and post-receipt balances.
 - Known synthetic testnet receipt: `0x869ffe9ce0ce2c3a0acc771a5b77f521bc6aafe4e77fcb58cefadd012cfb5540`, confirmed on chain 1952 for an owner-offline executor flow. It is synthetic policy/router evidence, not genuine TapeOut trading.
 - No mainnet transaction hash is claimed. The mainnet preflight remains fail-closed while the TapeOut factory is unsealed and no OctoGate mainnet factory is configured.
 
 ## Security and limitations disclosure
 
-The server does not store owner keys, robot executor keys, seed phrases or raw live credentials, and it never broadcasts. Robot credentials are scoped and hash-persisted. Owner-only withdrawal, executor scope, allowlists, limits, deadlines, slippage, duplicate protection, pause/exit behavior and the independent conflict guard are implemented and tested. The product is not audited or production-grade. Live wallet prompts were not browser-verified in this workspace; a real injected wallet and any live funded transaction require explicit user authorization.
+The server does not store owner keys, robot executor keys, seed phrases or raw live credentials, and it never broadcasts. Robot credentials are scoped and hash-persisted. Owner-only withdrawal, executor scope, allowlists, limits, deadlines, slippage, duplicate protection, pause/exit behavior and the independent conflict guard are implemented and tested. The product is not audited or production-grade. MetaMask authentication was manually observed, but owner-signed portfolio and funding transactions still require explicit user approval; OKX's persistent network warning remains unresolved.
+
+## Current three-robot evidence
+
+| Robot | Reference strategy | Credential/executor boundary | Evidence |
+|---|---|---|---|
+| Atlas | Momentum | Independent credential and configured executor | Prepare-only standalone process passed; isolated vault behavior is covered by contract/fork tests. |
+| Nova | Mean reversion | Independent credential and configured executor | Prepare-only standalone process passed; conflict rejection is covered by policy and independent controller checks. |
+| Orion | Periodic buy | Independent credential and configured executor | Prepare-only standalone process passed; pause/exit and unaffected-robot behavior are covered by contract tests. |
+
+The historical chain-1952 owner-offline receipt used the earlier development labels Northstar/Kestrel/Meridian. It proves executor broadcast and reconciliation against synthetic policy/router components; it must not be relabelled as a genuine TapeOut or Uniswap trade.
 
 ## Three-minute demonstration script
 
 1. **0:00–0:25 — Problem.** Open the public URL and say: “OctoGate is the control boundary for independent robots. The owner keeps capital and rules; each robot keeps its strategy.”
-2. **0:25–0:55 — Product.** Show the public landing page, enter the clearly labelled sandbox, register three robots, allocate separate virtual capital, and show the activity record. State that this screen is simulated and no blockchain transaction is represented.
+2. **0:25–0:55 — Product.** Show the public landing page, enter the clearly labelled sandbox, show the three isolated robots, allocate separate virtual capital, and open the activity record. State that this screen is simulated and no blockchain transaction is represented.
 3. **0:55–1:25 — Controls.** Show portfolio, individual robot and cross-robot summaries. Set Atlas active, configure a Nova conflict, pause Orion, then show that an entry is rejected while a permitted exit remains available.
 4. **1:25–1:55 — Developer boundary.** Show the developer quick start and run the three reference integrations. Atlas, Nova and Orion make separate strategy decisions, send scoped credentials to `/v1/live/orders/prepare`, and remain prepare-only until their own executors are explicitly authorized.
 5. **1:55–2:30 — Genuine protocol evidence.** Show the fork test output and the Breaker #17 / Uniswap V3 addresses. Explain that the genuine processor and router are proven in disposable fork state, while the public testnet is synthetic because those genuine dependencies are not deployed on chain 1952.
@@ -82,6 +94,23 @@ The server does not store owner keys, robot executor keys, seed phrases or raw l
 - If showing a wallet, show the chain ID and wallet confirmation; do not claim a transaction until a receipt is visible.
 - Do not show a prepared calldata payload as a completed trade.
 - Keep the video at or below the official recommended three minutes.
+
+## Final manual acceptance checklist
+
+Perform this as one consolidated wallet session so every wallet prompt is intentional:
+
+1. Open `https://octogate.penipex.com` in the MetaMask profile, select MetaMask explicitly, authenticate once on X Layer testnet, and verify the navbar address.
+2. Reload and navigate between Portfolio, Robots, Controls, Activity and Developers. Verify the session restores without an account or signature prompt and no diagnostic overlay appears.
+3. If the wallet has no portfolio, choose Create portfolio and approve that single factory transaction. Verify the controller is rediscovered after confirmation and reload; never use another owner's controller or sample live data.
+4. Register three robots with distinct IDs, executors and names. Store each one-time credential outside screenshots and source control. Verify three distinct vault addresses.
+5. Fund only with faucet testnet assets, configure separate limits/assets, add a non-self-referencing conflict, and verify readbacks. Exercise pause/resume and confirm withdrawals remain available.
+6. Run Atlas, Nova and Orion with separate credentials. Verify permitted preparation, conflict/limit/asset rejection, unaffected-robot continuation and owner-scoped Activity updates. Any chain-1952 execution is synthetic policy/router evidence.
+7. Revoke one credential, restart/reload, verify it is rejected, then perform owner-authorized withdrawals and compare receipts/balances. Do not approve a mainnet switch or transaction.
+8. Repeat OKX separately only to classify its warning. Do not suppress the warning or treat a displayed chain name as proof; record `eth_chainId`, provider identity and outcome through `/wallet-diagnostics` if needed.
+
+## Submission decision
+
+The package and demo sequence are prepared, but the Google Form has not been submitted. Submission, video upload and any public representation of final acceptance remain owner-approved actions. The official page says existing circuits may be reused, requires a working access link plus a clear explanation of TapeOut usage and substantial new work, and currently lists **December 7, 2026 at 23:59 UTC** as the provisional deadline.
 
 ## Official event requirements checked
 

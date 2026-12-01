@@ -59,6 +59,7 @@ const openApi = {
     "/live/transactions/prepare": { post: { summary: "Prepare a validated user-signed transaction" } },
     "/live/transactions/{hash}": { get: { summary: "Read a transaction receipt after wallet submission" } },
     "/live/robots": { get: { summary: "List authenticated portfolio robot registrations" }, post: { summary: "Register a created vault and issue a one-time scoped robot credential" } },
+    "/live/activity": { get: { summary: "List the authenticated owner's robot order activity" } },
     "/live/robots/{robotId}/credentials/rotate": { post: { summary: "Rotate a scoped live robot credential" } },
     "/live/robots/{robotId}/credentials/revoke": { post: { summary: "Revoke a scoped live robot credential" } },
     "/live/orders/prepare": { post: { summary: "Prepare an independent robot's signed swap transaction" } },
@@ -208,6 +209,15 @@ export function buildServer(): FastifyInstance {
     try {
       const session = walletSession(request);
       return { mode: "live", simulated: false, robots: await liveRobots.list(session.address) };
+    } catch (error) {
+      sendDomainError(reply, error);
+    }
+  });
+
+  app.get("/v1/live/activity", async (request, reply) => {
+    try {
+      const session = walletSession(request);
+      return { mode: "live", simulated: false, orders: await liveRobots.listOrders(session.address) };
     } catch (error) {
       sendDomainError(reply, error);
     }

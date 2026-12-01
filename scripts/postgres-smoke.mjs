@@ -9,10 +9,13 @@ if (!process.env.OCTOGATE_DATABASE_URL) {
 }
 
 const owner = "0x1111111111111111111111111111111111111111";
+const otherOwner = "0x1212121212121212121212121212121212121212";
 const controller = "0x2222222222222222222222222222222222222222";
+const otherController = "0x2323232323232323232323232323232323232323";
 const executor = "0x3333333333333333333333333333333333333333";
 const robotId = `0x${"44".repeat(32)}`;
 const robotId2 = `0x${"45".repeat(32)}`;
+const otherRobotId = `0x${"47".repeat(32)}`;
 const transactionHash = `0x${"55".repeat(32)}`;
 
 const demo = await DemoStore.create();
@@ -43,11 +46,26 @@ const [concurrentA, concurrentB] = await Promise.all([
 assert.equal((await registry.list(owner)).length, 3);
 await registryConcurrent.close();
 const robot = await registry.authenticate(`Bearer ${registered.credential}`);
+const otherRegistered = await registry.register({
+  owner: otherOwner,
+  controller: otherController,
+  robotId: otherRobotId,
+  name: "Other owner robot",
+  vault: "0xcccccccccccccccccccccccccccccccccccccccc",
+  executor,
+});
+const otherRobot = await registry.authenticate(`Bearer ${otherRegistered.credential}`);
 const order = await registry.recordOrder(robot, "postgres-idempotency-key", {
   action: "executeSwapV3", chainId: 1952, from: executor, to: controller, data: "0x", value: "0x0",
   broadcast: false, requiresUserConfirmation: true, robotId,
 });
+const otherOrder = await registry.recordOrder(otherRobot, "other-owner-idempotency-key", {
+  action: "executeSwapV3", chainId: 1952, from: executor, to: otherController, data: "0x", value: "0x0",
+  broadcast: false, requiresUserConfirmation: true, robotId: otherRobotId,
+});
 assert.equal((await registry.recordOrder(robot, "postgres-idempotency-key", order.transaction)).id, order.id);
+assert.deepEqual((await registry.listOrders(owner)).map((candidate) => candidate.id), [order.id]);
+assert.equal((await registry.listOrders(owner)).some((candidate) => candidate.id === otherOrder.id), false);
 await assert.rejects(
   registry.recordOrder(robot, "postgres-idempotency-key", { ...order.transaction, data: "0xdeadbeef" }),
   /different live order request/,
@@ -91,6 +109,7 @@ console.log(JSON.stringify({
     "demo snapshot restart persistence",
     "wallet session restart persistence",
     "live robot credential and order idempotency persistence",
+    "owner-scoped live activity isolation",
     "cross-process PostgreSQL row-locked concurrent updates",
     "receipt reconciliation status persistence",
   ],

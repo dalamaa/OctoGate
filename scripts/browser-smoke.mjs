@@ -80,15 +80,18 @@ async function run() {
     const browser = await chromium.launch({ headless: true });
     try {
       const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      await desktop.addInitScript(() => { localStorage.setItem('octogate.walletDiagnostics.enabled', '1'); });
       const page = await desktop.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
-      await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
+      await page.goto(`${baseUrl}/?walletDiagnostics=1`, { waitUntil: "networkidle" });
       await page.locator(".public-site").waitFor();
       const landing = await assertNoHorizontalOverflow(page, "landing desktop");
       assert(landing.publicRoute, "Landing page did not enter public route mode.");
       assert(landing.sidebar === "none" && landing.topbar === "none", "Public landing page still exposes application chrome.");
       assert(await page.locator(".public-header").count() === 1, "Public navigation header is missing.");
+      assert(await page.locator('#wallet-diagnostic-root, .wallet-diagnostic-panel').count() === 0, 'Wallet diagnostics leaked into the public application.');
+      assert(await page.evaluate(() => localStorage.getItem('octogate.walletDiagnostics.enabled')) === null, 'Legacy diagnostic preference was not cleared on a normal route.');
 
       await openSandbox(page);
       const sandboxText = await page.locator(".sandbox-status").innerText();
@@ -96,6 +99,7 @@ async function run() {
       assert(/simulated operations only/i.test(sandboxText) && /blockchain transaction/i.test(sandboxText), "Sandbox banner does not clearly distinguish simulated operations.");
       const bodyText = await page.locator("body").innerText();
       assert(!/MVP API|production PostgreSQL|No fabricated chart/i.test(bodyText), "Engineering or fabricated-chart language leaked into the user interface.");
+      assert(await page.locator('#wallet-diagnostic-root, .wallet-diagnostic-panel').count() === 0, 'Wallet diagnostics leaked into the sandbox.');
 
       await page.locator('[data-action="register-sandbox-robot"]').first().click();
       await page.locator("#sandbox-robot-form").waitFor();
@@ -182,7 +186,7 @@ async function run() {
       console.log(JSON.stringify({
         ok: true,
         browser: "Playwright Chromium",
-        workflows: ["public landing", "sandbox registration", "virtual funding", "simulated order", "activity", "controls", "responsive modal"],
+        workflows: ["public landing", "diagnostic overlay exclusion", "sandbox registration", "virtual funding", "simulated order", "activity", "controls", "responsive modal"],
         viewports: { desktop: "1440x900", mobile: "390x844" },
         notes: ["No wallet or blockchain transaction was used by this smoke test.", "Sandbox state was isolated in a temporary local JSON store."],
       }, null, 2));

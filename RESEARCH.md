@@ -1,5 +1,13 @@
 # OctoGate research and validation log
 
+## Competition and current release evidence refresh (2026-12-01)
+
+- The official X Layer TapeOut Accelerate page currently lists the event window as October 16 through December 7, 2026 at 23:59 UTC and calls the deadline provisional. It requires use of TapeOut circuits, contracts or on-chain data on X Layer (or X Layer DeWEB), an access link, an explanation of TapeOut usage and substantial new development for an existing project. Existing processors/circuits/tools may be reused; every feature does not need to be a circuit. Judging emphasizes user value/commercial potential, innovation, ecosystem integration and product readiness/UX; the recommended video is no more than three minutes. Source: <https://web3.okx.com/xlayer/build-x-series>.
+- A read-only mainnet preflight at block `77,359,751` observed gas price `20,000,001 wei`, WOKB/USDT0 pool liquidity `63,601,752,243,497,131`, and QuoterV2 output `8,738` USDT0 base units for `0.0001 WOKB`. All named TapeOut/Uniswap dependencies had bytecode and Breaker #17 allow/deny vectors remained correct.
+- The preflight correctly exited nonzero: the official TapeOut factory remains unsealed, implementation/code-hash pins were not supplied for owner review, and no OctoGate mainnet factory exists. This is the required fail-closed state, not a test failure.
+- The measured lifecycle plus intrinsic transaction allowances and a 30% reserve needs `0.000261206855060342 OKB` non-refundable gas plus `0.0003 OKB` recoverable proof principal. The combined measured need is `0.000561206855060342 OKB`; the practical target remains `0.0006 OKB`.
+- The official OKX price page reported approximately `$87.35/OKB` during this refresh. At that volatile reference, buffered gas is about `$0.022816`, recoverable principal `$0.026205`, measured combined funding `$0.049021`, and the rounded target `$0.052410`. Reprice immediately before any future authorization.
+
 ## EIP-6963 provider identity across reloads (2026-12-01)
 
 **Verified / specification:** The official [EIP-6963 specification](https://eips.ethereum.org/EIPS/eip-6963) says `ProviderInfo.uuid` uniquely distinguishes provider sessions during the lifetime of a page. It describes `rdns` as intended to remain stable between sessions, while warning that this metadata is self-attested. The DApp must register its announcement listener before dispatching `eip6963:requestProvider` and keep that listener for the page lifetime.

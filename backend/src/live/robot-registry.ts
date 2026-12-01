@@ -86,6 +86,18 @@ export class LiveRobotRegistry {
     return this.state.robots.filter((robot) => robot.owner.toLowerCase() === owner.toLowerCase()).map(({ credentialHash: _credentialHash, ...publicRobot }) => publicRobot);
   }
 
+  async listOrders(owner: Address): Promise<PreparedLiveOrder[]> {
+    this.state = await this.store.load();
+    const robotIds = new Set(
+      this.state.robots
+        .filter((robot) => robot.owner.toLowerCase() === owner.toLowerCase())
+        .map((robot) => robot.robotId.toLowerCase()),
+    );
+    return this.state.orders
+      .filter((order) => robotIds.has(order.robotId.toLowerCase()))
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+  }
+
   async register(input: { owner: Address; controller: Address; robotId: Hex; name: string; vault: Address; executor?: Address }): Promise<{ robot: Omit<LiveRobot, "credentialHash">; credential: string }> {
     if (!/^[\w .-]{1,80}$/.test(input.name)) throw new Error("Robot name must be 1–80 letters, numbers, spaces, dots, or hyphens.");
     const credential = `og_live_${randomBytes(24).toString("base64url")}`;

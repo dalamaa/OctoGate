@@ -27,7 +27,7 @@ The current read-only addresses are:
 | USDT0 | `0x779Ded0c9e1022225f8E0630b35a9b54bE713736` | Output asset in the measured route |
 | WOKB/USDT0 500 pool | `0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082` | Selected pool; refresh liquidity and quote |
 
-The 2026-12-01 read-only refresh at block `77,336,833` observed `20,000,001 wei/gas`, pool liquidity `63,841,657,667,776,643`, and a quote of `8,763` USDT0 base units for `0.0001 WOKB`. These are volatile observations, not release constants.
+The latest 2026-12-01 read-only refresh at block `77,359,751` observed `20,000,001 wei/gas`, pool liquidity `63,601,752,243,497,131`, and a quote of `8,738` USDT0 base units for `0.0001 WOKB`. These are volatile observations, not release constants. The preflight remained fail-closed because the TapeOut factory is unsealed, reviewed implementation/code-hash pins were not supplied, and no OctoGate mainnet factory is configured.
 
 ## Funding model
 
@@ -40,7 +40,7 @@ The latest fork lifecycle test measured `9,290,417` gas. Applying the conservati
 | Three proof-size deposits | `0.0003 OKB` | Recoverable trading principal, subject to price/pool movement |
 | Practical combined funding target | `0.0006 OKB` | Keep gas split between owner/setup and executor wallets |
 
-At the historical valuation used in the feasibility record (`$85.65/OKB`), the refreshed buffered gas is about `$0.02237`, recoverable principal about `$0.02570`, and the combined target about `$0.04807`. The gas buffer is an estimate; the preflight gas price and wallet balances must be recorded again before a real run. No executor receives withdrawal or arbitrary-call authority.
+At the current refresh reference of `$87.35/OKB` from the official OKX price page, buffered gas is about `$0.022816`, recoverable principal about `$0.026205`, the measured combined need about `$0.049021`, and the rounded `0.0006 OKB` target about `$0.052410`. The gas buffer is an estimate; price, gas, quote and wallet balances must be recorded again before a real run. No executor receives withdrawal or arbitrary-call authority.
 
 ## Preflight gates
 

@@ -32,6 +32,7 @@ let selectedRobotId = 'atlas';
 let liveConfig = null;
 let livePortfolio = null;
 let livePortfolioError = null;
+let liveActivityError = null;
 const WALLET_SESSION_KEY = 'octogate.session';
 const WALLET_PROVIDER_KEY = 'octogate.provider';
 const WALLET_PROVIDER_DISCOVERY_TIMEOUT_MS = 2500;
@@ -167,13 +168,6 @@ function setWalletHeader() {
     if (iconNode) iconNode.innerHTML = icon(dark ? 'sun' : 'moon');
   });
 }
-function renderWalletDiagnosticsPanel() {
-  const root = document.querySelector('#wallet-diagnostic-root');
-  if (!root || !walletDiagnostics.enabled) { if (root) root.innerHTML = ''; return; }
-  const entries = typeof walletDiagnostics.snapshot === 'function' ? walletDiagnostics.snapshot() : [];
-  root.innerHTML = `<details class="wallet-diagnostic-panel" open><summary>Wallet diagnostics · ${entries.length} safe events</summary><p>Provider IDs are page-local. Addresses are redacted; signatures, nonces, session tokens, and full messages are never shown.</p><pre>${escapeHtml(JSON.stringify(entries, null, 2) || '[]')}</pre><a href="/wallet-diagnostics" target="_blank" rel="noreferrer">Open isolated wallet test page</a></details>`;
-}
-window.addEventListener('octogate:wallet-diagnostic', renderWalletDiagnosticsPanel);
 function portfolioNeedsCreation() {
   return !livePortfolioError || livePortfolioError.code === 'PORTFOLIO_OWNER_MISMATCH' || livePortfolioError.code === 'LIVE_PORTFOLIO_NOT_FOUND';
 }
@@ -276,12 +270,13 @@ curl "$BASE_URL/orders" \
 function renderDevelopers() {
   const apiBaseUrl = `${API_ORIGIN || window.location.origin}/v1`;
   const example = [
-    '# Set BASE_URL to the configured API origin',
+    '# A robot uses its own scoped credential',
     `BASE_URL="${apiBaseUrl}"`,
-    'curl "$BASE_URL/orders" -H "Authorization: Bearer $OCTOGATE_KEY" -H "Idempotency-Key: robot-$(date +%s)"',
-    '  -d \'{"asset":"WOKB","side":"buy","quoteAmount":"84.20","slippageBps":"50","expiry":"$EXPIRY"}\''
+    'curl "$BASE_URL/live/orders/prepare" -H "Authorization: Bearer $OCTOGATE_KEY"',
+    '  -H "Idempotency-Key: robot-$(date +%s)" -H "Content-Type: application/json"',
+    '  -d @order.json'
   ].join('\\n');
-  return shell('developers', `<div class="page-header"><div><p class="eyebrow">Infrastructure for strategy builders</p><h1>Developers</h1><p class="page-description">Build the strategy. We'll handle the infrastructure. Use one scoped API for account data, order preparation, status, and webhooks.</p></div><div class="button-row">${button('View credential scope', 'create-key', 'primary')}</div></div><section class="developer-grid"><article class="panel"><div class="panel-header"><div><h2>Quick start</h2><p class="panel-subtitle">From first request to confirmed order</p></div><span class="tag neutral">Configured API</span></div><div class="step-list"><div class="step"><span class="step-number">1</span><div><strong>Use a scoped credential</strong><p>One credential maps to one robot account. It cannot read or control another vault.</p></div></div><div class="step"><span class="step-number">2</span><div><strong>Read account state</strong><p>Use account and balance endpoints to size requests from the correct robot equity.</p></div></div><div class="step"><span class="step-number">3</span><div><strong>Prepare an order</strong><p>Send asset, side, amount, slippage, expiry, and an idempotency key.</p></div></div><div class="step"><span class="step-number">4</span><div><strong>Reconcile the result</strong><p>Poll the order lifecycle or receive an implemented webhook. Acknowledgement is not confirmation.</p></div></div></div></article><article class="panel"><div class="panel-header"><div><h2>Core endpoints</h2><p class="panel-subtitle">Base URL · <span class="mono">${escapeHtml(apiBaseUrl)}</span></p></div><button class="copy-button" data-action="copy-base-url">Copy base URL</button></div><div class="endpoint-list"><div class="endpoint-card"><span class="method">GET</span><div><strong>/account</strong><span>Robot identity, equity, permissions, and status</span></div><button class="copy-button" data-action="copy-endpoint" data-copy="GET /v1/account">Copy</button></div><div class="endpoint-card"><span class="method">GET</span><div><strong>/account/balances</strong><span>Available cash and token balances</span></div><button class="copy-button" data-action="copy-endpoint" data-copy="GET /v1/account/balances">Copy</button></div><div class="endpoint-card"><span class="method">POST</span><div><strong>/orders</strong><span>Submit a validated, policy-aware order</span></div><button class="copy-button" data-action="copy-endpoint" data-copy="POST /v1/orders">Copy</button></div><div class="endpoint-card"><span class="method">GET</span><div><strong>/orders/:orderId</strong><span>Track the durable order lifecycle</span></div><button class="copy-button" data-action="copy-endpoint" data-copy="GET /v1/orders/:orderId">Copy</button></div></div><pre class="code-block">${escapeHtml(example)}</pre></article></section><section class="developer-lower"><article class="panel"><div class="panel-header"><div><h2>Execution boundary</h2><p class="panel-subtitle">What the robot is responsible for</p></div></div><p class="panel-copy">The API validates the request, applies configured controls, and records the lifecycle. Live wallet transactions remain user- or executor-authorized; unknown transaction status is never treated as success.</p></article><article class="panel"><div class="panel-header"><div><h2>Credential management</h2><p class="panel-subtitle">Rotate or revoke one robot at a time</p></div></div><p class="panel-copy">Credentials are scoped to one robot account. Store the one-time secret outside application logs and revoke it immediately if the executor is compromised.</p></article></section>`);
+  return shell('developers', `<div class="page-header"><div><p class="eyebrow">Infrastructure for strategy builders</p><h1>Developers</h1><p class="page-description">Build the strategy. We'll handle authorization, isolated capital, transaction preparation, and reconciliation.</p></div><div class="button-row"><a class="button primary" href="/v1/openapi.json" target="_blank" rel="noreferrer">Open API specification</a></div></div><section class="developer-grid"><article class="panel"><div class="panel-header"><div><h2>Quick start</h2><p class="panel-subtitle">From credential to reconciled result</p></div><span class="tag neutral">Live robot API</span></div><div class="step-list"><div class="step"><span class="step-number">1</span><div><strong>Receive a scoped credential</strong><p>The portfolio owner creates one robot vault and gives your process its one-time credential.</p></div></div><div class="step"><span class="step-number">2</span><div><strong>Prepare an order</strong><p>Submit the exact router, assets, amounts, deadline, request ID, and exit intent with an idempotency key.</p></div></div><div class="step"><span class="step-number">3</span><div><strong>Sign independently</strong><p>Your configured executor reviews and broadcasts the prepared transaction. OctoGate never receives its private key.</p></div></div><div class="step"><span class="step-number">4</span><div><strong>Attach and reconcile</strong><p>Attach the transaction hash, then read the durable pending, confirmed, failed, or unknown state.</p></div></div></div></article><article class="panel"><div class="panel-header"><div><h2>Core endpoints</h2><p class="panel-subtitle">Base URL · <span class="mono">${escapeHtml(apiBaseUrl)}</span></p></div><button class="copy-button" data-action="copy-base-url">Copy base URL</button></div><div class="endpoint-list"><div class="endpoint-card"><span class="method">POST</span><div><strong>/live/orders/prepare</strong><span>Validate controls and prepare the executor transaction</span></div><button class="copy-button" data-action="copy-endpoint" data-copy="POST /v1/live/orders/prepare">Copy</button></div><div class="endpoint-card"><span class="method">GET</span><div><strong>/live/orders/:orderId</strong><span>Read this robot's durable order state</span></div><button class="copy-button" data-action="copy-endpoint" data-copy="GET /v1/live/orders/:orderId">Copy</button></div><div class="endpoint-card"><span class="method">POST</span><div><strong>/live/orders/:orderId/transaction</strong><span>Attach the executor's submitted transaction hash</span></div><button class="copy-button" data-action="copy-endpoint" data-copy="POST /v1/live/orders/:orderId/transaction">Copy</button></div><div class="endpoint-card"><span class="method">GET</span><div><strong>/openapi.json</strong><span>Inspect the complete API surface</span></div><button class="copy-button" data-action="copy-endpoint" data-copy="GET /v1/openapi.json">Copy</button></div></div><pre class="code-block">${escapeHtml(example)}</pre></article></section><section class="developer-lower"><article class="panel"><div class="panel-header"><div><h2>Execution boundary</h2><p class="panel-subtitle">Your robot keeps its strategy and signer</p></div></div><p class="panel-copy">OctoGate validates the request, applies owner controls, and records the lifecycle. Your process decides when to trade and its executor signs independently.</p></article><article class="panel"><div class="panel-header"><div><h2>Credential management</h2><p class="panel-subtitle">Rotate or revoke one robot at a time</p></div></div><p class="panel-copy">Credentials are scoped to one robot account. Store the one-time secret outside application logs and revoke it immediately if the executor is compromised.</p></article></section>`);
 }
 
 // Functional demo control editor. Values are persisted by the local API and
@@ -440,6 +435,20 @@ function renderActivity() {
   return shell('activity', `<div class="page-header"><div><p class="eyebrow">Sandbox audit trail</p><h1>Activity</h1><p class="page-description">Capital movements, simulated orders, and policy outcomes recorded by the local sandbox.</p></div></div><section class="panel"><table class="order-table"><thead><tr><th>Time</th><th>Type</th><th>Robot / scope</th><th>What happened</th><th>Status</th><th>Reference</th></tr></thead><tbody>${rows}</tbody></table></section><div class="section-heading"><h2>Orders</h2></div><section class="panel"><table class="order-table"><thead><tr><th>Order</th><th>Robot</th><th>Asset</th><th>Amount</th><th>Decision</th><th>Status</th></tr></thead><tbody>${liveOrderRows(orders)}</tbody></table></section>`);
 }
 
+function renderLiveActivity() {
+  const orders = dashboardSnapshot?.orders || [];
+  if (liveActivityError) {
+    return shell('activity', `<div class="page-header"><div><p class="eyebrow">Portfolio activity</p><h1>Activity</h1><p class="page-description">Review independent robot requests and their reconciled transaction state.</p></div><div class="button-row"><button class="button primary" data-action="retry-live-portfolio">Retry activity</button></div></div><section class="empty-state-panel"><div class="empty-icon"><span class="icon">${icon('activity')}</span></div><h2>Activity is temporarily unavailable</h2><p>${escapeHtml(liveActivityError.message || 'OctoGate could not load the owner-scoped activity record.')}</p></section>`);
+  }
+  const rows = orders.length ? orders.map(order => {
+    const robot = robots.find(candidate => candidate.id.toLowerCase() === String(order.robotId).toLowerCase());
+    const statusClass = order.status === 'confirmed' ? 'change-positive' : order.status === 'failed' ? 'change-negative' : '';
+    const reference = order.transactionHash ? `${order.transactionHash.slice(0, 10)}…${order.transactionHash.slice(-6)}` : order.id;
+    return `<tr><td>${new Date(order.createdAt).toLocaleString()}</td><td><strong>${escapeHtml(robot?.name || 'Robot')}</strong></td><td>${escapeHtml(order.transaction?.action || 'Swap request')}</td><td><span class="pill-status ${statusClass}">${escapeHtml(order.status)}</span></td><td class="mono">${escapeHtml(reference)}</td></tr>`;
+  }).join('') : '<tr><td colspan="5">No robot orders have been prepared for this portfolio yet.</td></tr>';
+  return shell('activity', `<div class="page-header"><div><p class="eyebrow">Portfolio activity</p><h1>Activity</h1><p class="page-description">Owner-scoped robot requests, submitted transactions, and reconciled outcomes.</p><div class="live-note"><span class="status-dot teal"></span> Live records for ${escapeHtml(shortAddress(walletState.address))}</div></div></div><section class="panel"><div class="panel-header"><div><h2>Robot order history</h2><p class="panel-subtitle">Prepared requests remain distinct from submitted and confirmed transactions.</p></div><span class="tag positive">Owner scoped</span></div><table class="order-table"><thead><tr><th>Time</th><th>Robot</th><th>Action</th><th>State</th><th>Reference</th></tr></thead><tbody>${rows}</tbody></table></section>`);
+}
+
 function renderRobot() {
   const robot = robots.find(candidate => candidate.id === selectedRobotId) || robots[0];
   if (!robot) return shell('robot', '<p class="empty-state compact">Register a robot to get started.</p>');
@@ -459,14 +468,13 @@ function renderRoute() {
     robot: walletState.networkMismatch ? renderNetworkMismatch : disconnected ? () => renderDisconnected('robot') : walletUnavailable ? renderLiveUnavailable : isLiveMode() ? renderLiveRobot : renderRobot,
     controls: walletState.networkMismatch ? renderNetworkMismatch : disconnected ? () => renderDisconnected('controls') : walletUnavailable ? renderLiveUnavailable : isLiveMode() ? renderLiveControls : renderControls,
     funds: walletState.networkMismatch ? renderNetworkMismatch : disconnected ? () => renderDisconnected('funds') : walletUnavailable ? renderLiveUnavailable : isLiveMode() ? renderLiveFunds : renderFundsLive,
-    activity: disconnected ? () => renderDisconnected('activity') : renderActivity,
+    activity: disconnected ? () => renderDisconnected('activity') : isLiveMode() ? renderLiveActivity : renderActivity,
     developers: renderDevelopers,
   };
   document.querySelector('#app-view').innerHTML = views[currentRoute]();
   document.querySelectorAll('[data-icon]').forEach(node => { node.innerHTML = icon(node.dataset.icon); });
   updateNav();
   setWalletHeader();
-  renderWalletDiagnosticsPanel();
   document.querySelector('#app-view').focus({ preventScroll: true });
 }
 
@@ -964,12 +972,18 @@ async function switchNetwork() {
 }
 async function hydrateLivePortfolio() {
   const payload = await apiJson('/v1/live/portfolio', { headers: walletHeaders() });
+  const [registrationsResult, activityResult] = await Promise.allSettled([
+    apiJson('/v1/live/robots', { headers: walletHeaders() }),
+    apiJson('/v1/live/activity', { headers: walletHeaders() }),
+  ]);
   livePortfolioError = null;
+  liveActivityError = activityResult.status === 'rejected' ? activityResult.reason : null;
   livePortfolio = payload;
   const state = payload.state;
+  const registrations = registrationsResult.status === 'fulfilled' ? registrationsResult.value.robots || [] : [];
   robots = state.robots.map((robot, index) => ({
     id: robot.robotId,
-    name: `Robot ${index + 1}`,
+    name: registrations.find(candidate => candidate.robotId.toLowerCase() === robot.robotId.toLowerCase())?.name || `Robot ${index + 1}`,
     initials: `R${index + 1}`,
     className: index === 1 ? 'violet' : index === 2 ? 'teal' : '',
     method: `On-chain vault · ${shortAddress(robot.vault)}`,
@@ -981,7 +995,7 @@ async function hydrateLivePortfolio() {
     controls: { maxTradeUsd: 0, reserveFloorUsd: 0, maxDailyLossUsd: 0, allowedAssets: [], allowedVenues: [], exitOnly: robot.exitOnly },
   }));
   if (!robots.some(robot => robot.id === selectedRobotId)) selectedRobotId = robots[0]?.id || '';
-  dashboardSnapshot = { mode: 'live', simulated: false, account: { robotCount: robots.length }, robots, orders: [], policy: { circuit: 'Breaker', circuitId: state.policyCircuitId } };
+  dashboardSnapshot = { mode: 'live', simulated: false, account: { robotCount: robots.length }, robots, orders: activityResult.status === 'fulfilled' ? activityResult.value.orders || [] : [], policy: { circuit: 'Breaker', circuitId: state.policyCircuitId } };
   renderRoute();
 }
 async function restoreWalletSessionAttempt() {
@@ -1164,6 +1178,21 @@ function openMoreMenu() {
   openModal({ title: 'More workspace pages', description: 'Open a page from the mobile workspace.', body: `<div class="more-links"><button data-route="activity"><span class="icon">${icon('activity')}</span>Activity</button><button data-route="developers"><span class="icon">${icon('code')}</span>Developers</button><button data-route="landing"><span class="icon">${icon('grid')}</span>Public landing page</button></div>` });
 }
 function showToast(title, message) { const region = document.querySelector('#toast-region'); const toast = document.createElement('div'); toast.className = 'toast'; toast.innerHTML = `<span class="icon">${icon('check')}</span><div><strong>${title}</strong><span>${message}</span></div>`; region.appendChild(toast); setTimeout(() => toast.remove(), 3800); }
+async function withBusyAction(node, pendingLabel, task) {
+  if (!node || node.disabled) return;
+  const original = node.innerHTML;
+  node.disabled = true;
+  node.setAttribute('aria-busy', 'true');
+  node.textContent = pendingLabel;
+  try { return await task(); }
+  finally {
+    if (node.isConnected) {
+      node.disabled = false;
+      node.removeAttribute('aria-busy');
+      node.innerHTML = original;
+    }
+  }
+}
 function copyText(value) { if (navigator.clipboard) navigator.clipboard.writeText(value).then(() => showToast('Copied to clipboard', value)); else showToast('Copy unavailable', value); }
 function applyTheme(theme) { document.documentElement.dataset.theme = theme; localStorage.setItem('octogate.theme', theme); const meta = document.querySelector('meta[name="theme-color"]'); if (meta) meta.content = theme === 'dark' ? '#18181b' : '#f7f8fa'; setWalletHeader(); }
 function openSandbox() { workspaceMode = 'sandbox'; hydrateDemoDashboard().then(() => { navigate('portfolio'); showToast('Sandbox opened', 'Sample data is isolated from wallet-owned account state.'); }).catch(error => showToast('Sandbox unavailable', error.message)); }
@@ -1247,19 +1276,21 @@ document.addEventListener('click', event => {
   if (action === 'allocate-funds') { if (isLiveMode()) showToast('Allocation boundary', 'Use a deposit into the selected vault; allocation is represented by the vault balance.'); else openFundsModal('allocate'); }
   if (action === 'transfer-funds') { if (isLiveMode()) showToast('Transfer boundary', 'Direct vault-to-vault transfers are not exposed by the custody contract. Withdraw to the owner and deposit into the destination vault.'); else openFundsModal('transfer'); }
   if (action === 'create-live-portfolio') {
-    sendLiveTransaction('createPortfolio', {}).then(() => showToast('Portfolio created', 'The factory-discovered controller is now available to this wallet session.')).catch(error => showToast('Portfolio not created', error.message));
+    void withBusyAction(actionNode, 'Waiting for wallet…', () => sendLiveTransaction('createPortfolio', {}))
+      .then(() => showToast('Portfolio created', 'Your wallet-owned portfolio is ready.'))
+      .catch(error => showToast('Portfolio not created', error.message));
   }
   if (action === 'create-live-vault') {
     const robotId = document.querySelector('#live-robot-id')?.value?.trim();
     const name = document.querySelector('#live-robot-name')?.value?.trim();
     const executor = document.querySelector('#live-robot-executor')?.value?.trim();
     if (!executor) { showToast('Executor required', 'Enter the external robot wallet that will sign its own swap requests.'); return; }
-    sendLiveTransaction('createVault', { robotId })
+    void withBusyAction(actionNode, 'Creating robot…', () => sendLiveTransaction('createVault', { robotId })
       .then(() => sendLiveTransaction('setExecutor', { robotId, executor }))
       .then(() => apiJson('/v1/live/robots', { method: 'POST', headers: { ...walletHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ robotId, name, executor }) }))
       .then(result => {
         openModal({ title: 'Credential created once', description: 'Copy this credential into the robot developer’s secret manager now. OctoGate stores only its hash.', body: `<div class="confirmation-box"><strong class="mono">${escapeHtml(result.robot.name)}</strong><p class="mono" style="overflow-wrap:anywhere">${escapeHtml(result.credential)}</p><p>This credential is scoped to ${escapeHtml(shortAddress(result.robot.vault))} and will not be shown again.</p></div>`, actions: `<button class="button secondary" data-action="copy-credential" data-credential="${escapeHtml(result.credential)}">Copy credential</button><button class="button primary" data-action="close-modal">Done</button>` });
-      })
+      }))
       .catch(error => showToast('Robot onboarding incomplete', error.message));
   }
   if (action === 'copy-credential') copyText(actionNode.dataset.credential || '');
@@ -1269,10 +1300,11 @@ document.addEventListener('click', event => {
     const amount = document.querySelector('#live-fund-amount')?.value;
     const liveAction = actionNode.dataset.liveAction;
     const input = { robotId, token, amount, to: walletState.address };
-    const sequence = liveAction === 'depositToken'
+    const sequence = () => liveAction === 'depositToken'
       ? sendLiveTransaction('approveToken', input).then(() => sendLiveTransaction('depositToken', input))
       : sendLiveTransaction(liveAction, input);
-    sequence.catch(error => showToast('Funds transaction failed', error.message));
+    void withBusyAction(actionNode, liveAction === 'depositToken' ? 'Waiting for approval…' : 'Waiting for wallet…', sequence)
+      .catch(error => showToast('Funds transaction failed', error.message));
   }
   if (action === 'preview-confirm') { closeModal(); showToast('Preview closed', 'No wallet request, balance change, or transaction was created.'); }
   if (action === 'finish-connect') { closeModal(); showToast('Connection preview closed', 'The local demo does not create a robot or credential.'); }
@@ -1280,8 +1312,15 @@ document.addEventListener('click', event => {
     const robotId = actionNode.dataset.robot || selectedRobotId;
     const onChain = livePortfolio.state.robots.find(robot => robot.robotId === robotId);
     const nextPaused = !onChain?.paused;
-    sendLiveTransaction('setLimits', { robotId, maxTradeAmount: onChain?.maxTradeAmount || '0', paused: nextPaused, exitOnly: onChain?.exitOnly || false }).catch(error => showToast('Vault control failed', error.message));
+    const robot = robots.find(candidate => candidate.id === robotId);
+    openModal({ title: nextPaused ? `Pause ${escapeHtml(robot?.name || 'robot')} entries?` : `Resume ${escapeHtml(robot?.name || 'robot')} entries?`, description: nextPaused ? 'New entries will be rejected after the wallet transaction confirms.' : 'New entries will be evaluated again after the wallet transaction confirms.', body: `<div class="confirmation-box"><strong>Owner withdrawal remains available</strong><p>${nextPaused ? 'Risk-reducing exits remain available while entries are paused.' : 'Existing limits, asset permissions, and conflict rules remain unchanged.'}</p></div>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button ${nextPaused ? 'danger' : 'primary'}" data-action="confirm-live-robot-state" data-robot="${escapeHtml(robotId)}" data-paused="${nextPaused}">${nextPaused ? 'Pause entries' : 'Resume entries'}</button>` });
     return;
+  }
+  if (action === 'confirm-live-robot-state') {
+    const robotId = actionNode.dataset.robot;
+    const onChain = livePortfolio?.state?.robots.find(robot => robot.robotId === robotId);
+    void withBusyAction(actionNode, 'Waiting for wallet…', () => sendLiveTransaction('setLimits', { robotId, maxTradeAmount: onChain?.maxTradeAmount || '0', paused: actionNode.dataset.paused === 'true', exitOnly: onChain?.exitOnly || false }))
+      .catch(error => showToast('Vault control failed', error.message));
   }
   if (action === 'pause-robot' || action === 'resume-robot') {
     const robotId = actionNode.dataset.robot || selectedRobotId;
@@ -1312,8 +1351,15 @@ document.addEventListener('click', event => {
   }
   if (action === 'manage-controls' || action === 'add-policy') { navigate('controls'); }
   if (action === 'emergency-pause') {
-    if (isLiveMode()) sendLiveTransaction('setGlobalPaused', { paused: !livePortfolio.state.globalPaused }).catch(error => showToast('Portfolio control failed', error.message));
+    if (isLiveMode()) {
+      const nextPaused = !livePortfolio.state.globalPaused;
+      openModal({ title: nextPaused ? 'Pause all portfolio entries?' : 'Resume portfolio entries?', description: nextPaused ? 'Every robot will reject new entries after confirmation.' : 'Each robot will return to its own configured pause, exit-only, asset, and limit rules.', body: `<div class="confirmation-box"><strong>Funds remain recoverable</strong><p>Owner withdrawals and permitted risk-reducing exits are not disabled by this control.</p></div>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button ${nextPaused ? 'danger' : 'primary'}" data-action="confirm-live-global-pause" data-paused="${nextPaused}">${nextPaused ? 'Pause all entries' : 'Resume entries'}</button>` });
+    }
     else showToast('Portfolio pause unavailable', 'The local demo exposes robot-level state only; no portfolio transaction or pause was sent.');
+  }
+  if (action === 'confirm-live-global-pause') {
+    void withBusyAction(actionNode, 'Waiting for wallet…', () => sendLiveTransaction('setGlobalPaused', { paused: actionNode.dataset.paused === 'true' }))
+      .catch(error => showToast('Portfolio control failed', error.message));
   }
   if (action === 'create-key') showToast('Credential preview only', 'The local demo does not mint credentials. Existing examples are scoped to one seeded robot each.');
   if (action === 'copy-base-url') copyText(`${window.location.origin}/v1`);

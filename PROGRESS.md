@@ -2,6 +2,16 @@
 
 Date: 2026-12-01
 
+## Final competition product completion (2026-12-01)
+
+- Removed the floating wallet diagnostic UI from normal application routes. Legacy `?walletDiagnostics=1` and the old saved preference no longer create an overlay; the preference is deleted during bootstrap. Safe diagnostics remain available only on `/wallet-diagnostics`.
+- Added owner-scoped live activity through `GET /v1/live/activity`. The registry derives the caller's robot IDs, returns only those durable orders, sorts newest first, and exposes the existing submitted/pending/confirmed/rejected/failed/expired/unknown lifecycle without substituting sandbox activity.
+- Added visible pending states for portfolio creation, robot/vault registration, deposits, withdrawals and pause/resume actions. Robot and portfolio pause/resume now use accessible custom confirmation dialogs and explain entry blocking, exit behavior and owner recovery.
+- Corrected the public developer UI to document the implemented prepare/attach/reconcile workflow and removed unsupported balance/webhook claims. The three standalone reference processes remain independent and prepare-only by default.
+- Targeted release verification passed: build, typecheck, wallet-provider lifecycle, wallet-auth, security, sandbox, three independent robot references and responsive browser smoke. The wallet harness includes rotating page-scoped EIP-6963 UUID/provider objects, delayed announcements, ambiguity, one account/signature request and no-prompt restoration. Browser tests confirm the diagnostic overlay cannot return through legacy state.
+- Read-only mainnet preflight at block `77,359,751` observed `20,000,001 wei/gas`, pool liquidity `63,601,752,243,497,131`, and a quote of `8,738` USDT0 base units for `0.0001 WOKB`. It correctly remains fail-closed because the TapeOut factory is unsealed, implementation/hash pins were not accepted, and no OctoGate mainnet factory is configured.
+- No mainnet transaction, paid service, container or circuit registration was used. Remaining external acceptance consists of the consolidated real-wallet owner workflow, the unresolved OKX extension warning, explicit acceptance of the unsealed TapeOut trust assumption before any mainnet deployment, and owner approval for competition submission.
+
 ## EIP-6963 page-scoped UUID restoration fix (2026-12-01)
 
 - The real MetaMask trace is explained by an exact source defect: `findStoredWalletCandidate()` returned only `candidate.info.uuid === stored.uuid` whenever old provider metadata contained a UUID. EIP-6963 scopes that UUID to the page lifetime, so a new UUID after reload made the stable fallback unreachable and restoration timed out despite a valid session and provider announcement.

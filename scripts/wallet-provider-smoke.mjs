@@ -152,7 +152,7 @@ async function run() {
       await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ transaction: { action: 'createPortfolio', chainId: 1952, from: account.address, to: '0x0000000000000000000000000000000000000001', data: '0x', value: '0x0', broadcast: false, requiresUserConfirmation: true } }) });
     });
     await nativePage.route('**/v1/auth/verify', async route => { await new Promise(resolve => setTimeout(resolve, 250)); await route.continue(); });
-    await nativePage.goto(`${baseUrl}/?walletDiagnostics=1`, { waitUntil: 'networkidle' });
+    await nativePage.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
     await openWalletPicker(nativePage);
     assert(await nativePage.getByRole('dialog').getByText('OKX Wallet').count() === 1, 'Native OKX provider was not shown in the wallet picker.');
     const nativeChallenge = nativePage.waitForRequest(request => request.url().endsWith('/v1/auth/nonce') && request.method() === 'POST');
@@ -164,8 +164,6 @@ async function run() {
     assert(nativeRequests.filter(request => request.method === 'eth_requestAccounts').length === 1, 'Native OKX received duplicate account requests.');
     assert(nativeRequests.filter(request => request.method === 'personal_sign').length === 1, 'Native OKX received duplicate signature requests.');
     assert(nativeRequests.every(request => request.provider === 'native-okx'), 'Native authentication mixed provider instances.');
-    const authStages = await nativePage.evaluate(() => window.OctoGateWalletDiagnostics?.snapshot?.().filter(entry => entry.path === 'auth-stage').map(entry => entry.stage) || []);
-    assert(JSON.stringify(authStages.slice(-4)) === JSON.stringify(['connecting', 'awaiting-signature', 'verifying', 'connected']), `Authentication stages were not recorded in order: ${authStages.join(', ')}`);
     const connectedHeader = await nativePage.locator('.wallet-address').first().textContent();
     assert(connectedHeader && connectedHeader.trim() !== 'Connect wallet', 'Authenticated session still rendered Connect wallet in the global header.');
     await nativePage.locator('[data-action="open-portfolio"]').click();
@@ -176,8 +174,7 @@ async function run() {
     await nativePage.getByRole('dialog', { name: 'Create your portfolio' }).getByRole('button', { name: 'Prepare portfolio creation', exact: true }).evaluate(button => button.click());
     await nativePage.waitForTimeout(100);
     const onboardingRequests = await nativePage.evaluate(() => window.__fakeRequests);
-    const onboardingDiagnostics = await nativePage.evaluate(() => window.OctoGateWalletDiagnostics?.snapshot?.().filter(entry => entry.path === 'live-transaction:prepare') || []);
-    assert(createPortfolioPrepare?.action === 'createPortfolio', `Create portfolio onboarding did not prepare the factory action while no portfolio was hydrated. Provider requests: ${JSON.stringify(onboardingRequests)} Diagnostics: ${JSON.stringify(onboardingDiagnostics)}`);
+    assert(createPortfolioPrepare?.action === 'createPortfolio', `Create portfolio onboarding did not prepare the factory action while no portfolio was hydrated. Provider requests: ${JSON.stringify(onboardingRequests)}`);
     const beforeReloadRequests = await nativePage.evaluate(() => window.__fakeRequests.length);
     await nativePage.reload({ waitUntil: 'networkidle' });
     await nativePage.waitForFunction(() => sessionStorage.getItem('octogate.session') !== null);
@@ -197,7 +194,7 @@ async function run() {
     const delayedContext = await makeContext(browser, account, { wallets: ['metamask'], announcementDelayMs: 600 });
     const delayedPage = await delayedContext.newPage();
     await delayedPage.route('**/v1/live/portfolio', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'LIVE_PORTFOLIO_NOT_FOUND', message: 'No portfolio in delayed discovery smoke.' } }) }));
-    await delayedPage.goto(`${baseUrl}/?walletDiagnostics=1`, { waitUntil: 'networkidle' });
+    await delayedPage.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
     await openWalletPicker(delayedPage);
     await chooseWallet(delayedPage, 'MetaMask');
     await delayedPage.waitForFunction(() => sessionStorage.getItem('octogate.session') !== null);
@@ -210,16 +207,13 @@ async function run() {
     assert(delayedRestoreRequests.some(request => request.method === 'eth_accounts'), 'Delayed EIP-6963 restoration did not discover the account.');
     assert(!delayedRestoreRequests.some(request => request.method === 'eth_requestAccounts' || request.method === 'personal_sign'), 'Delayed EIP-6963 restoration requested a new wallet prompt.');
     assert(await delayedPage.evaluate(() => sessionStorage.getItem('octogate.session') !== null && sessionStorage.getItem('octogate.provider') !== null), 'Delayed provider announcement caused a valid session to be cleared.');
-    const storageStages = await delayedPage.evaluate(() => window.OctoGateWalletDiagnostics?.snapshot?.().filter(entry => entry.path === 'session-storage').map(entry => entry.stage) || []);
-    assert(storageStages.includes('restore-start') && storageStages.includes('restore-validated'), `Session storage lifecycle was not recorded: ${storageStages.join(', ')}`);
-    const persistedDiagnostics = await delayedPage.evaluate(() => window.OctoGateWalletDiagnostics?.snapshot?.().filter(entry => entry.kind === 'api' && ['app-init', 'bootstrap-start', 'bootstrap-restore-result'].includes(entry.path)).map(entry => ({ path: entry.path, hasSessionToken: entry.hasSessionToken, authStage: entry.authStage, restored: entry.restored })) || []);
-    assert(persistedDiagnostics.some(entry => entry.path === 'bootstrap-start' && entry.hasSessionToken), `Persisted diagnostics did not retain the authenticated bootstrap event: ${JSON.stringify(persistedDiagnostics)}`);
+    assert((await delayedPage.locator('.wallet-address').first().textContent())?.includes('…'), 'Delayed provider restoration did not restore the authenticated header.');
     await delayedContext.close();
 
     const rotatingUuidContext = await makeContext(browser, account, { wallets: ['metamask'], rotateEip6963Identity: true });
     const rotatingUuidPage = await rotatingUuidContext.newPage();
     await rotatingUuidPage.route('**/v1/live/portfolio', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'LIVE_PORTFOLIO_NOT_FOUND', message: 'No portfolio in rotating UUID smoke.' } }) }));
-    await rotatingUuidPage.goto(`${baseUrl}/?walletDiagnostics=1`, { waitUntil: 'networkidle' });
+    await rotatingUuidPage.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
     await openWalletPicker(rotatingUuidPage);
     await chooseWallet(rotatingUuidPage, 'MetaMask');
     await rotatingUuidPage.waitForFunction(() => sessionStorage.getItem('octogate.session') !== null);
@@ -243,15 +237,14 @@ async function run() {
     const rotatingRestoreRequests = await rotatingUuidPage.evaluate(() => window.__fakeRequests);
     assert(rotatingRestoreRequests.some(request => request.method === 'eth_accounts') && rotatingRestoreRequests.some(request => request.method === 'eth_chainId'), 'Rotating UUID restoration did not validate the re-announced provider account and chain.');
     assert(!rotatingRestoreRequests.some(request => request.method === 'eth_requestAccounts' || request.method === 'personal_sign'), 'Rotating UUID restoration opened an account or signature prompt.');
-    const rotatingMatchDiagnostics = await rotatingUuidPage.evaluate(() => window.OctoGateWalletDiagnostics?.snapshot?.().filter(entry => entry.path === 'provider-discovery:candidates' && entry.outcome === 'matched').slice(-1)[0] || null);
-    assert(rotatingMatchDiagnostics?.matchMethod === 'stable-rdns-brand' && rotatingMatchDiagnostics?.ignoredPersistedUuid === true, `Rotating UUID restoration did not use the stable wallet hint: ${JSON.stringify(rotatingMatchDiagnostics)}`);
-    assert(await rotatingUuidPage.evaluate(() => !Object.hasOwn(JSON.parse(sessionStorage.getItem('octogate.provider') || '{}'), 'uuid')), 'Successful restoration did not remove the legacy persisted UUID.');
+    const migratedProvider = await rotatingUuidPage.evaluate(() => JSON.parse(sessionStorage.getItem('octogate.provider') || '{}'));
+    assert(!Object.hasOwn(migratedProvider, 'uuid') && migratedProvider.rdns === 'io.metamask' && migratedProvider.brand === 'metamask', `Successful restoration did not migrate to stable wallet metadata: ${JSON.stringify(migratedProvider)}`);
     await rotatingUuidContext.close();
 
     const ambiguousContext = await makeContext(browser, account, { wallets: ['metamask', 'metamask'], rotateEip6963Identity: true });
     const ambiguousPage = await ambiguousContext.newPage();
     await ambiguousPage.route('**/v1/live/portfolio', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'LIVE_PORTFOLIO_NOT_FOUND', message: 'No portfolio in ambiguous provider smoke.' } }) }));
-    await ambiguousPage.goto(`${baseUrl}/?walletDiagnostics=1`, { waitUntil: 'networkidle' });
+    await ambiguousPage.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
     await openWalletPicker(ambiguousPage);
     assert(await ambiguousPage.locator('[data-action="select-wallet"]').filter({ hasText: 'MetaMask' }).count() === 2, 'Ambiguous provider harness did not expose two explicit MetaMask choices.');
     await ambiguousPage.locator('[data-action="select-wallet"]').filter({ hasText: 'MetaMask' }).first().click();
@@ -261,8 +254,6 @@ async function run() {
     const ambiguousRestoreRequests = await ambiguousPage.evaluate(() => window.__fakeRequests);
     assert(!ambiguousRestoreRequests.some(request => ['eth_accounts', 'eth_chainId', 'eth_requestAccounts', 'personal_sign'].includes(request.method)), 'Ambiguous restoration contacted a provider before explicit selection.');
     assert(await ambiguousPage.evaluate(() => sessionStorage.getItem('octogate.session') !== null && sessionStorage.getItem('octogate.provider') !== null), 'Ambiguous restoration cleared the retained session before explicit selection.');
-    const ambiguousDiagnostics = await ambiguousPage.evaluate(() => window.OctoGateWalletDiagnostics?.snapshot?.().filter(entry => entry.path === 'provider-discovery:candidates' && entry.outcome === 'ambiguous').slice(-1)[0] || null);
-    assert(ambiguousDiagnostics?.candidateCount === 2 && ambiguousDiagnostics.candidates.every(candidate => candidate.matchMethod === 'stable-rdns-brand'), `Ambiguous candidate reasons were not recorded safely: ${JSON.stringify(ambiguousDiagnostics)}`);
     await ambiguousContext.close();
 
     const metaMaskContext = await makeContext(browser, account, { wallets: ['metamask'] });
@@ -306,7 +297,7 @@ async function run() {
     const eipContext = await makeContext(browser, account, { wallets: ['okx'], eipNetVersionFailure: true });
     const eipPage = await eipContext.newPage();
     await eipPage.route('**/v1/live/portfolio', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'LIVE_PORTFOLIO_NOT_FOUND', message: 'No portfolio in provider compatibility smoke.' } }) }));
-    await eipPage.goto(`${baseUrl}/?walletDiagnostics=1`, { waitUntil: 'networkidle' });
+    await eipPage.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
     await openWalletPicker(eipPage);
     await chooseWallet(eipPage, 'EIP-6963 provider');
     await eipPage.waitForFunction(() => sessionStorage.getItem('octogate.session') !== null);
@@ -346,7 +337,7 @@ async function run() {
     console.log(JSON.stringify({
       ok: true,
       mode: 'multi-wallet-provider-compatibility-smoke',
-      passed: ['explicit no-wallet state', 'temporarily unavailable wallet session retained', 'expired session cleared after backend 401', 'native OKX selection', 'MetaMask EIP-6963 selection', 'legacy injected fallback', 'multiple-wallet explicit selection', 'one account request and one signature per auth', 'ordered connecting/signature/verifying/connected states', 'authenticated header state', 'session restoration without a prompt', 'delayed EIP-6963 restoration without clearing the session', 'persisted sanitized bootstrap diagnostics across reload', 'rotating EIP-6963 UUID and provider object restoration', 'legacy persisted UUID migration', 'ambiguous stable wallet hints require explicit selection', 'authenticated no-portfolio Create portfolio onboarding', 'explicit disconnect clears session state', 'EIP-6963 optional net_version failure', 'selected-provider network switching'],
+      passed: ['explicit no-wallet state', 'temporarily unavailable wallet session retained', 'expired session cleared after backend 401', 'native OKX selection', 'MetaMask EIP-6963 selection', 'legacy injected fallback', 'multiple-wallet explicit selection', 'one account request and one signature per auth', 'visible awaiting-signature and connected states', 'authenticated header state', 'session restoration without a prompt', 'delayed EIP-6963 restoration without clearing the session', 'rotating EIP-6963 UUID and provider object restoration', 'legacy persisted UUID migration', 'ambiguous stable wallet hints require explicit selection', 'authenticated no-portfolio Create portfolio onboarding', 'explicit disconnect clears session state', 'EIP-6963 optional net_version failure', 'selected-provider network switching'],
       notes: ['The provider is an ephemeral EIP-1193 harness; no wallet extension or blockchain transaction was used.', 'Backend signature verification is covered separately by npm run test:wallet-auth.'],
     }, null, 2));
   } catch (error) {

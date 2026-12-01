@@ -1,9 +1,7 @@
 (function installWalletDiagnostics() {
-  const query = new URLSearchParams(window.location.search);
-  const explicitEnabled = query.get('walletDiagnostics') === '1' || window.location.pathname.includes('wallet-diagnostics');
-  let enabled = explicitEnabled;
-  try { enabled = explicitEnabled || window.localStorage.getItem('octogate.walletDiagnostics.enabled') === '1'; } catch (_error) { /* diagnostics remain query-gated */ }
   const isolated = window.location.pathname.includes('wallet-diagnostics');
+  const explicitEnabled = isolated;
+  const enabled = isolated;
   const storageKey = 'octogate.walletDiagnostics';
   const providerIds = new WeakMap();
   const providerSources = new WeakMap();
@@ -14,6 +12,8 @@
 
   if (explicitEnabled) {
     try { window.localStorage.setItem('octogate.walletDiagnostics.enabled', '1'); } catch (_error) { /* best effort */ }
+  } else {
+    try { window.localStorage.removeItem('octogate.walletDiagnostics.enabled'); } catch (_error) { /* best effort */ }
   }
 
   function loadEvents() {

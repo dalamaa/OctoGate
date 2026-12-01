@@ -5,7 +5,9 @@ Scope: read-only mainnet investigation/disposable fork plus the explicitly autho
 
 ## Read-only refresh — 2026-12-01
 
-The release preflight at block `77,336,833` observed chain 196 gas at `20,000,001 wei/gas`, pool liquidity `63,841,657,667,776,643`, and a QuoterV2 result of `8,763` USDT0 base units for `0.0001 WOKB`. The latest disposable fork lifecycle test reported `9,290,417` gas. Updating the existing 36-transaction model with 21,000 intrinsic gas per transaction gives `10,046,417` gas before buffer, `0.000200928350046417 OKB`; a 30% reserve is `0.000261206855060342 OKB`. Three `0.0001 WOKB` proof-size deposits remain recoverable principal, so the refreshed combined target is `0.000561206855060342 OKB`, rounded operationally to `0.0006 OKB`.
+The latest release preflight at block `77,359,751` observed chain 196 gas at `20,000,001 wei/gas`, pool liquidity `63,601,752,243,497,131`, and a QuoterV2 result of `8,738` USDT0 base units for `0.0001 WOKB`. The latest disposable fork lifecycle test reported `9,290,417` gas. Updating the existing 36-transaction model with 21,000 intrinsic gas per transaction gives `10,046,417` gas before buffer, `0.000200928350046417 OKB`; a 30% reserve is `0.000261206855060342 OKB`. Three `0.0001 WOKB` proof-size deposits remain recoverable principal, so the refreshed combined target is `0.000561206855060342 OKB`, rounded operationally to `0.0006 OKB`.
+
+The official OKX price page reported approximately `$87.35/OKB` during this refresh. At that volatile reference, buffered gas is `$0.022816`, recoverable principal is `$0.026205`, the measured combined requirement is `$0.049021`, and the rounded `0.0006 OKB` operational target is `$0.052410`. Price, gas and quote must all be refreshed before authorization.
 
 These are read-only/fork observations, not mainnet execution evidence. The TapeOut trust gate remains failed closed because the factory is unsealed and no OctoGate mainnet factory is configured. No mainnet transaction or spend was made.
 
