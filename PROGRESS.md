@@ -339,4 +339,6 @@ Keep the recovered password out of source control and use the new factory/contro
 
 ### Current blockers and next action
 
-Complete secret scan, final public/browser deployment verification, GitHub synchronization and VPS deployment of non-financial changes. Then request only: explicit acceptance or rejection of the TapeOut provenance/unaudited-contract risk; explicit authorization or refusal for the mainnet transaction set with a `0.0006 OKB` ceiling; owner wallet confirmations; and later entrant details/video/submission approval. No mainnet transaction or fund transfer has been made.
+Implementation commit `db189e0` passed the secret-pattern scan, was pushed to GitHub `main`, and was deployed to the existing VPS without replacing the PostgreSQL volume. API/PostgreSQL health passed, broadcasting remained disabled, the backup timer remained active, public HTTPS returned HTTP 200, and public Playwright passed at 1440×900 and 390×844 without horizontal overflow. Restarting only the API preserved dashboard snapshot hash `deabb91691be94afed07edf3f4a6ea98340dc3c30995cec8e72dc8762cbc225d`.
+
+Next request only: explicit acceptance or rejection of the TapeOut provenance/unaudited-contract risk; explicit authorization or refusal for the mainnet transaction set with a `0.0006 OKB` ceiling; owner wallet confirmations; and later entrant details/video/submission approval. No mainnet transaction or fund transfer has been made.

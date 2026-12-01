@@ -89,7 +89,7 @@ Automated wallet harnesses are not real extension acceptance. The public MetaMas
 
 ## 17. Public deployment and revision
 
-Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/dalamaa/OctoGate`. Record the final release commit here after deployment and GitHub synchronization.
+Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/dalamaa/OctoGate`. Implementation release commit `db189e0` is pushed to GitHub `main` and deployed on the VPS. The public HTTPS response was HTTP 200, the API and private PostgreSQL containers were healthy, server broadcasting was false, and a controlled API restart preserved dashboard snapshot hash `deabb91691be94afed07edf3f4a6ea98340dc3c30995cec8e72dc8762cbc225d`. Public Playwright passed at 1440×900 and 390×844 with exact viewport-width scroll dimensions.
 
 ## 18. Remaining blockers
 
