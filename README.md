@@ -76,6 +76,9 @@ PLAYWRIGHT_BROWSERS_PATH=/private/tmp/octogate-playwright-browsers npm run test:
 # Read-only X Layer mainnet dependency, liquidity, quote, gas, and trust probe.
 npm run preflight:mainnet
 
+# No-broadcast strategy/API integration smoke for Atlas, Nova and Orion.
+npm run test:robots
+
 # Generate a static frontend; set the API origin for a separately hosted backend.
 OCTOGATE_API_ORIGIN=https://api.example npm run build:static
 ```
@@ -84,7 +87,7 @@ Both scripts use only local demo credentials and simulated orders. They do not u
 
 Wallet-mode API additions are documented in `backend/README.md` and `/v1/openapi.json`: nonce/signature authentication, authenticated live state, transaction preparation, one-time robot credential registration/rotation/revocation, independent robot swap preparation, transaction-hash attachment, and read-only reconciliation. A prepared transaction is not a confirmed transaction; the robot or connected wallet must sign and submit it, then attach the resulting hash. The testnet-only `OCTOGATE_SYNTHETIC_V2_ROUTER=true` branch is reserved for the deployed V2-shaped mock router; live/mainnet preparation remains V3-only.
 
-The competition release evidence is in [JUDGE_ACCEPTANCE.md](JUDGE_ACCEPTANCE.md), the future mainnet procedure is in [MAINNET_RELEASE_RUNBOOK.md](MAINNET_RELEASE_RUNBOOK.md), and standalone external robot references are in [examples/robots/README.md](examples/robots/README.md). Public hosting limits and the zero-cost deployment boundary are documented in [PUBLIC_DEPLOYMENT.md](PUBLIC_DEPLOYMENT.md).
+The competition release evidence is in [JUDGE_ACCEPTANCE.md](JUDGE_ACCEPTANCE.md), the ready-to-review [SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md), the TapeOut trust decision is in [TAPEOUT_TRUST_DECISION.md](TAPEOUT_TRUST_DECISION.md), the future mainnet procedure is in [MAINNET_RELEASE_RUNBOOK.md](MAINNET_RELEASE_RUNBOOK.md), and standalone external robot references are in [examples/robots/README.md](examples/robots/README.md). Public hosting limits and the zero-cost deployment boundary are documented in [PUBLIC_DEPLOYMENT.md](PUBLIC_DEPLOYMENT.md).
 
 The managed VPS procedure, including HTTPS, Compose updates, backups, recovery, and rollback, is documented in [deploy/VPS_DEPLOYMENT.md](deploy/VPS_DEPLOYMENT.md).
 

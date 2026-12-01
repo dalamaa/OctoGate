@@ -18,7 +18,7 @@ async function request(path, options = {}) {
   return payload;
 }
 
-export async function runRobot({ name, order, idempotencyKey = `${name.toLowerCase()}-${Date.now()}` }) {
+export async function runRobot({ name, strategy = "reference", decision = null, order, idempotencyKey = `${name.toLowerCase()}-${Date.now()}` }) {
   const credential = required("ROBOT_API_CREDENTIAL");
   if (idempotencyKey.length < 8) throw new Error("The robot idempotency key must be at least eight characters.");
   const config = await request("/v1/config");
@@ -36,7 +36,7 @@ export async function runRobot({ name, order, idempotencyKey = `${name.toLowerCa
   if (transaction.chainId !== config.chain.id) throw new Error("OctoGate prepared a transaction for a different chain than its public configuration.");
   const shouldBroadcast = process.env.ROBOT_BROADCAST === "true";
   if (!shouldBroadcast) {
-    console.log(JSON.stringify({ name, mode: "prepared-only", simulated: false, broadcasted: false, orderId: prepared.id, chainId: transaction.chainId, note: "Set ROBOT_BROADCAST=true only when the executor owner has explicitly authorized this testnet broadcast." }, null, 2));
+    console.log(JSON.stringify({ name, strategy, decision, mode: "prepared-only", simulated: false, broadcasted: false, orderId: prepared.id, chainId: transaction.chainId, note: "Set ROBOT_BROADCAST=true only when the executor owner has explicitly authorized this testnet broadcast." }, null, 2));
     return prepared;
   }
 
@@ -65,6 +65,6 @@ export async function runRobot({ name, order, idempotencyKey = `${name.toLowerCa
     headers: { Authorization: `Bearer ${credential}`, "Content-Type": "application/json" },
     body: JSON.stringify({ hash }),
   });
-  console.log(JSON.stringify({ name, mode: "broadcast", simulated: false, broadcasted: true, orderId: prepared.id, transactionHash: hash, status: attached.status }, null, 2));
+  console.log(JSON.stringify({ name, strategy, decision, mode: "broadcast", simulated: false, broadcasted: true, orderId: prepared.id, transactionHash: hash, status: attached.status }, null, 2));
   return attached;
 }

@@ -110,3 +110,13 @@ Configure `OCTOGATE_CHAIN_ID=1952`, the approved testnet RPC, and `OCTOGATE_CONT
 | X Layer testnet | Authorized synthetic controller/vault addresses and receipts | Not genuine TapeOut; synthetic policy/router |
 
 The current implementation intentionally stops before production PostgreSQL, a server-side execution signer/relay, authenticated OKX aggregation, browser-provider verification, audit, or any mainnet broadcast. The opt-in reconciliation worker is read-only and never retries or broadcasts.
+
+## 7. Standalone reference robots
+
+The requested external integrations are separate processes in `examples/robots/`:
+
+- `atlas-momentum.mjs` uses a momentum threshold and moving average.
+- `nova-mean-reversion.mjs` trades outside a moving-average band and marks a sell as an exit.
+- `orion-periodic-buy.mjs` buys when its interval elapses.
+
+They use Binance's free public klines endpoint by default only as signal data, or deterministic `ROBOT_MARKET_SERIES_JSON` for an offline run. Each process has its own `ROBOT_API_CREDENTIAL`, executor key and configured vault in a real deployment. `ROBOT_BROADCAST` defaults to false; no key is needed for preparation. `npm run test:robots` verifies three distinct API calls through a no-broadcast stub and does not prove a funded live execution.

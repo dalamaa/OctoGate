@@ -13,6 +13,15 @@ Date: 2026-12-01
 - `scripts/mainnet-preflight.mjs` now reads the factory ERC-1967 implementation slot, circuit beacon owner/implementation, bytecode hashes, Breaker vectors, and liquidity. The latest read-only probe at block `77334736` still correctly exits `2`: the factory is unsealed, expected pins are not supplied, and no mainnet OctoGate factory is configured.
 - Verification: contract suite `17 passed`; X Layer fork suite `5 passed`; TypeScript build/typecheck, security, sandbox, wallet-auth, PostgreSQL, local browser, and public browser checks passed. No mainnet transaction or paid service was used.
 
+## Final competition demonstration and acceptance (2026-12-01)
+
+- Added three standalone reference integrations outside the backend: Atlas momentum, Nova mean-reversion, and Orion periodic-buy. They read free public market data (or deterministic offline series), make their own decisions, call the documented live preparation endpoint, and remain prepare-only unless an explicitly configured executor is authorized.
+- `npm run test:robots` passed all three strategies through a temporary no-broadcast API stub with three independent credentials. No private key, wallet credential, or blockchain transaction was used.
+- Added `TAPEOUT_TRUST_DECISION.md` with the remaining unsealed-factory risk, independent OctoGate containment, recovery limitations, alternatives, and the recommended zero-cost fork/testnet disclosure path.
+- Added `SUBMISSION_PACKAGE.md` with the public links, verified contract evidence, security disclosures, three-minute script, recording checklist, and current official event requirements. The form remains unsubmitted.
+
+Current release blocker remains external: a genuine injected-wallet browser flow, funded live executor broadcast, and any mainnet transaction require wallet access and explicit financial authorization. The public app, synthetic testnet boundary, genuine fork proof, and no-broadcast robot integrations are ready for review.
+
 Current public blocker: wallet-provider prompts and any live funded user/executor workflow remain unverified in a real injected-wallet browser. Mainnet remains explicitly authorization-gated and the unsealed TapeOut infrastructure remains a disclosed third-party trust risk, not an immutable production trust anchor.
 
 ## Final mainnet feasibility and product-gap resolution (2026-11-30)

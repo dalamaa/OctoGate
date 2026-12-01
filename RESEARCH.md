@@ -1,5 +1,13 @@
 # OctoGate research and validation log
 
+## Final competition acceptance refresh (2026-12-01)
+
+**Verified / standalone integrations:** Atlas momentum, Nova mean-reversion and Orion periodic-buy are independent processes outside the backend. Each can read a free public market-data endpoint or an offline series, make its own decision, use one scoped credential, call `/v1/live/orders/prepare`, and sign only from its own executor when explicitly enabled. `npm run test:robots` passed all three through a local no-broadcast API-shape stub with distinct credentials. This verifies the integration boundary, not a funded live execution.
+
+**Verified / official requirements:** The official [X Layer TapeOut Accelerate page](https://web3.okx.com/xlayer/build-x-series) requires TapeOut circuits, contracts or on-chain data on X Layer (or X Layer DeWEB), an access link, an explanation of ecosystem use, a product/target-user/revenue description, and substantial new development for existing projects. It lists user value/commercial potential, innovation, ecosystem integration, product readiness/UX and a recommended video of no more than three minutes. The page currently lists December 7, 2026 at 23:59 UTC as the provisional deadline. The form was not submitted.
+
+**Decision / trust boundary:** The current unsealed mainnet factory remains a third-party trust assumption. `TAPEOUT_TRUST_DECISION.md` records the exact upgrade/sealing risk and why OctoGate's owner-only withdrawals, narrow router surface, allowlists, limits, pause/exit path and independent conflict guard contain custody and policy-bypass classes without making TapeOut immutable or audited. The recommended no-cost submission uses genuine Breaker #17/Uniswap evidence on a disposable fork and labels chain-1952 execution synthetic.
+
 ## Final VPS release and TapeOut trust hardening (2026-12-01)
 
 **Verified / public VPS:** `https://octogate.penipex.com` is publicly reachable through Cloudflare and Nginx with a Let's Encrypt certificate. Fastify and PostgreSQL run in an isolated Docker Compose project on the existing OVH VPS; PostgreSQL is not publicly exposed. API health reports `broadcastEnabled: false`, PostgreSQL-backed logical stores, and the reconciliation worker enabled. A read-only public Playwright smoke passed at 1440×900 and 390×844, and an API restart preserved the public sandbox snapshot hash.
