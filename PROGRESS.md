@@ -326,3 +326,17 @@ Unlock the existing testnet-only keystore by supplying its password through the 
 ### Updated next action
 
 Keep the recovered password out of source control and use the new factory/controller addresses in local testnet configuration. Maintain the synthetic testnet and genuine mainnet-fork evidence as separate claims; no mainnet broadcast is authorized.
+
+## Final mainnet, product and commercial readiness (2026-12-01)
+
+- Added `CAPABILITY_MATRIX.md`, `COMMERCIAL_READINESS.md`, `COMPETITION_COMPLIANCE.md` and `FINAL_READINESS_REPORT.md`; updated the README, submission package, judge acceptance, cost model, mainnet runbook and TapeOut trust decision. Current messaging leads with owner value and does not advertise unsupported percentage, weekly drawdown/spend or schedule controls as live features.
+- Added an exact 256×256, 6,297-byte PNG export of the existing OctoGate mark plus SVG source. No visual redesign was performed.
+- Added live owner actions for API credential rotation/revocation and separate executor revocation. Added backend and on-chain `SelfConflict` rejection so a direct `setConflict(robot, robot)` call cannot bypass frontend validation.
+- Hardened `scripts/mainnet-preflight.mjs` to inspect the processor's own beacon slot, processor/beacon code hashes, beacon implementation/owner, factory registration, Breaker owner/shape/vectors and the official TAP-21 factory implementation reference.
+- Fresh read-only preflight at block `77,363,883`: gas `20,000,001 wei`; selected pool liquidity `63,890,281,034,594,530`; quote `8,677` USDT0 base units per `0.0001 WOKB`; direct Breaker processor/beacon pins match TAP-21 and beacon owner is zero. The live factory implementation `0x336e…ae2a` differs from TAP-21 `0x7495…d17b`; no OctoGate mainnet factory is configured. Preflight correctly exits nonzero.
+- Fresh final fork suite: 5/5 passed. Complete lifecycle gas was `9,297,189`; the 36-transaction model plus 30% gas buffer is `0.000261382927069145 OKB`, plus `0.0003 OKB` proof principal. Operational target remains a hard `0.0006 OKB` pending explicit approval.
+- Verification passed: TypeScript typecheck/build; controller 18/18; security, sandbox, wallet authentication, rotating-EIP-6963 session restoration, three standalone robots and local Playwright at 1440×900/390×844. PostgreSQL was not rerun because no local database URL is set and Docker is stopped; persistence code was unchanged and prior isolated/VPS evidence remains valid.
+
+### Current blockers and next action
+
+Complete secret scan, final public/browser deployment verification, GitHub synchronization and VPS deployment of non-financial changes. Then request only: explicit acceptance or rejection of the TapeOut provenance/unaudited-contract risk; explicit authorization or refusal for the mainnet transaction set with a `0.0006 OKB` ceiling; owner wallet confirmations; and later entrant details/video/submission approval. No mainnet transaction or fund transfer has been made.

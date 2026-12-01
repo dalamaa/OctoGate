@@ -22,7 +22,7 @@ OctoGate is not a trading bot, AI strategy generator or strategy marketplace. At
 
 ### Proposed model
 
-The proposed business model is a transparent infrastructure fee on completed execution or a paid developer/portfolio tier, with no custody of user keys. The current hackathon release has no paid service, revenue claim or payment flow.
+Starter is proposed as a free tier for essential controls, a unified dashboard, basic history and limited robot capacity. A future Professional tier could add more robots, advanced policy composition, analytics, monitoring and operational convenience; `$15/month` is an illustrative validation hypothesis, not final pricing. Business pricing could cover higher API limits, organization controls and integration support. Safety controls, pause, recovery and withdrawals must never be paywalled. The current hackathon release has no paid service, revenue claim or payment flow.
 
 ## Links
 
@@ -56,11 +56,11 @@ The chain-1952 public deployment is intentionally synthetic. Its OctoGate factor
 - Public Playwright smoke: `npm run test:browser:public`, passed at 1440×900 and 390×844; no wallet or blockchain write.
 - Local browser smoke: `npm run test:browser`, passed landing, sandbox registration/funding/order/activity, controls, modal focus/Escape and responsive overflow.
 - Standalone robot integration: `npm run test:robots`, passed Atlas momentum, Nova mean-reversion and Orion periodic-buy through three independent API credentials in prepare-only mode; no keys or chain writes.
-- Contract suite: `npm run test:contracts`, 17 passed.
+- Contract suite: `npm run test:contracts`, 18 passed, including direct-call self-conflict rejection.
 - Fork suite: `npm run test:fork`, 5 passed, including live Breaker #17 vectors, genuine Uniswap V3 execution and conflict rejection.
 - Application security, sandbox, wallet-auth and PostgreSQL persistence smokes passed. PostgreSQL coverage includes owner-scoped activity isolation, concurrent updates, restart recovery, durable receipt/fill metadata and post-receipt balances.
 - Known synthetic testnet receipt: `0x869ffe9ce0ce2c3a0acc771a5b77f521bc6aafe4e77fcb58cefadd012cfb5540`, confirmed on chain 1952 for an owner-offline executor flow. It is synthetic policy/router evidence, not genuine TapeOut trading.
-- No mainnet transaction hash is claimed. The mainnet preflight remains fail-closed while the TapeOut factory is unsealed and no OctoGate mainnet factory is configured.
+- No mainnet transaction hash is claimed. At block `77,363,883`, the direct Breaker processor/beacon pins matched TAP-21 and the beacon owner was zero, but the current factory implementation differed from TAP-21 and no OctoGate mainnet factory was configured. The preflight therefore failed closed.
 
 ## Security and limitations disclosure
 
@@ -76,14 +76,36 @@ The server does not store owner keys, robot executor keys, seed phrases or raw l
 
 The historical chain-1952 owner-offline receipt used the earlier development labels Northstar/Kestrel/Meridian. It proves executor broadcast and reconciliation against synthetic policy/router components; it must not be relabelled as a genuine TapeOut or Uniswap trade.
 
-## Three-minute demonstration script
+## Suggested registration answers
 
-1. **0:00–0:25 — Problem.** Open the public URL and say: “OctoGate is the control boundary for independent robots. The owner keeps capital and rules; each robot keeps its strategy.”
-2. **0:25–0:55 — Product.** Show the public landing page, enter the clearly labelled sandbox, show the three isolated robots, allocate separate virtual capital, and open the activity record. State that this screen is simulated and no blockchain transaction is represented.
-3. **0:55–1:25 — Controls.** Show portfolio, individual robot and cross-robot summaries. Set Atlas active, configure a Nova conflict, pause Orion, then show that an entry is rejected while a permitted exit remains available.
-4. **1:25–1:55 — Developer boundary.** Show the developer quick start and run the three reference integrations. Atlas, Nova and Orion make separate strategy decisions, send scoped credentials to `/v1/live/orders/prepare`, and remain prepare-only until their own executors are explicitly authorized.
-5. **1:55–2:30 — Genuine protocol evidence.** Show the fork test output and the Breaker #17 / Uniswap V3 addresses. Explain that the genuine processor and router are proven in disposable fork state, while the public testnet is synthetic because those genuine dependencies are not deployed on chain 1952.
-6. **2:30–3:00 — Trust and value.** Show the trust decision, owner-only withdrawals and independent conflict guard. State the unsealed factory limitation, no mainnet broadcast, and why the architecture gives owners a recoverable control boundary around third-party robots.
+- **Project name:** OctoGate
+- **One-line pitch:** One owner-controlled portfolio for independent trading robots—isolated capital, scoped execution and financial rules on X Layer.
+- **Problem:** Trying several robots often means fragmented wallets, balances, permissions and dashboards. That operational complexity increases mistakes and makes it difficult to know which robot can access which capital.
+- **Solution:** OctoGate lets owners bring compatible independent robots into one portfolio, allocate isolated capital, configure enforceable boundaries, monitor activity, revoke access and withdraw independently. Robot developers keep their strategy and signer.
+- **TapeOut use:** OctoGate calls genuine OrderGuard Breaker #17 to authorize an entry based on conflict state before the Uniswap router call. It fails closed and repeats the known conflict check independently; TapeOut does not control custody, withdrawal or the other financial restrictions.
+- **X Layer value:** The product can bring legitimate automated execution, recurring gas use, DEX activity and robot developers to X Layer without creating artificial volume.
+- **Business model:** Proposed freemium subscriptions around scale and operational convenience. Core safety and recovery remain free. No customers, revenue or final price are claimed.
+- **Acquisition and retention:** Open-source robot examples and accurate developer documentation enable developer-led distribution. Owners return to monitor several robots, change allocations and controls, review activity and try new compatible strategies.
+- **Current evidence:** Public HTTPS application, three standalone robot examples, wallet authentication, persistent PostgreSQL lifecycle records, synthetic chain-1952 owner-offline receipt, and genuine TapeOut/Uniswap mainnet-fork proof. Genuine mainnet receipts are pending explicit security and funding authorization.
+- **Repository:** `https://github.com/dalamaa/OctoGate`
+- **Application:** `https://octogate.penipex.com`
+
+Legal identity, eligibility, contact details, team biography, social handles, final video URL and offline-finale availability must be supplied by the entrant. Do not paste this text into the form without a final evidence review.
+
+## 2:55 demonstration script
+
+| Time | Screen action | Narration |
+|---|---|---|
+| 0:00–0:20 | Open the public landing page; briefly show three disconnected robot products/accounts as a simple visual if available. | “Trying a new trading robot should be exciting. Instead, every new strategy often means another account, wallet, balance, permission set and dashboard—and another way to make an expensive mistake.” |
+| 0:20–0:40 | Return to OctoGate hero and product promise. | “OctoGate gives independent robots one owner-controlled portfolio on X Layer. Your robots. Your capital. Your rules. The strategy stays with the developer; ownership and operating boundaries stay with you.” |
+| 0:40–1:10 | Show Atlas, Nova and Orion; open Funds and assign separate proof allocations. | “Atlas follows momentum, Nova mean reversion, and Orion periodic buying. Each has its own vault, executor identity, API credential and activity. I can fund one without exposing another—and capital left unallocated is outside every robot’s authority.” |
+| 1:10–1:40 | Show genuine explorer receipts once authorized; otherwise replace this segment with a clearly titled rehearsal card and do not record it as live. Show owner wallet absent while robot processes execute. | “After one owner setup, each robot makes its own strategy decision and its own executor signs. OctoGate prepares and reconciles the transaction; it never stores the executor key or broadcasts for the robot. These explorer receipts are genuine X Layer mainnet evidence.” |
+| 1:40–2:00 | Configure the Nova/Atlas conflict, show rejection, then show Orion unaffected. Open amount/asset restrictions. | “This is more than a combined dashboard. Nova cannot enter while Atlas is active. The order is rejected before the router, while Orion continues. Asset, venue, amount, pause, deadline and duplicate controls remain enforced onchain—even if a robot bypasses the API.” |
+| 2:00–2:20 | Show Breaker #17 address/vector evidence and Uniswap route, then the trust disclosure. | “Genuine TapeOut Breaker #17 makes the conflict authorization decision, and genuine Uniswap V3 performs permitted swaps. OctoGate also enforces the conflict independently, so TapeOut cannot override owner custody or the other financial limits.” |
+| 2:20–2:40 | Pause one robot, revoke its credential/executor, and show owner-only withdrawal/balance recovery. | “The owner can pause or revoke one robot without stopping the rest. Executors cannot withdraw. If a dependency fails, entries stop, but the owner’s recovery path remains independent.” |
+| 2:40–2:55 | Return to hero; briefly show Developers. | “A free starter tier can drive developer-led adoption, with future subscriptions for scale and operational tools—never for safety or withdrawals. Bring your robots. Let them do their thing. You stay in control.” |
+
+If mainnet evidence is not authorized and recorded, replace the 1:10–1:40 narration with an honest mainnet-fork explanation and accept that the submission has no genuine live-trade claim. Never show a prepared request, synthetic testnet receipt or fork trace under the live-mainnet narration.
 
 ## Recording checklist
 

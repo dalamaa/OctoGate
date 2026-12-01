@@ -169,6 +169,7 @@ export class LiveTransactionService {
     }
     if (action === "setConflict") {
       const conflictingRobot = input.conflictingRobot === undefined || input.conflictingRobot === "" ? "0x0000000000000000000000000000000000000000000000000000000000000000" : robotIdFromInput(input.conflictingRobot);
+      if (conflictingRobot.toLowerCase() === robotId.toLowerCase()) throw new Error("A robot cannot conflict with itself.");
       return this.tx(action, owner, controller, encodeFunctionData({ abi: controllerAbi, functionName: "setConflict", args: [robotId, conflictingRobot] }), { robotId });
     }
 

@@ -5,15 +5,15 @@ Scope: read-only mainnet investigation/disposable fork plus the explicitly autho
 
 ## Read-only refresh — 2026-12-01
 
-The latest release preflight at block `77,359,751` observed chain 196 gas at `20,000,001 wei/gas`, pool liquidity `63,601,752,243,497,131`, and a QuoterV2 result of `8,738` USDT0 base units for `0.0001 WOKB`. The latest disposable fork lifecycle test reported `9,290,417` gas. Updating the existing 36-transaction model with 21,000 intrinsic gas per transaction gives `10,046,417` gas before buffer, `0.000200928350046417 OKB`; a 30% reserve is `0.000261206855060342 OKB`. Three `0.0001 WOKB` proof-size deposits remain recoverable principal, so the refreshed combined target is `0.000561206855060342 OKB`, rounded operationally to `0.0006 OKB`.
+The latest release preflight at block `77,363,883` observed chain 196 gas at `20,000,001 wei/gas`, pool liquidity `63,890,281,034,594,530`, and a QuoterV2 result of `8,677` USDT0 base units for `0.0001 WOKB`. The latest disposable fork lifecycle test reported `9,297,189` gas. Updating the existing 36-transaction model with 21,000 intrinsic gas per transaction gives `10,053,189` gas before buffer, `0.000201063790053189 OKB`; a 30% reserve is `0.000261382927069145 OKB`. Three `0.0001 WOKB` proof-size deposits remain potentially recoverable principal, so the refreshed combined target is `0.000561382927069145 OKB`, rounded operationally to `0.0006 OKB`.
 
-The official OKX price page reported approximately `$87.35/OKB` during this refresh. At that volatile reference, buffered gas is `$0.022816`, recoverable principal is `$0.026205`, the measured combined requirement is `$0.049021`, and the rounded `0.0006 OKB` operational target is `$0.052410`. Price, gas and quote must all be refreshed before authorization.
+The official OKX price page reported approximately `$87.35/OKB` during this refresh. At that volatile reference, buffered gas is approximately `$0.022834`, principal is `$0.026205`, the measured combined requirement is approximately `$0.049039`, and the rounded `0.0006 OKB` operational target is `$0.052410`. Price, gas, quote and wallet balance must all be refreshed before authorization.
 
-These are read-only/fork observations, not mainnet execution evidence. The TapeOut trust gate remains failed closed because the factory is unsealed and no OctoGate mainnet factory is configured. No mainnet transaction or spend was made.
+These are read-only/fork observations, not mainnet execution evidence. The direct Breaker processor/beacon path matches the current TAP-21 pins and the beacon owner is zero. The trust gate remains failed closed because the live factory implementation differs from TAP-21 and no OctoGate mainnet factory is configured. No mainnet transaction or spend was made.
 
 ## Decision
 
-A reuse-only demonstration could fit inside a favorable $1-equivalent OKB balance on fees alone, but OctoGate cannot currently be certified for a complete mainnet demonstration.
+A reuse-only demonstration fits well below $1 at the observed gas/price snapshot, but it still requires an explicit provenance-risk and funding decision; it cannot be represented as production-safe.
 
 The reasons are concrete:
 
@@ -24,7 +24,7 @@ The reasons are concrete:
 
 The mainnet result is a fork proof, not authorization to spend. The testnet receipt is a separate, user-authorized synthetic deployment.
 
-## Final fork lifecycle cost refresh (2026-11-30)
+## Historical fork lifecycle cost refresh (2026-11-30; superseded by the 2026-12-01 figures above)
 
 The latest `testCompleteMainnetForkLifecycleGasLedger` run used the current X Layer mainnet fork state and passed. It deployed the latest `PortfolioFactory` from `contracts/src/PortfolioFactory.sol`, created one portfolio and three vaults, configured three executors and three real vaults, funded each vault with `0.0001 WOKB`, executed three real Uniswap V3 swaps, rejected one conflicting swap, cleared the conflict, completed the Kestrel swap, and withdrew all USDT0. It did not broadcast a mainnet transaction.
 
@@ -175,7 +175,7 @@ Foundry/Anvil was installed only into `/private/tmp/octogate-foundry`. A disposa
 - TapeOut factory fee getters matched the live read-only values.
 - `TAPEOUT_FEE()` matched 0.0013 OKB.
 - Both candidate circuit metadata and read-only `eval` calls succeeded.
-- `PortfolioController.t.sol`: 16 local tests passed, including all Breaker vectors, arbitrary robot IDs, three vaults, scoped executors, deposits/approvals, policy fail-closed behavior, swap isolation, pause/exit, duplicates, expired deadlines, unapproved routers, malformed router responses, and withdrawals.
+- `PortfolioController.t.sol`: 18 local tests passed, including all Breaker vectors, arbitrary robot IDs, three vaults, scoped executors, self-conflict rejection, deposits/approvals, policy fail-closed behavior, swap isolation, pause/exit, duplicates, expired deadlines, unapproved routers, malformed router responses, and withdrawals.
 - `XLayerFork.t.sol`: 5 fork tests passed against the live OrderGuard processor, including all 32 Breaker cases, policy-gated execution, the complete controller/vault path through the real X Layer Uniswap V3 router and WOKB/USDT0 pool, and the full factory/three-robot gas ledger. No mock router is used by the genuine DEX tests.
 - Fastify/TypeScript `npm run typecheck` and `npm run build` passed; local `/health`, `/v1/dashboard`, scoped account, simulated order, cross-robot denial, and idempotency requests passed.
 - The API control/persistence acceptance passed: individual, cross-robot, and portfolio controls changed through owner-authenticated routes, independent robot orders were scoped, state survived a process restart, and a robot key was rejected from owner writes.
@@ -189,11 +189,11 @@ The genuine direct-router DEX portion is proven for one WOKB/USDT0 pool and trad
 
 | Bucket | Estimated amount | What it means |
 |---|---:|---|
-| Reuse-only measured gas ledger | `0.000140102707005135–0.000141128707056435 OKB / approximately $0.01199980–$0.01208767` | Conservative network-gas estimate for current controller + three vaults + permissions/configuration + three policy-gated execution calls + three high-side withdrawals; final mainnet gas can differ. No TapeOut protocol fee is added. |
+| Buffered full-lifecycle gas ceiling | `0.000261382927069145 OKB / approximately $0.022834` | Conservative 36-transaction model with 30% buffer; final mainnet gas can differ. No TapeOut protocol fee is added. |
 | Reused TapeOut circuit access | `0 OKB / $0` protocol fee | Existing Breaker circuit 17 is called directly; no transistor, BEM, tapeout, or container purchase. |
 | Optional new TapeOut circuit | `0.0013 OKB / $0.111345` plus gas | Non-refundable and excluded by the zero-budget path. |
 | Optional TapeOut container open | `0.08 OKB / $6.852` plus gas | Non-refundable and disqualifying under the $1 ceiling. |
-| Trading principal | Not verified | Recoverable capital in the contract model, but market loss, slippage, token tax, and DEX fees can reduce what is withdrawn. The tested `0.0001 WOKB` route is not a universal minimum. |
+| Trading principal | `0.0003 OKB` in the tested three-vault plan | Potentially recoverable, but market loss, slippage, token behavior and DEX fees can reduce what is withdrawn. The tested `0.0001 WOKB` route is not a universal minimum. |
 | OKX aggregator fee/liquidity/minimum | Not verified | Requires authenticated OKX quote/swap credentials. |
 | Direct Uniswap V3 fork route | Verified for one pool/size | Nonzero pool liquidity, a `0.0001 WOKB` quote, and a successful real-router fork swap are proven; this is not a mainnet broadcast. |
 
@@ -201,8 +201,8 @@ Under the strict zero-additional-expenditure policy:
 
 1. Do not open a TapeOut container. It exceeds the $1 ceiling by itself.
 2. Do not purchase transistors or create a new processor.
-3. The measured conservative ledger for controller + three vaults + six token permissions + three router permissions + three limit writes + two executor writes + one conflict + one active-state write + three approvals + three deposits + three policy-gated execution calls + three high-side withdrawals is `7,005,135–7,056,435` gas = `0.000140102707005135–0.000141128707056435 OKB / approximately $0.01199980–$0.01208767` at the snapshot gas price. This excludes trading principal and DEX fees; the execution rows use the measured fork policy-boundary trace, not a guaranteed mainnet receipt.
-4. The reusable contract/policy and genuine direct-router fork proof is functional. A public mainnet demonstration remains unauthorized; the OKX aggregator path, production persistence/worker, audit, and TapeOut immutability review remain open.
+3. The current full lifecycle model is `0.000261382927069145 OKB` buffered gas plus `0.0003 OKB` proof principal, or `0.000561382927069145 OKB`, rounded to a hard planning target of `0.0006 OKB`. This is not a guaranteed receipt cost.
+4. The reusable contract/policy and genuine direct-router fork proof is functional. A public mainnet demonstration remains unauthorized. Direct Uniswap does not require OKX API credentials; the OKX aggregator is an optional, separately unverified adapter. Audit, normalized accounting/reorg hardening and explicit TapeOut provenance-risk acceptance remain open.
 
 ### Actual authorized testnet receipt (separate ledger)
 

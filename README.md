@@ -2,7 +2,11 @@
 
 **Your robots. Your capital. Your rules.**
 
-OctoGate is a proposed execution and trade-management layer for independent trading robots on X Layer. Traders get one portfolio view and granular controls; developers get a scoped execution API instead of rebuilding accounts, permissions, reconciliation, and policy enforcement.
+OctoGate is robot-agnostic authorization, capital-management and financial-control infrastructure for independent trading strategies on X Layer. Bring compatible robots from different developers into one portfolio, give each one isolated capital and explicit boundaries, and retain ownership, visibility, pause authority and withdrawals.
+
+**Bring your robots. Let them do their thing. You stay in control.**
+
+For robot developers: **Build the strategy. We'll handle the infrastructure.** Your process keeps its strategy logic and signer. OctoGate provides scoped authorization, isolated custody, transaction preparation and reconciliation. It is not a trading bot, AI agent platform or strategy marketplace, and robots do not need to be AI-powered.
 
 ## Current milestone
 
@@ -88,6 +92,8 @@ Both scripts use only local demo credentials and simulated orders. They do not u
 Wallet-mode API additions are documented in `backend/README.md` and `/v1/openapi.json`: nonce/signature authentication, authenticated live state, transaction preparation, one-time robot credential registration/rotation/revocation, independent robot swap preparation, transaction-hash attachment, and read-only reconciliation. A prepared transaction is not a confirmed transaction; the robot or connected wallet must sign and submit it, then attach the resulting hash. The testnet-only `OCTOGATE_SYNTHETIC_V2_ROUTER=true` branch is reserved for the deployed V2-shaped mock router; live/mainnet preparation remains V3-only.
 
 The competition release evidence is in [JUDGE_ACCEPTANCE.md](JUDGE_ACCEPTANCE.md), the ready-to-review [SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md), the TapeOut trust decision is in [TAPEOUT_TRUST_DECISION.md](TAPEOUT_TRUST_DECISION.md), the future mainnet procedure is in [MAINNET_RELEASE_RUNBOOK.md](MAINNET_RELEASE_RUNBOOK.md), and standalone external robot references are in [examples/robots/README.md](examples/robots/README.md). Public hosting limits and the zero-cost deployment boundary are documented in [PUBLIC_DEPLOYMENT.md](PUBLIC_DEPLOYMENT.md).
+
+The exact current-feature boundary is in [CAPABILITY_MATRIX.md](CAPABILITY_MATRIX.md), the evidence-based commercial model is in [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md), official event requirements are tracked in [COMPETITION_COMPLIANCE.md](COMPETITION_COMPLIANCE.md), and the consolidated release decision is in [FINAL_READINESS_REPORT.md](FINAL_READINESS_REPORT.md). Planned controls are not advertised as implemented live features.
 
 The managed VPS procedure, including HTTPS, Compose updates, backups, recovery, and rollback, is documented in [deploy/VPS_DEPLOYMENT.md](deploy/VPS_DEPLOYMENT.md).
 

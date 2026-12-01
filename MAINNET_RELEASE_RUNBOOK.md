@@ -12,13 +12,14 @@ Use the current read-only probe immediately before any authorized run:
 npm run preflight:mainnet
 ```
 
-The preflight must be saved as an artifact and reviewed by the owner. It checks chain identity, block, gas price, bytecode and code hashes, the factory ERC-1967 implementation slot, circuit-beacon owner/implementation, Breaker #17 metadata/vectors, the selected Uniswap pool liquidity, a current quote, and the TapeOut seal/trust gate. It exits nonzero while the factory remains unsealed or the implementation/code-hash values are not pinned. This is intentional.
+The preflight must be saved as an artifact and reviewed by the owner. It checks chain identity, block, gas price, bytecode and code hashes, the factory ERC-1967 implementation slot, the processor's own beacon slot, circuit-beacon owner/implementation, factory registration, Breaker #17 metadata/vectors, the selected Uniswap pool liquidity, a current quote, and the OctoGate deployment configuration. It exits nonzero on a pin/provenance mismatch or missing OctoGate factory. This is intentional. An unsealed factory is reported separately because OctoGate's execution path calls the already deployed processor, not the factory.
 
 The current read-only addresses are:
 
 | Dependency | Address | Role |
 | --- | --- | --- |
-| TapeOut factory | `0x1f09DAeFA827f02CBb40967cc91b259763760761` | Existing processor factory; currently unsealed |
+| TapeOut factory | `0x1f09DAeFA827f02CBb40967cc91b259763760761` | Existing processor factory; unsealed and currently pointing to an implementation that differs from TAP-21 |
+| TapeOut circuit beacon | `0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C` | Breaker processor beacon; owner is the zero address |
 | OrderGuard processor | `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355` | Existing Breaker #17 processor |
 | Uniswap factory | `0x4B2ab38DBF28D31D467aA8993f6c2585981D6804` | Genuine X Layer deployment |
 | SwapRouter02 | `0x4f0C28f5926AFDA16bf2506D5D9e57Ea190f9bcA` | Genuine swap router |
@@ -27,20 +28,20 @@ The current read-only addresses are:
 | USDT0 | `0x779Ded0c9e1022225f8E0630b35a9b54bE713736` | Output asset in the measured route |
 | WOKB/USDT0 500 pool | `0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082` | Selected pool; refresh liquidity and quote |
 
-The latest 2026-12-01 read-only refresh at block `77,359,751` observed `20,000,001 wei/gas`, pool liquidity `63,601,752,243,497,131`, and a quote of `8,738` USDT0 base units for `0.0001 WOKB`. These are volatile observations, not release constants. The preflight remained fail-closed because the TapeOut factory is unsealed, reviewed implementation/code-hash pins were not supplied, and no OctoGate mainnet factory is configured.
+The latest 2026-12-01 read-only refresh at block `77,363,883` observed `20,000,001 wei/gas`, pool liquidity `63,890,281,034,594,530`, and a quote of `8,677` USDT0 base units for `0.0001 WOKB` (quoted gas `88,707`). These are volatile observations, not release constants. The processor proxy hash, processor beacon slot, beacon hash, beacon implementation and renounced beacon ownership matched the TAP-21 pins. The preflight remained fail-closed because the live factory implementation `0x336e…ae2a` differs from TAP-21's listed `0x7495…d17b`, and no OctoGate mainnet factory is configured.
 
 ## Funding model
 
-The latest fork lifecycle test measured `9,290,417` gas. Applying the conservative model of 36 separately submitted transactions plus 21,000 intrinsic gas each gives `10,046,417` gas before buffer.
+The latest fork lifecycle test measured `9,297,189` gas. Applying the conservative model of 36 separately submitted transactions plus 21,000 intrinsic gas each gives `10,053,189` gas before buffer.
 
 | Bucket | Amount | Treatment |
 | --- | ---: | --- |
-| Gas before buffer at the refreshed price | `0.000200928350046417 OKB` | Non-refundable if spent |
-| 30% gas buffer | `0.000261206855060342 OKB` | Non-refundable if spent |
+| Gas before buffer at the refreshed price | `0.000201063790053189 OKB` | Non-refundable if spent |
+| Buffered gas ceiling (30%) | `0.000261382927069145 OKB` | Non-refundable only to the extent used |
 | Three proof-size deposits | `0.0003 OKB` | Recoverable trading principal, subject to price/pool movement |
 | Practical combined funding target | `0.0006 OKB` | Keep gas split between owner/setup and executor wallets |
 
-At the current refresh reference of `$87.35/OKB` from the official OKX price page, buffered gas is about `$0.022816`, recoverable principal about `$0.026205`, the measured combined need about `$0.049021`, and the rounded `0.0006 OKB` target about `$0.052410`. The gas buffer is an estimate; price, gas, quote and wallet balances must be recorded again before a real run. No executor receives withdrawal or arbitrary-call authority.
+At the current reference of `$87.35/OKB` from the official OKX price page, buffered gas is about `$0.022834`, recoverable principal about `$0.026205`, the measured combined need about `$0.049039`, and the rounded `0.0006 OKB` target about `$0.052410`. If the user's estimated `0.02 OKB` mainnet balance is confirmed, no additional funding is required and approximately `0.0194 OKB` remains outside the demonstration ceiling. The gas price, OKB price, quote and wallet balance must be recorded again before a real run. No executor receives withdrawal or arbitrary-call authority.
 
 ## Preflight gates
 
@@ -50,7 +51,7 @@ Stop before signing if any gate fails:
 2. The preflight block, gas price, all dependency code hashes, pool liquidity, quote, and Breaker vectors are saved in the evidence bundle.
 3. The latest OctoGate artifacts are built from the release commit. Record compiler version, bytecode hashes, constructor arguments, and source commit for `PortfolioFactory`, `PortfolioController`, and `RobotVault`.
 4. A factory address is configured and `portfolioOf(owner)` is zero before creation. If an existing factory is reused, verify its bytecode and owner/implementation assumptions first.
-5. The TapeOut processor returns the expected Breaker #17 shape (`4 inputs, 1 output, 1 state byte, 11 gates`), `step(17, 0x00, 0x04)` returns allow (`0x00 / 0x01`), and `step(17, 0x00, 0x0c)` returns deny (`0x01 / 0x00`). The current factory is unsealed, so this is a monitored dependency, not an immutable trust root.
+5. The TapeOut processor returns the expected Breaker #17 shape (`4 inputs, 1 output, 1 state byte, 11 gates`), `step(17, 0x00, 0x04)` returns allow (`0x00 / 0x01`), and `step(17, 0x00, 0x0c)` returns deny (`0x01 / 0x00`). Verify the processor proxy hash, processor beacon slot, beacon hash, implementation and zero beacon owner. Separately record the unsealed factory and TAP-21 factory-implementation mismatch. Do not proceed until the owner explicitly accepts that provenance risk for this bounded demonstration.
 6. The selected Uniswap pool has nonzero liquidity and a fresh quote. `amountOutMinimum` must be set from a fresh quote plus an owner-approved slippage bound; never reuse the example `1` minimum for a funded trade.
 7. The owner confirms the exact wallet, factory, controller, router, token addresses, amounts, deadlines, and recipient before every signing prompt.
 8. No private key is put in shell history, a repository file, a browser log, or an evidence artifact. Executor processes sign locally and only submit hashes to the API.

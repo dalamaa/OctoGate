@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256" role="img" aria-labelledby="title desc">
+  <title id="title">OctoGate logo</title>
+  <desc id="desc">Three ascending bars inside a rounded square.</desc>
+  <rect width="256" height="256" rx="48" fill="#f7f8fa"/>
+  <rect x="48" y="48" width="160" height="160" rx="42" fill="none" stroke="#27272a" stroke-width="10"/>
+  <rect x="76" y="126" width="24" height="50" rx="12" fill="#27272a" opacity="0.72"/>
+  <rect x="116" y="92" width="24" height="84" rx="12" fill="#27272a"/>
+  <rect x="156" y="68" width="24" height="108" rx="12" fill="#27272a" opacity="0.72"/>
+</svg>

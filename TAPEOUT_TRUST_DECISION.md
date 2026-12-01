@@ -2,47 +2,83 @@
 
 Date: 2026-12-01
 
-## Decision
+## Recommendation
 
-Do not treat the current X Layer mainnet TapeOut deployment as an immutable trust anchor, and do not broadcast a mainnet OctoGate transaction under the zero-budget release. Keep genuine Breaker #17 and Uniswap V3 evidence in the disposable mainnet fork, keep the public chain-1952 deployment explicitly synthetic, and disclose the third-party trust assumption in any demonstration.
+**Conditional go for a tightly bounded competition demonstration; no production-safety claim.**
 
-This is a release decision, not a claim that TapeOut is unusable. The existing Breaker #17 makes a real state-dependent authorization decision in the fork. The limitation is the current deployment's upgrade/sealing state, not the usefulness of the circuit interface.
+The earlier blocker treated the unsealed TapeOut factory as if it could necessarily rewrite Breaker #17 evaluation. The final processor-specific probe narrows that risk: OctoGate calls the existing processor directly, and that processor points to a circuit beacon whose ownership is renounced. The processor proxy, beacon, beacon implementation, circuit shape and all Breaker vectors match the pinned evidence.
 
-## Verified mainnet observations
+The unresolved issue is provenance and administration, not direct custody. The live factory implementation already differs from the implementation currently listed by the official TAP-21 specification. The factory owner can change registry behavior, fees and future processor creation. It cannot, through the observed processor/beacon path, upgrade the renounced beacon used by Breaker #17.
 
-The read-only preflight at block `77,336,833` found:
+Proceeding still requires explicit owner approval of this trust interpretation, the unaudited OctoGate contract risk, the exact funding ceiling and the mainnet broadcasts.
 
-- TapeOut factory: `0x1f09DAeFA827f02CBb40967cc91b259763760761`.
-- `isSealed()`: `false`.
-- Factory owner: `0xB3D85b42A045c1A88D800CAD0F55d2566a4D3138`.
-- Factory ERC-1967 implementation: `0x336e9F0F4c3fEe7C8c803377e4DEA00293f4ae2a`.
-- Circuit beacon: `0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C`.
-- Circuit beacon implementation: `0x977f217887E085D298Cb3819cDAD5A0ee35F29B2`.
-- Breaker #17 processor: `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355`.
+## Fresh read-only evidence
 
-The release preflight records these values and fails closed unless the factory is sealed or the owner supplies and reviews explicit implementation/code-hash pins. Supplying pins would detect later drift; it would not make an unsealed third-party deployment immutable.
+At X Layer block `77,363,883`:
 
-## Exact remaining risk
-
-An authorized TapeOut administrator or an implementation path not covered by the current pins may change the behavior behind the processor/factory dependency while preserving the expected call shape and one-byte output. That can change whether a trade is allowed or denied. The effects are:
-
-| Area | Remaining effect | Independent OctoGate containment |
+| Item | Observed value | Interpretation |
 |---|---|---|
-| Authorization | A changed processor could allow a trade that Breaker #17 would previously deny, or deny an otherwise permitted trade. | Vault validates output shape; controller/vault enforce owner-configured conflicts, executor scope, deadlines, amount limits, asset/router allowlists, slippage, duplicate request IDs and pause/exit rules. |
-| Custody | TapeOut is not given a withdrawal or arbitrary-call capability by the current OctoGate contracts. | Vault withdrawals and configuration are owner-only; robot executors cannot withdraw; swap calldata is a narrow direct V2/V3 surface. This is proven by Solidity tests, but is not an audit. |
-| Availability | A dependency revert, malformed output, or policy change can block a swap. | Policy calls fail closed. Owners retain the documented withdrawal path, subject to the OctoGate contracts, chain availability and any future implementation drift outside OctoGate. |
-| Recovery | “Always” cannot be promised against chain outage, a future protocol or contract bug, or an unreviewed upgrade. | In the current non-upgradeable OctoGate source, owner withdrawal is independent of TapeOut and no executor receives withdrawal rights. |
+| TapeOut factory | `0x1f09DAeFA827f02CBb40967cc91b259763760761` | UUPS proxy; not called during OctoGate swap execution |
+| Factory owner | `0xB3D85b42A045c1A88D800CAD0F55d2566a4D3138` | Controls the current unsealed factory |
+| Factory `isSealed()` | `false` | Registry/future deployment administration remains active |
+| Factory implementation | `0x336e9F0F4c3fEe7C8c803377e4DEA00293f4ae2a` | Does **not** match TAP-21’s listed `0x7495…d17b`; provenance gate fails |
+| Breaker processor | `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355` | `factory.isCPU(processor) == true` at the observed block |
+| Processor proxy code hash | `0x57aa306fd0be97087da3534e03398f5ff4efd533b5be4e45a405ce86fa6717d5` | Matches TAP-21’s X Layer processor proxy hash |
+| Processor beacon slot | `0xf70d1ed4f62CF3780157B0b421b7E2F45bD0991C` | Matches the official X Layer circuit beacon |
+| Beacon code hash | `0xc7cc9854e1465f48d6d8d6d220c04efa6509939832930be4b04ee7fe86575362` | Matches TAP-21 |
+| Beacon implementation | `0x977f217887E085D298Cb3819cDAD5A0ee35F29B2` | Matches TAP-21 |
+| Beacon owner | zero address | Ownership is renounced; standard `upgradeTo` has no authorized caller |
+| Breaker circuit | ID `17`, owner `0x1e91…379d`, 4 inputs, 1 output, 1 state byte, 11 gates | Existing circuit; NFT ownership does not grant OctoGate custody rights |
+| Breaker vectors | `0x04` allows; `0x0c` denies | All 32 input/prior-state combinations passed on the refreshed fork |
 
-## Meaningful integration
+The same refresh observed selected-pool liquidity `63,890,281,034,594,530` and a QuoterV2 result of `8,677` USDT0 base units for `0.0001 WOKB`; both are volatile. The fixed circuit implementation selector surface includes append-only `tapeout`, read-only `netlist`, `circuitInfo`, `eval` and `step`, and no existing-circuit setter was identified. The official TAP specification also describes stored circuits as having no setter. X Layer’s implementation source has not been independently audited by OctoGate, so this is bytecode/specification evidence rather than an audit.
 
-TapeOut is not decorative in the genuine fork path. `RobotVault` calls Breaker #17 `step` with the current policy state and an input representing either a normal order or an active cross-robot conflict. The fork test exercises all 32 input/state combinations, then sends an allowed result through the genuine X Layer Uniswap V3 router. A denied result prevents the router call. The adversarial test forces a permissive policy result and still observes OctoGate's independent `ActiveConflict` rejection with zero router calls.
+## What can change between preflight and execution?
 
-TapeOut does not decide custody, portfolio ownership, executor identity, token/router allowlists, trade limits, deadlines, duplicate protection, owner withdrawal, or the independent cross-robot rule. Those are intentionally OctoGate controls.
+- The unsealed factory implementation, registry answers, fees and future processors can change.
+- Pool liquidity, price, gas, token state and router state can change.
+- The observed Breaker processor proxy cannot be redirected through the factory. Its beacon slot is part of the processor’s own storage and the known proxy exposes no beacon-changing method.
+- The observed circuit beacon has the standard upgrade selector but its owner is zero, so no ordinary account can satisfy its ownership check to upgrade it.
+- OctoGate cannot rule out chain-level intervention, an undiscovered bytecode defect, RPC deception or a protocol bug. Those are residual risks, not normal administrator upgrade paths.
 
-## Alternatives
+The release preflight now checks the processor proxy hash, processor beacon slot, beacon hash, beacon implementation, zero beacon owner, factory registration, circuit shape/vectors and the separate factory implementation. It fails when any execution pin changes. A preflight does not create a cryptographic commitment for a future block, so the final probe must be run immediately before deployment and again before the first robot execution.
 
-1. **Recommended zero-cost submission:** show the public application and synthetic chain-1952 testnet boundary, then show the genuine Breaker #17 + Uniswap V3 trace on a disposable X Layer mainnet fork. State explicitly that no mainnet transaction was broadcast.
-2. **Conditional mainnet demonstration:** only after a fresh preflight, owner review of the unsealed trust assumption, explicit funding approval, and a recorded evidence bundle. This would be a limited demonstration, not an immutable or production-safe deployment.
-3. **Stronger production trust:** use a sealed/pinned TapeOut deployment or an independently reviewed processor deployment. That is outside the current zero-budget release and cannot be claimed today.
+## What TapeOut decides
 
-The recommended approach satisfies the requirement to demonstrate meaningful TapeOut use without misrepresenting a fork or synthetic testnet result as live mainnet trading.
+Breaker #17 receives a one-byte state and four packed inputs. OctoGate sets the attempt bit for an entry and the suspect bit when the configured conflicting robot is active. The circuit decides whether that attempt is allowed and advances its breaker state. A denial prevents the router call.
+
+This is meaningful authorization, not decoration: the genuine fork proves both an allowed swap through genuine Uniswap V3 and a conflict denial before the router. OctoGate also repeats the conflict check independently so a permissive policy response cannot authorize a known active conflict.
+
+TapeOut does **not** decide ownership, withdrawals, executor identity, token/router permissions, amount limits, deadlines, slippage, duplicate requests, pause/exit state or which robot is marked active.
+
+## Independent containment
+
+| Failure or compromise | Result | OctoGate containment |
+|---|---|---|
+| TapeOut denies everything or reverts | Robot entries stop | Policy fails closed; owner withdrawal does not call TapeOut |
+| TapeOut incorrectly allows a configured conflict | Circuit signal is permissive | Independent `ActiveConflict` check still rejects before router |
+| Robot calls the controller directly | API credential is bypassed | On-chain executor, vault, assets, router, amount, deadline, duplicate, pause and conflict checks still apply |
+| Executor key is compromised | Attacker can request only allowed swaps for that robot | Cannot withdraw, reconfigure or access another vault; owner can pause/revoke executor/withdraw |
+| Factory registry changes | Identity/provenance check may fail | Existing controller calls the pinned processor directly; stop future deployment and disclose the mismatch |
+| DEX/token failure | Swap may revert or receive bounded output | Fresh quote, explicit `amountOutMinimum`, approved two-token route and proof-size capital only |
+
+## Exact approval decision
+
+The owner must explicitly decide whether to accept all of the following for one competition demonstration:
+
+1. rely on the directly pinned, renounced-beacon Breaker #17 processor despite the official factory implementation mismatch;
+2. accept unaudited OctoGate, TapeOut and DEX contract risk for proof-size capital only;
+3. authorize deployment and the enumerated X Layer mainnet transactions with a hard total funding ceiling;
+4. accept that the demonstration proves a bounded technical workflow, not production safety or protection from trading loss.
+
+Recommended conditions if approved:
+
+- hard funding target `0.0006 OKB`, with an absolute abort ceiling set by the owner before signing;
+- `0.0001 WOKB` maximum proof allocation per vault;
+- fresh preflight immediately before deployment and before first execution;
+- stop on any processor, beacon, circuit, factory, router, pool, quote or gas discrepancy;
+- unique executors, minimal balances and immediate executor revocation after evidence collection;
+- owner withdrawal of remaining assets after the demonstration;
+- public disclosure of the factory implementation mismatch and all evidence boundaries.
+
+Without that explicit decision, the correct state remains no mainnet broadcast.

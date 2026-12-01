@@ -25,6 +25,7 @@ contract PortfolioController {
     error RobotAlreadyExists();
     error UnknownRobot();
     error InvalidExecutor();
+    error SelfConflict();
     error GlobalPaused();
     error ActiveConflict(bytes32 robotId, bytes32 conflictingRobot);
     error NativeTransferFailed();
@@ -86,6 +87,7 @@ contract PortfolioController {
 
     function setConflict(bytes32 robotId, bytes32 conflictingRobot) external onlyOwner {
         _requireRobot(robotId);
+        if (conflictingRobot == robotId) revert SelfConflict();
         if (conflictingRobot != bytes32(0)) _requireRobot(conflictingRobot);
         conflictOf[robotId] = conflictingRobot;
         emit ConflictSet(robotId, conflictingRobot);

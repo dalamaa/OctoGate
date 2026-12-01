@@ -121,6 +121,12 @@ contract PortfolioControllerTest is TestBase {
         assertEq(router.swapCount(), 0);
     }
 
+    function testCrossRobotRuleRejectsSelfReference() public {
+        vm.prank(OWNER);
+        vm.expectRevert(PortfolioController.SelfConflict.selector);
+        controller.setConflict(ATLAS, ATLAS);
+    }
+
     function testActiveConflictIsDeniedBeforeRouter() public {
         vm.prank(OWNER);
         controller.setRobotActive(ATLAS, true);
