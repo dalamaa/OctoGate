@@ -22,6 +22,8 @@ Date: 2026-12-01
 
 Current release blocker remains external: a genuine injected-wallet browser flow, funded live executor broadcast, and any mainnet transaction require wallet access and explicit financial authorization. The public app, synthetic testnet boundary, genuine fork proof, and no-broadcast robot integrations are ready for review.
 
+The final read-only preflight refresh at block `77,336,833` recorded `20,000,001 wei/gas`, pool liquidity `63,841,657,667,776,643`, and an `8,763` USDT0 quote for `0.0001 WOKB`. The latest fork lifecycle measured `9,290,417` gas; the updated 30%-buffered gas estimate is `0.000261206855060342 OKB`, with a rounded combined target of `0.0006 OKB` including three recoverable proof-size deposits. The TapeOut trust gate remains intentionally failed closed.
+
 Current public blocker: wallet-provider prompts and any live funded user/executor workflow remain unverified in a real injected-wallet browser. Mainnet remains explicitly authorization-gated and the unsealed TapeOut infrastructure remains a disclosed third-party trust risk, not an immutable production trust anchor.
 
 ## Final mainnet feasibility and product-gap resolution (2026-11-30)

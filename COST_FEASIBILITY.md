@@ -3,6 +3,12 @@
 Date: 2026-11-30
 Scope: read-only mainnet investigation/disposable fork plus the explicitly authorized X Layer testnet deployment. No mainnet transaction, purchase, approval, deposit, swap, or withdrawal was broadcast.
 
+## Read-only refresh — 2026-12-01
+
+The release preflight at block `77,336,833` observed chain 196 gas at `20,000,001 wei/gas`, pool liquidity `63,841,657,667,776,643`, and a QuoterV2 result of `8,763` USDT0 base units for `0.0001 WOKB`. The latest disposable fork lifecycle test reported `9,290,417` gas. Updating the existing 36-transaction model with 21,000 intrinsic gas per transaction gives `10,046,417` gas before buffer, `0.000200928350046417 OKB`; a 30% reserve is `0.000261206855060342 OKB`. Three `0.0001 WOKB` proof-size deposits remain recoverable principal, so the refreshed combined target is `0.000561206855060342 OKB`, rounded operationally to `0.0006 OKB`.
+
+These are read-only/fork observations, not mainnet execution evidence. The TapeOut trust gate remains failed closed because the factory is unsealed and no OctoGate mainnet factory is configured. No mainnet transaction or spend was made.
+
 ## Decision
 
 A reuse-only demonstration could fit inside a favorable $1-equivalent OKB balance on fees alone, but OctoGate cannot currently be certified for a complete mainnet demonstration.

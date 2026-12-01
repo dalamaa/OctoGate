@@ -27,20 +27,20 @@ The current read-only addresses are:
 | USDT0 | `0x779Ded0c9e1022225f8E0630b35a9b54bE713736` | Output asset in the measured route |
 | WOKB/USDT0 500 pool | `0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082` | Selected pool; refresh liquidity and quote |
 
-The latest observation was `20,000,001 wei/gas`, pool liquidity `64,124,367,953,545,810`, and a quote of `8,693` USDT0 base units for `0.0001 WOKB`. These are volatile observations, not release constants.
+The 2026-12-01 read-only refresh at block `77,336,833` observed `20,000,001 wei/gas`, pool liquidity `63,841,657,667,776,643`, and a quote of `8,763` USDT0 base units for `0.0001 WOKB`. These are volatile observations, not release constants.
 
 ## Funding model
 
-The fork lifecycle measured `9,239,549` gas. The conservative release model in `COST_FEASIBILITY.md` models 36 separately submitted transactions plus 21,000 intrinsic gas each, or `9,995,549` gas before buffer.
+The latest fork lifecycle test measured `9,290,417` gas. Applying the conservative model of 36 separately submitted transactions plus 21,000 intrinsic gas each gives `10,046,417` gas before buffer.
 
 | Bucket | Amount | Treatment |
 | --- | ---: | --- |
-| Gas before buffer at the observed price | `0.00019991098199991 OKB` | Non-refundable if spent |
-| 30% gas buffer | `0.000259884292994214 OKB` | Non-refundable if spent |
+| Gas before buffer at the refreshed price | `0.000200928350046417 OKB` | Non-refundable if spent |
+| 30% gas buffer | `0.000261206855060342 OKB` | Non-refundable if spent |
 | Three proof-size deposits | `0.0003 OKB` | Recoverable trading principal, subject to price/pool movement |
 | Practical combined funding target | `0.0006 OKB` | Keep gas split between owner/setup and executor wallets |
 
-At the valuation used in the feasibility record (`$85.65/OKB`), the buffered gas is about `$0.02226`, recoverable principal about `$0.02570`, and the combined target about `$0.04795`. The gas buffer is an estimate; the preflight gas price and wallet balances must be recorded again before a real run. No executor receives withdrawal or arbitrary-call authority.
+At the historical valuation used in the feasibility record (`$85.65/OKB`), the refreshed buffered gas is about `$0.02237`, recoverable principal about `$0.02570`, and the combined target about `$0.04807`. The gas buffer is an estimate; the preflight gas price and wallet balances must be recorded again before a real run. No executor receives withdrawal or arbitrary-call authority.
 
 ## Preflight gates
 
