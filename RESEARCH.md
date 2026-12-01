@@ -1,11 +1,66 @@
 # OctoGate research and validation log
 
+## Final mainnet cost and acceptance refresh (2026-11-30)
+
+**Verified / read-only current chain state:** `cast gas-price --rpc-url https://rpc.xlayer.tech` returned `20,000,001 wei/gas`. The X Layer WOKB/USDT0 500 pool `0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082` returned liquidity `64,124,369,447,408,322`. QuoterV2 `0xd1b797d92d87b688193a2b976efc8d577d204343` returned `8,670` USDT0 base units for `100,000,000,000,000` WOKB base units. These are volatile read-only observations.
+
+**Verified / disposable fork lifecycle:** `contracts/test/fork/XLayerFork.t.sol::testCompleteMainnetForkLifecycleGasLedger` passed using the real X Layer Uniswap V3 router and the live OrderGuard processor. It measured `9,239,549` gas across the lifecycle segments documented in `COST_FEASIBILITY.md`; the latest fork returned `8,673` USDT0 base units for each successful `0.0001 WOKB` swap. It also proved a conflicting Kestrel order reverted before a router call and that all three owner withdrawals left the vault token balances at zero. This is not a mainnet broadcast.
+
+**Verified / cost classification:** With 36 separately submitted transactions modeled as the same lifecycle, 21,000 intrinsic gas per transaction produces `9,995,549` gas before buffer. A 30% buffer at the observed gas price is `0.000259884292994214 OKB`, while `0.0003 OKB` of proof-size WOKB principal is recoverable capital. No TapeOut container, circuit registration, transistor, or OKX fee is included.
+
+**Verified / persistence boundary:** PostgreSQL restart, scoped credential persistence, idempotent replay, lifecycle status persistence, receipt gas metadata, and decoded `SwapExecuted` fill metadata are implemented and covered by the local PostgreSQL smoke path. The implementation is still a single-row JSON snapshot bridge: it lacks normalized accounting/event tables, cross-process CAS/row locking, migrations, reorg handling, and balance journal reconciliation. “Implemented and tested” therefore means durable MVP behavior, not production accounting hardening.
+
+**Verified / external robot boundary:** The missing OKX API key is unrelated to direct Uniswap V3 execution. Direct Uniswap has verified X Layer mainnet bytecode, liquidity, quote, and fork execution; OKX quote/swap calldata remains unavailable until credentials are supplied. The independent robot API can prepare direct-router calldata and accepts executor-signed hashes, but no live external executor transaction was broadcast in this zero-budget review.
+
+See [`JUDGE_ACCEPTANCE.md`](JUDGE_ACCEPTANCE.md) for workflow acceptance tests and explicit testnet/mainnet/browser boundaries.
+
 ## Verification legend
 
 - **Verified**: directly supported by a primary source or a read-only probe recorded here.
 - **Partially verified**: the component exists, but the exact OctoGate flow is not proven.
 - **Pending**: requires credentials, local tooling, fork tests, or explicit authorization.
 - **Blocked**: a required environment/tooling dependency is unavailable.
+
+## Genuine protocol integration investigation (2026-11-30)
+
+### TapeOut source, registration, and container boundary
+
+**Verified / official source review:** The official [TapeOut TAPs repository](https://github.com/TapeOutProtocol/TAPs) supplies the protocol proposals/specifications, and the official [TapeKit repository](https://github.com/TapeOutProtocol/TapeKit) supplies the MIT-licensed client/kernel and chain configuration. The reviewed official material documents the X Layer TapeOut deployment on chain 196. It does not provide a complete processor-factory deployment path for creating a new processor and registered circuit on chain 1952. TapeKit's contract material is for the DeWEB hub layer, not a complete TapeOut processor deployment.
+
+**Verified / authorization boundary:** TAP-02 circuit evaluation and the existing OrderGuard processor's `step` call do not require an ERC-6551 DeWEB container. A container is the access-layer account for a circuit website/service; its one-time opener fee is separate from circuit registration/evaluation. OctoGate's direct controller/vault call to the existing genuine Breaker #17 circuit is therefore technically possible without a container. A raw `step` call is a policy computation, not caller authentication or a self-enforcing trade authorization; OctoGate's own vault/controller remains the financial enforcer. This does not make a direct call a TapeOut website/service or remove the processor's upgrade/trust assumptions.
+
+**Verified / current fees:** Fresh read-only calls on X Layer mainnet returned:
+
+- opener `0x536adD8F30f03b69f6fbF29d425A816A0dC50106`: `FEE() = 80,000,000,000,000,000 wei = 0.08 OKB`;
+- CPU #0 circuits: `TAPEOUT_FEE() = 1,300,000,000,000,000 wei = 0.0013 OKB`;
+- TapeOut factory: `deployFee() = 10,000,000 wei` and `protocolFee() = 1,000,000 wei`;
+- CPU #0 transistor contract: `protocolFee() = 660,000,000,000,000 wei = 0.00066 OKB`.
+
+These values can change because the relevant infrastructure is not sealed. The 0.08 OKB opener fee is not evidence that a container is mandatory for direct circuit authorization; it is evidence of the separate container path.
+
+### Path A — X Layer testnet
+
+**Verified / read-only availability probe:** On chain 1952, `eth_getCode` returned empty code for the official TapeOut factory `0x1f09daefa827f02CBb40967cc91b259763760761`, the existing OrderGuard processor `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355`, and the official X Layer container opener `0x536adD8F30f03b69f6fbF29d425A816A0dC50106`. Genuine Breaker #17 therefore cannot be invoked at its official address on testnet.
+
+**Verified / DEX availability probe:** The official Uniswap X Layer mainnet deployments — factory `0x4B2ab38DBF28D31D467aA8993f6c2585981D6804`, `SwapRouter02` `0x4f0C28f5926AFDA16bf2506D5D9e57Ea190f9bcA`, QuoterV2 `0xd1b797d92d87b688193a2b976efc8d577d204343`, and WOKB `0xe538905cf8410324e03A5A23C1c177a474D59b2b` — returned empty code on chain 1952. The current QuickSwap X Layer V3 Algebra factory `0xd2480162Aa7F02Ead7BF4C127465446150D58452` and router `0x4B9f4d2435Ef65559567e5DbFC1BbB37abC43B57` also returned empty code. Current official Uniswap documentation lists X Layer as chain 196 support, while its published testnet list does not include X Layer. A historical X Layer testnet support announcement for QuickSwap is not sufficient evidence of a current deployment or liquidity.
+
+**Assessment:** A genuine testnet path is not currently available from the discovered deployed dependencies. It could be engineered only by obtaining a complete compatible TapeOut deployment source/registration process and deploying an authentic AMM plus tokens and liquidity. An AMM seeded solely with OctoGate-created test tokens would be an authentic open-source contract deployment but not genuine external market liquidity. No such deployment was made under the zero-budget/no-unnecessary-broadcast boundary.
+
+### Path B — X Layer mainnet
+
+**Verified / trust refresh:** The live factory currently reports `cpuCount() = 464`, `isSealed() = false`, owner `0xB3D85b42A045c1A88D800CAD0F55d2566a4D3138`, and ERC-1967 implementation `0x336e9f0f4c3fee7c8c803377e4dea00293f4ae2a`. The circuit beacon owner is zero and its implementation is `0x977f217887E085D298Cb3819cDAD5A0ee35F29B2`. The processor/factory system must therefore be described as upgradeable third-party infrastructure, not an immutable authorization root. TapeKit also identifies its kernel and hub as not independently audited.
+
+**Verified / reuse candidate:** OrderGuard processor `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355`, circuit 17 remains the strongest existing candidate. `circuitInfo(17)` returned 4 inputs, 1 output, 1 state byte, and 11 gates. Read-only `step(17, 0x00, 0x04)` returned allow (`0x00 / 0x01`), while `step(17, 0x00, 0x0c)` returned deny (`0x01 / 0x00`). The disposable fork then proved the result gates the real X Layer Uniswap V3 router. No new transistor, circuit registration, or container is needed for this reuse path.
+
+**Cost conclusion:** At the read-only OKB snapshot used for this investigation, `0.08 OKB` is approximately $6.85, so a container alone is outside a $1–$2 demonstration budget. Reuse-only OctoGate contract gas is materially below that threshold in OKB terms, but trading principal, pool fees, slippage, audit, and mainnet deployment authorization are separate requirements. The direct Uniswap fork trade proves functionality, not a mainnet launch or a universal practical minimum trade size.
+
+### Product acceptance
+
+- **Hackathon judge:** The strongest evidence is a real isolated-vault workflow, live Breaker semantics, and real-router fork execution with explicit synthetic boundaries. It is not yet a genuine end-to-end X Layer testnet TapeOut/DEX demonstration.
+- **Portfolio owner:** Ownership, isolated vaults, scoped executors, policy gates, pause/exit behavior, and withdrawals are meaningful. The unsealed third-party processor, lack of mainnet deployment, and non-production persistence/reconciliation prevent a production-trust claim.
+- **Robot developer:** Scoped credentials, account-specific factory discovery, order preparation, idempotency, and receipt attachment are useful integration primitives. A durable multi-instance PostgreSQL ledger/worker and authenticated DEX adapter remain required for a genuinely usable service.
+
+**Recommendation:** Keep the existing direct-circuit/mainnet-fork path as the strongest feasible zero-budget implementation, keep testnet synthetic mode explicitly labelled, and do not purchase a container, register paid circuits, broadcast mainnet transactions, or deploy a new testnet DEX unless a new user-authorized requirement justifies the cost and trust trade-off.
 
 ## TapeOut
 

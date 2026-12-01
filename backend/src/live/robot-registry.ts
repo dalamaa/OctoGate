@@ -22,11 +22,29 @@ export type PreparedLiveOrder = {
   robotId: Hex;
   credentialId: string;
   idempotencyKey: string;
+  requestFingerprint: string;
   status: "prepared" | "submitted" | "pending" | "confirmed" | "failed" | "unknown";
   simulated: false;
   broadcastedByServer: false;
   transaction: PreparedTransaction;
   transactionHash?: Hex;
+  receipt?: {
+    hash: Hex;
+    status: "confirmed" | "failed";
+    blockNumber: string;
+    gasUsed: string;
+    effectiveGasPrice?: string;
+    transactionIndex?: number;
+    fill?: {
+      requestId: Hex;
+      router: Address;
+      tokenIn: Address;
+      tokenOut: Address;
+      amountIn: string;
+      amountOut: string;
+    };
+    reconciledAt: string;
+  };
   createdAt: string;
   updatedAt: string;
 };
@@ -35,6 +53,7 @@ type RegistryState = { version: 1; robots: LiveRobot[]; orders: PreparedLiveOrde
 
 function initialState(): RegistryState { return { version: 1, robots: [], orders: [] }; }
 function digest(value: string): string { return createHash("sha256").update(value).digest("hex"); }
+function transactionFingerprint(transaction: PreparedTransaction): string { return digest(JSON.stringify(transaction)); }
 function rawBearer(rawHeader: string | undefined): string | undefined { return rawHeader?.startsWith("Bearer ") ? rawHeader.slice(7) : rawHeader; }
 
 export class LiveRobotRegistry {
@@ -114,13 +133,22 @@ export class LiveRobotRegistry {
 
   async recordOrder(robot: LiveRobot, idempotencyKey: string, transaction: PreparedTransaction): Promise<PreparedLiveOrder> {
     const state = this.state;
+    const fingerprint = transactionFingerprint(transaction);
     const existing = state.orders.find((order) => order.robotId.toLowerCase() === robot.robotId.toLowerCase() && order.idempotencyKey === idempotencyKey);
-    if (existing) return existing;
+    if (existing) {
+      // Replaying a key is safe only for the same prepared request. Returning a
+      // different transaction for the same key would make idempotency unsafe.
+      if (existing.requestFingerprint && existing.requestFingerprint !== fingerprint) {
+        throw new Error("The idempotency key is already bound to a different live order request.");
+      }
+      return existing;
+    }
     const order: PreparedLiveOrder = {
       id: `og_live_${randomBytes(12).toString("hex")}`,
       robotId: robot.robotId,
       credentialId: robot.credentialId,
       idempotencyKey,
+      requestFingerprint: fingerprint,
       status: "prepared",
       simulated: false,
       broadcastedByServer: false,
@@ -149,11 +177,12 @@ export class LiveRobotRegistry {
     return this.state.orders.filter((order) => Boolean(order.transactionHash) && ["submitted", "pending", "unknown"].includes(order.status));
   }
 
-  async updateStatus(orderId: string, status: PreparedLiveOrder["status"]): Promise<void> {
+  async updateStatus(orderId: string, status: PreparedLiveOrder["status"], receipt?: PreparedLiveOrder["receipt"]): Promise<void> {
     const state = this.state;
     const order = state.orders.find((candidate) => candidate.id === orderId);
     if (!order) return;
     order.status = status;
+    if (receipt) order.receipt = receipt;
     order.updatedAt = new Date().toISOString();
     await this.store.save(state);
   }

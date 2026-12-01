@@ -119,7 +119,7 @@ async function main() {
     mode: 'simulated',
     broadcastEnabled: false,
     passed: ['scoped credentials', 'owner-only controls and pause', 'self-reference rejection', 'expired requests', 'idempotency', 'concurrent orders', 'cross-order isolation', 'venue allowlist', 'exit-only behavior', 'JSON restart persistence'],
-    reconciliation: 'not implemented: no broadcast worker or pending transaction exists in demo mode',
+    reconciliation: 'demo mode has no broadcast worker or pending live transaction; live read-only reconciliation is covered by the PostgreSQL smoke test',
   }, null, 2));
 }
 

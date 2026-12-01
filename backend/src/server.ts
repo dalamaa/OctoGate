@@ -26,7 +26,7 @@ const contractState = new XLayerContractStateReader();
 const sessions = await WalletSessionStore.create();
 const liveTransactions = new LiveTransactionService();
 const liveRobots = await LiveRobotRegistry.create();
-const reconciliationWorker = new LiveReconciliationWorker(liveRobots, (hash, from, to) => liveTransactions.transactionStatus(hash, from, to));
+const reconciliationWorker = new LiveReconciliationWorker(liveRobots, (hash, from, to, vault) => liveTransactions.transactionStatus(hash, from, to, vault));
 const runtimeChainId = Number(process.env.OCTOGATE_CHAIN_ID ?? 1952);
 
 const openApi = {
@@ -271,7 +271,7 @@ export function buildServer(): FastifyInstance {
       const body = request.body as { hash?: unknown } | null;
       if (!body || typeof body.hash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(body.hash)) return reply.code(400).send({ error: { code: "TRANSACTION_HASH_INVALID", message: "Provide the 32-byte hash returned by the robot wallet." } });
       if (!robot.executor) return reply.code(422).send({ error: { code: "EXECUTOR_NOT_CONFIGURED", message: "The robot has no executor address configured." } });
-      await liveTransactions.transactionStatus(body.hash as Hex, robot.executor, robot.controller);
+      await liveTransactions.transactionStatus(body.hash as Hex, robot.executor, robot.controller, robot.vault);
       return await liveRobots.attachTransaction(robot, request.params.orderId, body.hash as Hex);
     } catch (error) {
       return reply.code(422).send({ error: { code: "TRANSACTION_ATTACHMENT_FAILED", message: error instanceof Error ? error.message : "The transaction could not be attached." } });

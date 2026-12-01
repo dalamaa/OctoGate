@@ -40,7 +40,7 @@ curl -X PUT http://127.0.0.1:3000/v1/robots/robot_atlas/controls \
   -d '{"maxTradeUsd":0.07,"reserveFloorUsd":0.05,"allowedAssets":["USDC","WOKB"],"exitOnly":false}'
 ```
 
-The JSON store is the zero-dependency MVP persistence bridge; it is suitable for this single-process demo and is not a public multi-instance database. PostgreSQL/Drizzle, credential protection, durable transaction states, and a reconciliation worker remain the production migration target. No demo route broadcasts a transaction.
+The JSON store is the zero-dependency MVP persistence bridge; it is suitable for this single-process demo and is not a public multi-instance database. A free local PostgreSQL path is implemented as durable single-row JSON snapshots and is covered by `npm run test:postgres`; it persists credentials as hashes, prepared orders, idempotency fingerprints, lifecycle states, and reconciled receipt metadata across restarts. Production hardening still requires relational order/event tables, migrations, cross-process compare-and-swap or row locking, accounting journals, and operational backups. No demo route broadcasts a transaction.
 
 ## Wallet mode
 

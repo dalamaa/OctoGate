@@ -1,7 +1,14 @@
-import type { Hex } from "viem";
-import { LiveRobotRegistry } from "./robot-registry.js";
+import type { Address, Hex } from "viem";
+import { LiveRobotRegistry, type PreparedLiveOrder } from "./robot-registry.js";
 
-type StatusResolver = (hash: Hex, from: `0x${string}`, to: `0x${string}`) => Promise<{ status: "confirmed" | "failed" | "pending" | "unknown" }>;
+type StatusResolver = (hash: Hex, from: `0x${string}`, to: `0x${string}`, vault?: Address) => Promise<{
+  status: "confirmed" | "failed" | "pending" | "unknown";
+  blockNumber?: string;
+  gasUsed?: string;
+  effectiveGasPrice?: string;
+  transactionIndex?: number;
+  fill?: PreparedLiveOrder["receipt"] extends infer R ? R extends { fill?: infer F } ? F : never : never;
+}>;
 
 /**
  * Read-only transaction reconciliation. It never retries or broadcasts a transaction.
@@ -17,8 +24,20 @@ export class LiveReconciliationWorker {
     for (const order of this.registry.pendingOrders()) {
       if (!order.transactionHash) continue;
       try {
-        const result = await this.resolve(order.transactionHash, order.transaction.from, order.transaction.to);
-        await this.registry.updateStatus(order.id, result.status);
+        const result = await this.resolve(order.transactionHash, order.transaction.from, order.transaction.to, order.transaction.vault);
+        const receipt = result.status === "confirmed" || result.status === "failed"
+          ? {
+              hash: order.transactionHash,
+              status: result.status,
+              blockNumber: result.blockNumber ?? "0",
+              gasUsed: result.gasUsed ?? "0",
+              effectiveGasPrice: result.effectiveGasPrice,
+              transactionIndex: result.transactionIndex,
+              fill: result.fill,
+              reconciledAt: new Date().toISOString(),
+            } satisfies PreparedLiveOrder["receipt"]
+          : undefined;
+        await this.registry.updateStatus(order.id, result.status, receipt);
         reconciled += 1;
       } catch {
         await this.registry.updateStatus(order.id, "unknown");
