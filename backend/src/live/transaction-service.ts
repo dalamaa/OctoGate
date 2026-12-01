@@ -5,6 +5,7 @@ import {
   http,
   isAddress,
   keccak256,
+  parseEventLogs,
   parseAbi,
   stringToHex,
   type Address,
@@ -40,7 +41,10 @@ const vaultAbi = parseAbi([
   "function withdrawNative(uint256 amount, address payable to)",
 ]);
 
-const erc20Abi = parseAbi(["function approve(address spender, uint256 amount)"]);
+const erc20Abi = parseAbi(["function approve(address spender, uint256 amount)", "function balanceOf(address account) view returns (uint256)"]);
+const robotVaultEventAbi = parseAbi([
+  "event SwapExecuted(bytes32 indexed requestId, address indexed router, address indexed tokenIn, address tokenOut, uint256 amountIn, uint256 amountOut)",
+]);
 
 function requireAddress(value: unknown, field: string): Address {
   if (typeof value !== "string" || !isAddress(value)) throw new Error(`${field} must be a valid address.`);
@@ -251,14 +255,46 @@ export class LiveTransactionService {
     return { hash, status: receipt.status, blockNumber: receipt.blockNumber.toString(), gasUsed: receipt.gasUsed.toString(), transactionIndex: receipt.transactionIndex };
   }
 
-  async transactionStatus(hash: Hex, expectedFrom: Address, expectedTo: Address) {
+  async transactionStatus(hash: Hex, expectedFrom: Address, expectedTo: Address, expectedVault?: Address) {
     const transaction = await this.client.getTransaction({ hash });
     if (transaction.from.toLowerCase() !== expectedFrom.toLowerCase() || transaction.to?.toLowerCase() !== expectedTo.toLowerCase()) {
       throw new Error("The transaction sender or target does not match this robot's configured execution scope.");
     }
     try {
       const receipt = await this.client.getTransactionReceipt({ hash });
-      return { status: receipt.status === "success" ? "confirmed" as const : "failed" as const, hash, blockNumber: receipt.blockNumber.toString(), gasUsed: receipt.gasUsed.toString() };
+      const swapLog = parseEventLogs({ abi: robotVaultEventAbi, logs: receipt.logs })
+        .find((log) => !expectedVault || log.address.toLowerCase() === expectedVault.toLowerCase());
+      const fill = swapLog?.args
+        ? {
+            requestId: swapLog.args.requestId,
+            router: swapLog.args.router,
+            tokenIn: swapLog.args.tokenIn,
+            tokenOut: swapLog.args.tokenOut,
+            amountIn: swapLog.args.amountIn.toString(),
+            amountOut: swapLog.args.amountOut.toString(),
+          }
+        : undefined;
+      const balancesAfter = fill && expectedVault
+        ? await Promise.all([
+            this.client.readContract({ address: fill.tokenIn, abi: erc20Abi, functionName: "balanceOf", args: [expectedVault] }),
+            this.client.readContract({ address: fill.tokenOut, abi: erc20Abi, functionName: "balanceOf", args: [expectedVault] }),
+          ]).then(([tokenInBalance, tokenOutBalance]) => ({
+            tokenIn: fill.tokenIn,
+            tokenInBalance: tokenInBalance.toString(),
+            tokenOut: fill.tokenOut,
+            tokenOutBalance: tokenOutBalance.toString(),
+          })).catch(() => undefined)
+        : undefined;
+      return {
+        status: receipt.status === "success" ? "confirmed" as const : "failed" as const,
+        hash,
+        blockNumber: receipt.blockNumber.toString(),
+        gasUsed: receipt.gasUsed.toString(),
+        effectiveGasPrice: receipt.effectiveGasPrice?.toString(),
+        transactionIndex: receipt.transactionIndex,
+        fill,
+        balancesAfter,
+      };
     } catch (error) {
       if (error instanceof Error && error.name.includes("TransactionReceiptNotFound")) return { status: "pending" as const, hash };
       return { status: "unknown" as const, hash };

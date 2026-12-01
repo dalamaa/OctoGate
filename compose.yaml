@@ -1,0 +1,30 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: octogate
+      POSTGRES_USER: octogate
+      POSTGRES_PASSWORD: octogate-local-only
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U octogate -d octogate"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - octogate-postgres:/var/lib/postgresql/data
+
+  api:
+    build: .
+    environment:
+      PORT: 3000
+      OCTOGATE_CHAIN_ID: 1952
+      OCTOGATE_DATABASE_URL: postgresql://octogate:octogate-local-only@postgres:5432/octogate
+      OCTOGATE_RECONCILIATION_ENABLED: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+volumes:
+  octogate-postgres:

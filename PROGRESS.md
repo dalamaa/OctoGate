@@ -1,6 +1,56 @@
 # OctoGate progress
 
-Date: 2026-11-29
+Date: 2026-11-30
+
+## Final mainnet feasibility and product-gap resolution (2026-11-30)
+
+The latest disposable X Layer mainnet fork lifecycle passed with the current `PortfolioFactory`, three isolated vaults, three executors, real Uniswap V3 WOKB/USDT0 swaps, one rejected conflicting order, and owner withdrawals. The measured lifecycle subtotal was `9,239,549` gas. Modeling 36 separate transactions plus 21,000 intrinsic gas each gives `9,995,549` gas; at the current read-only gas price of `20,000,001 wei`, the 30% buffered gas reserve is `0.000259884292994214 OKB` (about `$0.02226` at `$85.65/OKB`). Three proof-size `0.0001 WOKB` deposits add `0.0003 OKB` recoverable capital, so the combined proof funding is about `0.0006 OKB`. No mainnet transaction was broadcast.
+
+Current fork liquidity was `64,124,369,447,408,322`; the live QuoterV2 read returned `8,670` USDT0 base units per `0.0001 WOKB`, and the fork execution returned `8,673`. See `COST_FEASIBILITY.md` for the full gas table and classifications.
+
+`JUDGE_ACCEPTANCE.md` now records the evidence-backed judge, portfolio-owner, and independent-robot acceptance matrix. Its browser criteria now cite the Playwright smoke evidence; wallet-provider prompts remain unverified without an injected real wallet.
+
+Low-risk reliability hardening completed: live order idempotency keys now carry a persisted prepared-transaction fingerprint and reject key reuse with a different request; read-only reconciliation persists receipt gas metadata, decoded `SwapExecuted` fill data, and post-receipt vault token balances across PostgreSQL/JSON restarts. PostgreSQL mutations now use row-locked `update()` transactions, and the smoke test exercises concurrent registry writes plus recovery after a rejected mutation. This remains a snapshot bridge, not a normalized production accounting ledger.
+
+Verification after the hardening: `npm run build`, `npm run typecheck`, `npm run test:contracts` (16 passed), `npm run test:fork` (5 passed), `npm run test:security`, `npm run test:sandbox`, `npm run test:wallet-auth`, `npm run test:postgres` against a fresh free local PostgreSQL database, and `npm run test:browser` with Playwright Chromium at 1440×900 and 390×844 all passed. `npm run preflight:mainnet` also passed its read-only probes and correctly returned a failed trust gate for the unsealed TapeOut factory and absent OctoGate factory address.
+
+## Competition release preparation (2026-11-30)
+
+- Added `MAINNET_RELEASE_RUNBOOK.md` with preflight gates, current gas/funding evidence, dependency verification, owner setup, owner-offline executor flow, negative tests, receipt/balance evidence, and owner withdrawal procedure. It contains no automatic broadcast path.
+- Added standalone external robot references under `examples/robots/`: Atlas breakout, Kestrel hedge/exit, and Meridian rotation. They use the documented live API and executor signing boundary, remain prepare-only by default, and require explicit confirmation before any broadcast.
+- Added `scripts/mainnet-preflight.mjs`, a read-only chain-196 check for bytecode/code hashes, Breaker #17 vectors, Uniswap liquidity/quote, gas, and trust drift. It does not sign, deploy, or broadcast.
+- Installed the free Playwright package with a temporary npm cache and Chromium browser path. `scripts/browser-smoke.mjs` now validates the public landing boundary, sandbox registration/funding/order/activity, control summaries/modals, keyboard close/focus, and responsive overflow. It found and fixed a real mobile decision-order overflow.
+- Added static frontend output (`npm run build:static`) and a GitHub Pages workflow, plus local PostgreSQL-backed `Dockerfile`/`compose.yaml`. Current provider limits are documented in `PUBLIC_DEPLOYMENT.md`; no zero-cost durable public API/database was falsely claimed.
+
+## Genuine protocol integration investigation (2026-11-30)
+
+The two requested deployment paths were investigated using the official TapeOut TAPs/TapeKit material, official Uniswap and X Layer deployment documentation, and read-only X Layer RPC probes. No mainnet transaction, testnet deployment, container activation, circuit registration, or paid service was initiated in this investigation.
+
+### Path A — genuine X Layer testnet
+
+- The official TapeOut deployment table and current TapeKit configuration identify X Layer mainnet chain 196, not testnet chain 1952. The reviewed official repositories provide the protocol specifications and client/kernel code, but no complete official processor-factory deployment script for creating a new X Layer testnet processor/circuit.
+- The pinned TapeOut factory `0x1f09daefa827f02CBb40967cc91b259763760761`, OrderGuard processor `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355`, and container opener `0x536adD8F30f03b69f6fbF29d425A816A0dC50106` all returned zero bytecode on chain 1952. Genuine Breaker #17 therefore cannot run on the current testnet deployment.
+- Current official X Layer Uniswap V3 factory, router, QuoterV2, and WOKB addresses also returned zero bytecode on chain 1952. Current QuickSwap X Layer addresses likewise returned zero bytecode there. Historical testnet support announcements are not evidence of a current address, liquidity, or usable route.
+- An authentic open-source AMM could technically be deployed with faucet gas and self-minted test tokens, but that would create a new private test market, not genuine external testnet liquidity. It would also add a separate deployment, licensing, initialization, liquidity, and verification burden. No such deployment was authorized or needed to reach this conclusion.
+
+### Path B — genuine mainnet reuse
+
+- A container is not required for direct circuit evaluation. The existing Breaker #17 processor exposes the genuine `step` evaluation used by the fork proof, while the official TapeOut documentation defines the ERC-6551 container as the website/access-layer account. OctoGate can call an existing circuit from its own vault/controller without opening a DeWEB container.
+- Fresh read-only fee probes returned `FEE() = 0.08 OKB` on the X Layer container opener, `TAPEOUT_FEE() = 0.0013 OKB` on the existing circuits contract, factory `deployFee() = 10,000,000 wei`, factory `protocolFee() = 1,000,000 wei`, and CPU #0 transistor `protocolFee() = 0.00066 OKB`. Reusing the existing circuit adds no TapeOut registration or container fee.
+- The mainnet factory currently reports `cpuCount() = 464`, `isSealed() = false`, owner `0xB3D85b42A045c1A88D800CAD0F55d2566a4D3138`, and implementation slot `0x336e9f0f4c3fee7c8c803377e4dea00293f4ae2a`. The circuit beacon is ownerless and points to `0x977f217887E085D298Cb3819cDAD5A0ee35F29B2`. This is usable read-only evidence, not an immutable or audited trust anchor.
+- The genuine X Layer Uniswap V3 path remains proven only on the disposable mainnet fork: WOKB/USDT0, 500 fee tier, `0.0001 WOKB` quote class, and nonzero output. No mainnet deployment or trade is authorized.
+
+### Current testnet OctoGate evidence
+
+- The OctoGate `PortfolioFactory` is deployed at `0xdD11F20FB64eeC92A8dEE743eB375Ff46376C177`; deployment receipt `0x505a584985c9fcb087ef4aacc53923a501967cfe5972240342b32a75bbb15cee` succeeded with 1,909,007 gas.
+- The owner-created controller is `0x1ed8143163e55DF322265C53d0b77f29F39FCD18`; creation receipt `0xc60cd9195fa4d1649803d3730e66834912b4a6cddd80cbb5e591ae91c069bab4` succeeded with 1,659,240 gas. Its three vaults are `0x62002210aab032CBB7ffdd9BA55c6d37AC32F77F`, `0x1fed775F5f9a04209Df7461690DcEc76fb55266E`, and `0x0640C6FE6eF4B58dAb553FbFB9C502DA2219D95E`.
+- A fresh read-only testnet check returned chain 1952, deployed bytecode for the OctoGate factory/controller, and `198876866723843337 wei` (`0.198876866723843337 OKB`) for the development wallet. This remains the explicitly synthetic policy/router environment, not genuine TapeOut execution.
+
+### Recommendation and remaining blockers
+
+The strongest zero-budget technical path is reuse of the existing genuine Breaker circuit plus the direct Uniswap V3 adapter, with claims limited to the verified mainnet fork until the owner explicitly authorizes a mainnet deployment. Do not buy a container, register a new circuit, or deploy a private testnet DEX merely to make a synthetic testnet claim appear genuine.
+
+The product is not yet a complete genuine testnet protocol integration: the official TapeOut processor and genuine external DEX/liquidity are absent on chain 1952; mainnet OctoGate contracts are not deployed; the TapeOut factory is unsealed; OKX aggregator credentials are unavailable; and PostgreSQL/worker reconciliation remains a production boundary. These are functional and trust blockers, not UI defects or regression-test failures.
 
 ## Current status
 
@@ -51,7 +101,9 @@ The approved vertical slice is functional across three explicitly separated envi
 - `npm run test:security`: PASS. See `scripts/security-smoke.mjs`; it also records that transaction reconciliation is not implemented because demo mode never broadcasts.
 - `node scripts/demo-three-robots.mjs`: PASS against a temporary no-broadcast API. Three scoped credentials returned separate accounts, three independent strategy references were recorded, cross-vault order read returned 404, the configured conflict rejected the target, pause rejected entries while an exit succeeded, and revocation returned 401 on the next use.
 - `npm run test:wallet-auth`: PASS. An ephemeral in-memory wallet signed a nonce, signature recovery succeeded, nonce replay returned 401, the persisted session was readable, and logout revoked it. The generated private key was not written to disk.
-- `node --check prototype/app.js`: PASS after wallet/live UI integration. No browser executable is installed in the workspace, so desktop/mobile browser interaction, wallet-provider prompts, focus behavior, and responsive screenshots remain unverified here.
+- `node --check prototype/app.js`: PASS after wallet/live UI integration.
+- `npm run test:browser`: PASS with Playwright Chromium. Public landing, sandbox registration, virtual funding, simulated order, activity, controls, modal focus/escape, desktop overflow, and mobile one-column controls passed at 1440×900 and 390×844. This test intentionally uses no wallet or blockchain transaction.
+- `npm run preflight:mainnet`: PASS for read-only RPC/protocol probes; process exits with the expected nonzero trust gate because the live TapeOut factory is unsealed, implementation pins were not supplied, and no OctoGate mainnet factory is configured.
 - Testnet broadcast: PASS, 15/15 receipts, 6,529,485 gas, 0.000130589706529485 OKB (≈$0.01075798 at the documented snapshot) spent, 0.199869410293470515 OKB remaining.
 
 ## Remaining blockers and boundaries
@@ -63,13 +115,13 @@ The approved vertical slice is functional across three explicitly separated envi
 - The current live factory probe also fails TAP-10's seal conditions: factory owner is non-zero, the ERC-1967 implementation slot is not the listed seal implementation, and the circuit beacon owner is zero. The processor address/circuit ID are therefore not immutable trust anchors.
 - The pinned TapeOut factory and processor addresses have no bytecode on X Layer testnet, so genuine testnet enforcement is unavailable without a separately deployed processor/circuit.
 - Production PostgreSQL/Drizzle, an execution signer/relay, audit, and production DEX refund/quote handling remain. The opt-in worker reconciles attached hashes read-only; it never broadcasts or retries unknown transactions.
-- The wallet UX and read-only reconciliation implementation now exist, but no live wallet transaction was submitted in this workspace. Live swap preparation requires a configured deployed controller/factory, verified token/router registry, a robot executor address, and an independent robot wallet to sign/submit; the server intentionally has no signer.
-- PostgreSQL/Drizzle is still not introduced: no local PostgreSQL client/server or free reliable hosted database is available in the zero-budget environment. JSON persistence remains single-process only, although auth/session, live robot registrations, prepared orders, and status transitions are now durable snapshots.
-- JSON persistence is sufficient for the single-process demo only; public multi-instance use needs transactional storage, credential protection, audit events, and a reconciliation worker. No free reliable PostgreSQL service was added under the $0 policy.
+- The wallet UX and read-only reconciliation implementation now exist. The recovered development signer completed the explicitly synthetic testnet workflow, but no mainnet transaction was submitted; the server intentionally has no signer.
+- A local PostgreSQL snapshot bridge with row-locked cross-process mutations and receipt-to-balance metadata was validated, but PostgreSQL/Drizzle is not yet the normalized production ledger: there is no completed multi-instance schema, migration set, audit/event model, chain reorg policy, or free reliable hosted database. JSON persistence remains the default single-process mode.
+- Public static hosting is implemented through `npm run build:static` and GitHub Pages workflow configuration. A durable public API/database with backups is still a genuine zero-budget infrastructure blocker; the current free-host options either expire or pause and lack the required recovery guarantees.
 
 ## Next safe action
 
-Keep mainnet broadcast disabled. Use `DEMO_RUNBOOK.md`, `npm run test:wallet-auth`, and the existing contract/demo scripts for repeatable evidence. The next safe work is a real browser/provider test with a user-authorized testnet wallet, deployment/configuration of the factory/controller on a testnet, and a PostgreSQL/worker migration only if a free reliable database becomes available. Do not purchase a container, transistors, BEM, or API credits.
+Keep mainnet broadcast disabled. Use `MAINNET_RELEASE_RUNBOOK.md`, `npm run preflight:mainnet`, `npm run test:browser`, `npm run test:wallet-auth`, and the existing contract/demo scripts for repeatable evidence. The remaining safe work is a real browser/provider test or a normalized PostgreSQL/worker migration only if explicitly authorized and a free reliable database is available. Do not purchase a container, transistors, BEM, DEX liquidity, or API credits.
 
 ## Product design overhaul (2026-11-29)
 

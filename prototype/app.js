@@ -39,6 +39,9 @@ const DEMO_ROBOT_KEYS = {
   kestrel: 'demo_kestrel_key',
   northstar: 'demo_northstar_key'
 };
+const API_ORIGIN = String(window.__OCTOGATE_API_ORIGIN__ || '').replace(/\/$/, '');
+function apiUrl(path) { return /^https?:\/\//i.test(path) ? path : `${API_ORIGIN}${path}`; }
+function apiFetch(path, options) { return fetch(apiUrl(path), options); }
 
 function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.grid}</svg>`; }
 function money(value) { return value; }
@@ -153,7 +156,7 @@ curl "$BASE_URL/orders" \
 }
 
 function renderDevelopers() {
-  const apiBaseUrl = `${window.location.origin}/v1`;
+  const apiBaseUrl = `${API_ORIGIN || window.location.origin}/v1`;
   const example = [
     '# Set BASE_URL to the configured API origin',
     `BASE_URL="${apiBaseUrl}"`,
@@ -367,7 +370,7 @@ function openModal({ title, description = '', body = '', actions = '', onOpen } 
 function closeModal() { document.querySelector('#modal-root').innerHTML = ''; document.body.classList.remove('modal-open'); if (lastFocused && document.body.contains(lastFocused)) lastFocused.focus(); }
 function modalClick(event) { if (event.target.classList.contains('modal-backdrop')) closeModal(); }
 async function apiJson(url, options = {}) {
-  const response = await fetch(url, options);
+  const response = await apiFetch(url, options);
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) { const error = new Error(payload.error?.message || 'Request failed'); error.code = payload.error?.code; throw error; }
   return payload;
@@ -409,7 +412,7 @@ async function connectWallet() {
   }
 }
 async function disconnectWallet() {
-  if (walletState.sessionToken) await fetch('/v1/auth/logout', { method: 'POST', headers: walletHeaders() }).catch(() => undefined);
+  if (walletState.sessionToken) await apiFetch('/v1/auth/logout', { method: 'POST', headers: walletHeaders() }).catch(() => undefined);
   sessionStorage.removeItem('octogate.session');
   walletState = { provider: walletProvider(), address: null, chainId: null, sessionToken: null };
   livePortfolio = null;
@@ -583,7 +586,7 @@ function applyDashboard(snapshot) {
 
 async function hydrateDemoDashboard() {
   try {
-    const response = await fetch('/v1/dashboard');
+    const response = await apiFetch('/v1/dashboard');
     if (!response.ok) return;
     applyDashboard(await response.json());
   } catch (_error) {
@@ -592,7 +595,7 @@ async function hydrateDemoDashboard() {
 }
 
 async function runDemoOrder(key, idempotencyKey) {
-  const response = await fetch('/v1/orders', {
+  const response = await apiFetch('/v1/orders', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
     body: JSON.stringify({ asset: 'USDC', side: 'buy', quoteAmount: 0.05, slippageBps: 50, expiry: '2099-01-01T00:00:00Z', provider: 'demo' })
@@ -671,7 +674,7 @@ document.addEventListener('click', event => {
     openModal({ title: nextActive ? `Resume ${robot?.name || 'robot'}?` : `Pause ${robot?.name || 'robot'}?`, description: nextActive ? 'New entries will be evaluated again.' : 'New entries will be rejected while the robot is paused. Risk-reducing exits remain available.', body: `<div class="confirmation-box"><strong>${robot?.name || 'Robot'} remains isolated</strong><p>This changes only the local persisted demo operating state. It does not move funds or cancel a pending transaction.</p></div>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" data-action="set-robot-active" data-robot="${robotId}" data-active="${nextActive}">${nextActive ? 'Resume robot' : 'Pause robot'}</button>` });
   }
   if (action === 'set-robot-active') {
-    fetch(`/v1/demo/robots/robot_${actionNode.dataset.robot}/active`, { method: 'POST', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ active: actionNode.dataset.active === 'true' }) })
+    apiFetch(`/v1/demo/robots/robot_${actionNode.dataset.robot}/active`, { method: 'POST', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ active: actionNode.dataset.active === 'true' }) })
       .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'Operating state was not changed'); return payload; })
       .then(() => { closeModal(); return hydrateDemoDashboard(); })
       .then(() => showToast('Operating state updated', 'The local persisted demo state was updated.'))
@@ -685,7 +688,7 @@ document.addEventListener('click', event => {
   if (action === 'confirm-revoke') {
     const robotId = actionNode.dataset.robot || selectedRobotId;
     const robot = robots.find(candidate => candidate.id === robotId);
-    fetch(`/v1/credentials/${robot?.credentialId || ''}/revoke`, { method: 'POST', headers: { Authorization: `Bearer ${DEMO_ROBOT_KEYS[robotId] || ''}` } })
+    apiFetch(`/v1/credentials/${robot?.credentialId || ''}/revoke`, { method: 'POST', headers: { Authorization: `Bearer ${DEMO_ROBOT_KEYS[robotId] || ''}` } })
       .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'Credential was not revoked'); return payload; })
       .then(() => { closeModal(); return hydrateDemoDashboard(); })
       .then(() => showToast('Credential revoked', `${robot?.name || 'Robot'} can no longer submit demo requests.`))
@@ -705,11 +708,11 @@ document.addEventListener('click', event => {
       .catch(error => showToast('Demo request unavailable', error.message));
   }
   if (action === 'run-cross-robot-demo') {
-    fetch('/v1/demo/robots/robot_atlas/active', { method: 'POST', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ active: true }) })
+    apiFetch('/v1/demo/robots/robot_atlas/active', { method: 'POST', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ active: true }) })
       .then(() => runDemoOrder('demo_kestrel_key', `kestrel-ui-${Date.now()}`))
       .then(order => showToast('Cross-robot rule exercised', `${order.status} · ${order.rejectionCode || 'allowed'} · no transaction was broadcast.`))
       .catch(error => showToast('Demo request unavailable', error.message))
-      .finally(() => fetch('/v1/demo/robots/robot_atlas/active', { method: 'POST', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ active: true }) }).then(() => hydrateDemoDashboard()));
+      .finally(() => apiFetch('/v1/demo/robots/robot_atlas/active', { method: 'POST', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ active: true }) }).then(() => hydrateDemoDashboard()));
   }
   if (action === 'open-more') openMoreMenu();
 });
@@ -742,7 +745,7 @@ document.addEventListener('submit', event => {
       const robotId = String(data.get('robotId') || '');
       const robotKey = DEMO_ROBOT_KEYS[robotId.replace('robot_', '')];
       if (!robotKey) { showToast('Credential unavailable', 'Register this robot again in the current browser session before submitting its order.'); return; }
-      fetch('/v1/orders', { method: 'POST', headers: { Authorization: `Bearer ${robotKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `sandbox-ui-${Date.now()}` }, body: JSON.stringify({ asset: data.get('asset'), side: data.get('side'), quoteAmount: Number(data.get('quoteAmount') || 0), slippageBps: 50, expiry: new Date(Date.now() + 15 * 60 * 1000).toISOString(), exitOrder: data.get('exitOrder') === 'on', provider: 'demo' }) })
+      apiFetch('/v1/orders', { method: 'POST', headers: { Authorization: `Bearer ${robotKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `sandbox-ui-${Date.now()}` }, body: JSON.stringify({ asset: data.get('asset'), side: data.get('side'), quoteAmount: Number(data.get('quoteAmount') || 0), slippageBps: 50, expiry: new Date(Date.now() + 15 * 60 * 1000).toISOString(), exitOrder: data.get('exitOrder') === 'on', provider: 'demo' }) })
         .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'The simulated order could not be submitted.'); return payload; })
         .then(order => { closeModal(); return hydrateDemoDashboard().then(() => showToast(order.status === 'confirmed' ? 'Order simulated' : 'Order rejected', `${order.status}${order.rejectionCode ? ` · ${order.rejectionCode}` : ''}. No transaction was broadcast.`)); })
         .catch(error => showToast('Order unavailable', error.message));
@@ -801,14 +804,23 @@ document.addEventListener('submit', event => {
       return;
     }
   }
-  fetch(url, { method: 'PUT', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  apiFetch(url, { method: 'PUT', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'Control save failed'); return payload; })
     .then(() => { closeModal(); return hydrateDemoDashboard().then(() => showToast('Control saved', 'The persisted sandbox policy state was updated.')); })
     .catch(error => showToast('Control not saved', error.message));
 });
 
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && document.querySelector('#modal-root .modal-backdrop')) closeModal();
+  const modal = document.querySelector('#modal-root .modal');
+  if (!modal) return;
+  if (event.key === 'Escape') { closeModal(); return; }
+  if (event.key !== 'Tab') return;
+  const focusable = [...modal.querySelectorAll('button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])')].filter(node => !node.disabled && node.getAttribute('aria-hidden') !== 'true');
+  if (!focusable.length) { event.preventDefault(); modal.focus(); return; }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 });
 
 async function bootstrap() {

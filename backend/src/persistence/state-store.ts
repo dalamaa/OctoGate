@@ -8,12 +8,14 @@ export interface AsyncStateStore<T> {
   readonly path: string;
   load(): Promise<T>;
   save(value: T): Promise<void>;
+  update(mutator: (value: T) => T | Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
 /** Adapts the existing atomic JSON snapshot store to the async repository contract. */
 export class JsonStateRepository<T> implements AsyncStateStore<T> {
   private readonly json: JsonStateStore<T>;
+  private writeChain: Promise<void> = Promise.resolve();
 
   constructor(filePath: string, initialState: () => T) {
     this.json = new JsonStateStore(filePath, initialState);
@@ -23,7 +25,22 @@ export class JsonStateRepository<T> implements AsyncStateStore<T> {
 
   async load(): Promise<T> { return this.json.load(); }
 
-  async save(value: T): Promise<void> { this.json.save(value); }
+  async save(value: T): Promise<void> {
+    const operation = this.writeChain.then(() => this.json.save(value));
+    this.writeChain = operation.catch(() => undefined);
+    return operation;
+  }
+
+  async update(mutator: (value: T) => T | Promise<T>): Promise<T> {
+    let next!: T;
+    const operation = this.writeChain.then(async () => {
+      next = await mutator(this.json.load());
+      this.json.save(next);
+    });
+    this.writeChain = operation.catch(() => undefined);
+    await operation;
+    return next;
+  }
 
   async close(): Promise<void> {}
 }
@@ -80,7 +97,7 @@ export class PostgresStateStore<T> implements AsyncStateStore<T> {
 
   async save(value: T): Promise<void> {
     const payload = JSON.stringify(value);
-    this.writeChain = this.writeChain.then(async () => {
+    const operation = this.writeChain.then(async () => {
       await this.pool.query(
         `INSERT INTO octogate_state_snapshots (store_key, payload, updated_at)
          VALUES ($1, $2::jsonb, NOW())
@@ -88,7 +105,37 @@ export class PostgresStateStore<T> implements AsyncStateStore<T> {
         [this.key, payload],
       );
     });
-    return this.writeChain;
+    this.writeChain = operation.catch(() => undefined);
+    return operation;
+  }
+
+  async update(mutator: (value: T) => T | Promise<T>): Promise<T> {
+    let next!: T;
+    const operation = this.writeChain.then(async () => {
+      const client = await this.pool.connect();
+      try {
+        await client.query("BEGIN");
+        const result = await client.query<{ payload: T }>(
+          "SELECT payload FROM octogate_state_snapshots WHERE store_key = $1 FOR UPDATE",
+          [this.key],
+        );
+        if (result.rowCount === 0) throw new Error(`PostgreSQL state row '${this.key}' disappeared.`);
+        next = await mutator(result.rows[0].payload);
+        await client.query(
+          "UPDATE octogate_state_snapshots SET payload = $2::jsonb, updated_at = NOW() WHERE store_key = $1",
+          [this.key, JSON.stringify(next)],
+        );
+        await client.query("COMMIT");
+      } catch (error) {
+        await client.query("ROLLBACK").catch(() => undefined);
+        throw error;
+      } finally {
+        client.release();
+      }
+    });
+    this.writeChain = operation.catch(() => undefined);
+    await operation;
+    return next;
   }
 
   async close(): Promise<void> {

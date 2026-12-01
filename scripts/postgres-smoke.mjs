@@ -12,6 +12,7 @@ const owner = "0x1111111111111111111111111111111111111111";
 const controller = "0x2222222222222222222222222222222222222222";
 const executor = "0x3333333333333333333333333333333333333333";
 const robotId = `0x${"44".repeat(32)}`;
+const robotId2 = `0x${"45".repeat(32)}`;
 const transactionHash = `0x${"55".repeat(32)}`;
 
 const demo = await DemoStore.create();
@@ -34,20 +35,54 @@ await sessionsAfterRestart.close();
 
 const registry = await LiveRobotRegistry.create();
 const registered = await registry.register({ owner, controller, robotId, name: "Postgres live robot", vault: "0x6666666666666666666666666666666666666666", executor });
-const robot = registry.authenticate(`Bearer ${registered.credential}`);
+const registryConcurrent = await LiveRobotRegistry.create();
+const [concurrentA, concurrentB] = await Promise.all([
+  registryConcurrent.register({ owner, controller, robotId: robotId2, name: "Concurrent robot A", vault: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", executor }),
+  registry.register({ owner, controller, robotId: `0x${"46".repeat(32)}`, name: "Concurrent robot B", vault: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", executor }),
+]);
+assert.equal((await registry.list(owner)).length, 3);
+await registryConcurrent.close();
+const robot = await registry.authenticate(`Bearer ${registered.credential}`);
 const order = await registry.recordOrder(robot, "postgres-idempotency-key", {
   action: "executeSwapV3", chainId: 1952, from: executor, to: controller, data: "0x", value: "0x0",
   broadcast: false, requiresUserConfirmation: true, robotId,
 });
 assert.equal((await registry.recordOrder(robot, "postgres-idempotency-key", order.transaction)).id, order.id);
+await assert.rejects(
+  registry.recordOrder(robot, "postgres-idempotency-key", { ...order.transaction, data: "0xdeadbeef" }),
+  /different live order request/,
+);
 await registry.attachTransaction(robot, order.id, transactionHash);
-const worker = new LiveReconciliationWorker(registry, async () => ({ status: "confirmed" }));
+const worker = new LiveReconciliationWorker(registry, async (_hash, _from, _to, _vault) => ({
+  status: "confirmed",
+  blockNumber: "123",
+  gasUsed: "456",
+  effectiveGasPrice: "789",
+  transactionIndex: 1,
+  fill: {
+    requestId: `0x${"66".repeat(32)}`,
+    router: "0x7777777777777777777777777777777777777777",
+    tokenIn: "0x8888888888888888888888888888888888888888",
+    tokenOut: "0x9999999999999999999999999999999999999999",
+    amountIn: "100",
+    amountOut: "90",
+  },
+  balancesAfter: {
+    tokenIn: "0x8888888888888888888888888888888888888888",
+    tokenInBalance: "0",
+    tokenOut: "0x9999999999999999999999999999999999999999",
+    tokenOutBalance: "90",
+  },
+}));
 assert.equal(await worker.runOnce(), 1);
 await registry.close();
 
 const registryAfterRestart = await LiveRobotRegistry.create();
-const persistedRobot = registryAfterRestart.authenticate(`Bearer ${registered.credential}`);
-assert.equal(registryAfterRestart.getOrder(persistedRobot, order.id).status, "confirmed");
+const persistedRobot = await registryAfterRestart.authenticate(`Bearer ${registered.credential}`);
+assert.equal((await registryAfterRestart.getOrder(persistedRobot, order.id)).status, "confirmed");
+assert.equal((await registryAfterRestart.getOrder(persistedRobot, order.id)).receipt?.gasUsed, "456");
+assert.equal((await registryAfterRestart.getOrder(persistedRobot, order.id)).receipt?.fill?.amountOut, "90");
+assert.equal((await registryAfterRestart.getOrder(persistedRobot, order.id)).receipt?.balancesAfter?.tokenOutBalance, "90");
 await registryAfterRestart.close();
 
 console.log(JSON.stringify({
@@ -56,6 +91,7 @@ console.log(JSON.stringify({
     "demo snapshot restart persistence",
     "wallet session restart persistence",
     "live robot credential and order idempotency persistence",
+    "cross-process PostgreSQL row-locked concurrent updates",
     "receipt reconciliation status persistence",
   ],
   broadcastEnabled: false,
