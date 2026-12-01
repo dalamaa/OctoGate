@@ -9,7 +9,9 @@ Date: 2026-12-01
 - Added explicit `connecting`, `awaiting-signature`, `verifying`, `connected`, and actionable `error` states. The query-gated diagnostic records only sanitized auth stages, endpoint statuses, chain IDs, provider identity, and error metadata; it never records signatures, nonces, messages, tokens, or private keys.
 - Added regression coverage for one account request/one signature, ordered auth stages, authenticated navbar state, session restoration after reload without a new prompt, and explicit disconnect. `npm run test:wallet-provider`, `npm run test:wallet-auth`, `npm run test:security`, `npm run test:browser`, and `npm run test:browser:public` passed after the change. The browser tests use synthetic providers or read-only public smoke; real MetaMask/OKX extension behavior remains a manual retest.
 - Production evidence also verified `health` reports PostgreSQL-backed demo/auth state, HTTPS/CORS are correct, auth/logout requests are logged without bodies, and the disposable session was revoked with a subsequent `401`. No existing user data, private key, mainnet transaction, or funds were used.
-- Next action: commit, deploy the targeted frontend build to the VPS, run the same disposable PostgreSQL-backed auth/session-restart check, and manually retest MetaMask once with the public URL.
+- Commit `eba4da8` is pushed to GitHub `main` and deployed to `/opt/octogate`; the public HTML serves `app.js?v=auth-session-1`, the API and PostgreSQL containers are healthy, and the read-only public browser smoke passes at 1440x900 and 390x844.
+- A disposable production session survived an API-container restart (`/v1/auth/session` remained `200`) and was then revoked (`/v1/auth/session` returned `401`). The temporary wallet was generated in memory; no existing user data was modified.
+- Remaining action: manually retest MetaMask once with the public URL. Real extension compatibility is not claimed from the synthetic provider harness.
 
 ## Explicit multi-wallet connection (2026-12-01)
 

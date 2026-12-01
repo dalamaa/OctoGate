@@ -10,6 +10,8 @@
 
 **Verification:** The expanded Playwright provider regression proves one account request and one signature, ordered auth stages, an authenticated navbar when live portfolio hydration returns a controlled 404, reload restoration without `eth_requestAccounts` or `personal_sign`, and explicit disconnect. `npm run test:wallet-auth` separately proves canonical chain IDs, signer recovery, nonce replay rejection, persistence, and logout. These are synthetic/local tests; real MetaMask extension retesting remains required.
 
+**Production persistence:** Commit `eba4da8` is deployed to the VPS. A disposable production session returned `200` before an API-container restart, remained `200` after restart through PostgreSQL, and returned `401` after explicit logout. The public HTTPS browser smoke passed at 1440x900 and 390x844; no user data, keys, funds, or mainnet transaction were used.
+
 ## Multi-wallet provider selection (2026-12-01)
 
 **Verified / implementation boundary:** EIP-6963 announcements now remain candidates instead of being reduced to an OKX preference. The picker coalesces repeated references to the same provider object, while distinct native/EIP-6963 objects remain explicitly selectable and are labeled by interface. Legacy injected providers remain available when no EIP-6963 announcement exists.
