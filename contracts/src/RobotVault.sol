@@ -39,6 +39,7 @@ contract RobotVault {
     error TokenNotAllowed(address token);
     error RouterNotAllowed(address router);
     error PolicyDenied();
+    error ActiveConflict();
     error PolicyMalformed();
     error PolicyCallFailed();
     error SwapFailed();
@@ -174,6 +175,11 @@ contract RobotVault {
 
         if (!exitOrder) {
             _evaluateBreaker(requestId, otherRobotActive);
+            // TapeOut is a meaningful authorization signal, but it is not the
+            // sole enforcement boundary for an owner-configured conflict rule.
+            // A changed or compromised processor must not turn an active
+            // cross-robot restriction into an executable swap.
+            if (otherRobotActive) revert ActiveConflict();
         }
 
         executedRequest[requestId] = true;
@@ -225,6 +231,7 @@ contract RobotVault {
 
         if (!exitOrder) {
             _evaluateBreaker(requestId, otherRobotActive);
+            if (otherRobotActive) revert ActiveConflict();
         }
 
         executedRequest[requestId] = true;

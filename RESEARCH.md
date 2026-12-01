@@ -1,5 +1,15 @@
 # OctoGate research and validation log
 
+## Final VPS release and TapeOut trust hardening (2026-12-01)
+
+**Verified / public VPS:** `https://octogate.penipex.com` is publicly reachable through Cloudflare and Nginx with a Let's Encrypt certificate. Fastify and PostgreSQL run in an isolated Docker Compose project on the existing OVH VPS; PostgreSQL is not publicly exposed. API health reports `broadcastEnabled: false`, PostgreSQL-backed logical stores, and the reconciliation worker enabled. A read-only public Playwright smoke passed at 1440×900 and 390×844, and an API restart preserved the public sandbox snapshot hash.
+
+**Verified / recovery operations:** A systemd timer is enabled for daily PostgreSQL custom-format backups at 03:15 UTC. The first dump and SHA-256 sidecar were created under `/var/backups/octogate`; the dump checksum passed and the dump/config files are restricted. The VPS contains no OctoGate private key, keystore, seed phrase, or executor signer.
+
+**Verified / independent financial guard:** The vault now rejects an active owner-configured cross-robot conflict after TapeOut returns an allow result. The adversarial Solidity test forces a permissive mock policy and proves `ActiveConflict`, zero router calls, and unchanged input balance. Existing pause, limit, token/router allowlist, executor scope, duplicate request, and owner withdrawal checks remain outside TapeOut.
+
+**Verified / drift detection:** The read-only mainnet preflight now records the TapeOut factory ERC-1967 implementation slot, circuit beacon owner/implementation, factory/beacon/processor bytecode hashes, Breaker metadata/vectors, liquidity, and quote. The latest run at block `77334736` exits `2` as intended because the factory is unsealed, pins are not supplied, and the OctoGate mainnet factory is not configured. This is a fail-closed trust decision, not a claim that the third-party infrastructure is immutable.
+
 ## Competition release preparation (2026-11-30)
 
 **Verified / browser:** Playwright Chromium is installed through the free project dependency with a temporary cache/browser path. `npm run test:browser` passed against a disposable local server at 1440×900 and 390×844, covering public landing separation, sandbox robot registration, virtual funding, simulated order submission, activity persistence, controls summaries, modal focus/Escape close, and the underlying mobile overflow fix. The smoke test used no wallet and broadcast no transaction.

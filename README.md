@@ -10,6 +10,8 @@ The zero-budget MVP now has two explicit paths. Demo mode remains no-broadcast a
 
 ## Prototype
 
+Public release: [https://octogate.penipex.com](https://octogate.penipex.com). The public instance is a managed-VPS testnet/demo deployment; wallet transactions remain user- or executor-signed, and server broadcasting is disabled.
+
 Run the local demo API and dashboard:
 
 ```bash
@@ -68,6 +70,9 @@ OCTOGATE_DATABASE_URL=postgresql://localhost:5432/octogate npm run test:postgres
 # Playwright Chromium desktop/mobile smoke test (no wallet or blockchain write).
 PLAYWRIGHT_BROWSERS_PATH=/private/tmp/octogate-playwright-browsers npm run test:browser
 
+# Read-only Playwright smoke against the deployed public HTTPS URL.
+PLAYWRIGHT_BROWSERS_PATH=/private/tmp/octogate-playwright-browsers npm run test:browser:public
+
 # Read-only X Layer mainnet dependency, liquidity, quote, gas, and trust probe.
 npm run preflight:mainnet
 
@@ -80,6 +85,8 @@ Both scripts use only local demo credentials and simulated orders. They do not u
 Wallet-mode API additions are documented in `backend/README.md` and `/v1/openapi.json`: nonce/signature authentication, authenticated live state, transaction preparation, one-time robot credential registration/rotation/revocation, independent robot swap preparation, transaction-hash attachment, and read-only reconciliation. A prepared transaction is not a confirmed transaction; the robot or connected wallet must sign and submit it, then attach the resulting hash. The testnet-only `OCTOGATE_SYNTHETIC_V2_ROUTER=true` branch is reserved for the deployed V2-shaped mock router; live/mainnet preparation remains V3-only.
 
 The competition release evidence is in [JUDGE_ACCEPTANCE.md](JUDGE_ACCEPTANCE.md), the future mainnet procedure is in [MAINNET_RELEASE_RUNBOOK.md](MAINNET_RELEASE_RUNBOOK.md), and standalone external robot references are in [examples/robots/README.md](examples/robots/README.md). Public hosting limits and the zero-cost deployment boundary are documented in [PUBLIC_DEPLOYMENT.md](PUBLIC_DEPLOYMENT.md).
+
+The managed VPS procedure, including HTTPS, Compose updates, backups, recovery, and rollback, is documented in [deploy/VPS_DEPLOYMENT.md](deploy/VPS_DEPLOYMENT.md).
 
 ## Read first
 
