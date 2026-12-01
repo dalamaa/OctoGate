@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { join } from "node:path";
-import { JsonStateStore } from "../persistence/json-store.js";
+import { openStateStore, type AsyncStateStore } from "../persistence/state-store.js";
 
 const NONCE_TTL_MS = 10 * 60 * 1000;
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -54,16 +54,25 @@ function initialState(): AuthState {
 }
 
 export class WalletSessionStore {
-  private readonly store: JsonStateStore<AuthState>;
+  private readonly store: AsyncStateStore<AuthState>;
+  private readonly state: AuthState;
 
-  constructor(path = process.env.OCTOGATE_AUTH_STATE_FILE ?? join(process.cwd(), "backend/data/auth.json")) {
-    this.store = new JsonStateStore<AuthState>(path, initialState);
+  private constructor(store: AsyncStateStore<AuthState>, state: AuthState) {
+    this.store = store;
+    this.state = state;
+  }
+
+  static async create(path = process.env.OCTOGATE_AUTH_STATE_FILE ?? join(process.cwd(), "backend/data/auth.json")): Promise<WalletSessionStore> {
+    const store = await openStateStore({ key: "auth", filePath: path, initialState });
+    return new WalletSessionStore(store, await store.load());
   }
 
   get persistencePath(): string { return this.store.path; }
 
+  async close(): Promise<void> { await this.store.close(); }
+
   private load(): AuthState {
-    const state = this.store.load();
+    const state = this.state;
     const now = Date.now();
     for (const [nonceKey, challenge] of Object.entries(state.nonces)) {
       if (Date.parse(challenge.expiresAt) <= now) delete state.nonces[nonceKey];
@@ -72,9 +81,9 @@ export class WalletSessionStore {
     return state;
   }
 
-  private save(state: AuthState): void { this.store.save(state); }
+  private async save(state: AuthState): Promise<void> { await this.store.save(state); }
 
-  issueChallenge(address: `0x${string}`, chainId: number): AuthChallenge {
+  async issueChallenge(address: `0x${string}`, chainId: number): Promise<AuthChallenge> {
     const state = this.load();
     const issuedAt = new Date().toISOString();
     const expiresAt = new Date(Date.now() + NONCE_TTL_MS).toISOString();
@@ -88,7 +97,7 @@ export class WalletSessionStore {
     };
     challenge.message = signInMessage(challenge);
     state.nonces[key(address, chainId)] = challenge;
-    this.save(state);
+    await this.save(state);
     return challenge;
   }
 
@@ -96,7 +105,7 @@ export class WalletSessionStore {
     return this.load().nonces[key(address, chainId)];
   }
 
-  consumeChallenge(address: `0x${string}`, chainId: number, nonce: string): AuthChallenge {
+  async consumeChallenge(address: `0x${string}`, chainId: number, nonce: string): Promise<AuthChallenge> {
     const state = this.load();
     const nonceKey = key(address, chainId);
     const challenge = state.nonces[nonceKey];
@@ -104,11 +113,11 @@ export class WalletSessionStore {
       throw new Error("The sign-in challenge is missing, expired, or already used.");
     }
     delete state.nonces[nonceKey];
-    this.save(state);
+    await this.save(state);
     return challenge;
   }
 
-  createSession(address: `0x${string}`, chainId: number): { token: string; session: WalletSession } {
+  async createSession(address: `0x${string}`, chainId: number): Promise<{ token: string; session: WalletSession }> {
     const state = this.load();
     const token = randomBytes(32).toString("base64url");
     const session: WalletSession = {
@@ -118,7 +127,7 @@ export class WalletSessionStore {
     };
     state.sessions = state.sessions.filter((candidate) => candidate.address.toLowerCase() !== address.toLowerCase());
     state.sessions.push({ ...session, tokenHash: hash(token) });
-    this.save(state);
+    await this.save(state);
     return { token, session };
   }
 
@@ -132,11 +141,11 @@ export class WalletSessionStore {
     return publicSession;
   }
 
-  revoke(rawHeader: string | undefined): void {
+  async revoke(rawHeader: string | undefined): Promise<void> {
     const token = rawHeader?.startsWith("Bearer ") ? rawHeader.slice(7) : rawHeader;
     if (!token) return;
     const state = this.load();
     state.sessions = state.sessions.filter((candidate) => candidate.tokenHash !== hash(token));
-    this.save(state);
+    await this.save(state);
   }
 }

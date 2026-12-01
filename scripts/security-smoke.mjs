@@ -58,6 +58,9 @@ async function main() {
   result = await request('/v1/portfolio/controls', { method: 'PUT', key: 'demo_atlas_key', body: { maxTradeUsd: 0.1 } });
   assert(result.response.status === 401, 'robot credential could write portfolio controls');
 
+  result = await request('/v1/cross-robot/controls', { method: 'PUT', key: 'demo_owner_key', body: { sourceRobotId: 'robot_atlas', targetRobotId: 'robot_atlas', enabled: true, reason: 'invalid self-reference' } });
+  assert(result.response.status === 422 && result.payload.error.code === 'CROSS_ROBOT_SELF_REFERENCE', 'self-referencing cross-robot rule was accepted');
+
   result = await request('/v1/orders', {
     method: 'POST', key: 'demo_atlas_key', headers: { 'Idempotency-Key': 'security-expired-001' },
     body: { asset: 'USDC', side: 'buy', quoteAmount: 0.01, slippageBps: 50, expiry: '2000-01-01T00:00:00Z', provider: 'demo' },
@@ -115,7 +118,7 @@ async function main() {
   console.log(JSON.stringify({
     mode: 'simulated',
     broadcastEnabled: false,
-    passed: ['scoped credentials', 'owner-only controls and pause', 'expired requests', 'idempotency', 'concurrent orders', 'cross-order isolation', 'venue allowlist', 'exit-only behavior', 'JSON restart persistence'],
+    passed: ['scoped credentials', 'owner-only controls and pause', 'self-reference rejection', 'expired requests', 'idempotency', 'concurrent orders', 'cross-order isolation', 'venue allowlist', 'exit-only behavior', 'JSON restart persistence'],
     reconciliation: 'not implemented: no broadcast worker or pending transaction exists in demo mode',
   }, null, 2));
 }

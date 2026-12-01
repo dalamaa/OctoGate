@@ -3,9 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#f7f8fa" />
     <title>OctoGate — Your robots. Your capital. Your rules.</title>
-    <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="/prototype/styles.css" />
   </head>
   <body>
     <a class="skip-link" href="#app-view">Skip to content</a>
@@ -16,7 +16,7 @@
             <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
             <span class="brand-name">OctoGate</span>
           </button>
-          <span class="simulation-badge"><span class="status-dot"></span> Demo</span>
+          <span class="simulation-badge"><span class="status-dot"></span> Disconnected</span>
         </div>
         <nav class="nav-list" aria-label="App pages">
           <button class="nav-item" data-route="portfolio"><span class="icon" data-icon="grid" aria-hidden="true"></span><span>Portfolio</span></button>
@@ -28,7 +28,7 @@
         </nav>
         <div class="sidebar-foot">
           <div class="policy-signal"><span class="signal-icon"><span class="icon" data-icon="shield" aria-hidden="true"></span></span><div><strong>Policy engine</strong><span>Ready to evaluate</span></div><span class="status-dot teal"></span></div>
-          <button class="account-chip" data-action="connect-wallet"><span class="avatar">◎</span><span><strong>Demo workspace</strong><small>No wallet session</small></span><span class="icon" data-icon="chevron" aria-hidden="true"></span></button>
+          <button class="account-chip" data-action="connect-wallet"><span class="avatar">◎</span><span><strong>No wallet connected</strong><small>Connect to get started</small></span><span class="icon" data-icon="chevron" aria-hidden="true"></span></button>
         </div>
       </aside>
 
@@ -38,6 +38,7 @@
           <div class="breadcrumbs" aria-label="Breadcrumb"><span>Workspace</span><span class="icon" data-icon="chevron" aria-hidden="true"></span><strong id="page-kicker">Portfolio</strong></div>
           <div class="topbar-actions">
             <span class="network-pill"><span class="network-dot"></span>X Layer <span class="chain-id">196</span></span>
+            <button class="icon-button theme-toggle" data-action="toggle-theme" aria-label="Switch to dark mode" title="Switch theme"><span class="icon" data-icon="moon" aria-hidden="true"></span></button>
             <button class="icon-button" aria-label="Open notifications" title="Notifications"><span class="icon" data-icon="bell" aria-hidden="true"></span><span class="notification-dot"></span></button>
             <button class="wallet-button" data-action="connect-wallet"><span class="wallet-avatar">◎</span><span class="wallet-address">Connect wallet</span><span class="icon" data-icon="chevron" aria-hidden="true"></span></button>
           </div>
@@ -57,6 +58,6 @@
 
     <div id="modal-root"></div>
     <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
-    <script src="app.js"></script>
+    <script src="/prototype/app.js"></script>
   </body>
 </html>

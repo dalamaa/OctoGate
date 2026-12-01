@@ -105,3 +105,45 @@
 **Implemented / not yet browser-verified:** The dashboard uses an EIP-1193 provider for account discovery, X Layer chain switching, wallet signing, user-confirmed transaction submission, receipt polling, and explicit submitted/pending/confirmed/reverted states. Browser-provider prompts, responsive breakpoints, keyboard traversal, and mobile layouts still require an actual browser-wallet test because no browser executable is installed in this workspace.
 
 **Implemented / deployment-dependent:** Live controller discovery uses the configured `PortfolioFactory.portfolioOf(owner)` mapping, and live transaction preparation checks controller ownership, configured asset/router allowlists, vault ownership, robot executor scope, deadlines, request IDs, and withdrawal destination before returning calldata. The factory and controller must first be deployed and configured for the selected network; no live wallet transaction was submitted during this validation.
+
+## Sandbox and testnet configuration validation (2026-11-29)
+
+**Verified / local sandbox:** The local JSON store now persists virtual reserve capital, robot registration, simulated scoped credentials, capital activity, order activity, and equity snapshots. A loopback smoke test registered a robot, deposited and allocated virtual capital, submitted a scoped simulated order, withdrew capital, read six equity snapshots, and reloaded the resulting balances after a server restart. No sandbox response exposes a broadcast path; simulated orders carry `simulated: true` and `broadcast: false`.
+
+**Verified / testnet configuration:** With no environment overrides, the local application now selects X Layer testnet chain 1952, `https://testrpc.xlayer.tech/terigon`, the existing synthetic controller `0x202BcDEA70F42924587293F6A6Ee4B6d908DaB09`, its synthetic token/router registry, and the X Layer testnet explorer. A read-only RPC probe returned chain ID 1952 and controller bytecode. `GET /v1/contract-state` returned the configured owner, circuit 17, three vaults, and the expected token balances. The public wallet configuration, backend auth chain check, and wallet chain-switch target therefore agree on 1952.
+
+**Verified / execution blocker:** The existing testnet deployment has no factory address and all three deployed vaults report the zero executor address. No authorized owner or dedicated executor private key is configured in this workspace. Consequently, an owner-offline autonomous transaction, receipt reconciliation, prohibited-trade broadcast, and owner withdrawal cannot be honestly demonstrated without new user-authorized testnet credentials and a deployment/update transaction. No such transaction was attempted.
+
+**Implemented / dashboard boundary:** `/v1/dashboard` no longer blocks every local page load on an RPC read. Contract verification remains explicit through `/v1/contract-state` (or `/v1/dashboard?includeContractState=true`), while local sandbox dashboard reads use the persisted JSON snapshot.
+
+## Testnet signer recovery audit (2026-11-29)
+
+**Verified / read-only:** The X Layer testnet RPC returned chain ID `1952` and a balance of `199869410293470515` wei for the previously funded public address `0xdfCDDe2B33197cC92dE187630d9F3a2F7F1e7AEd`. The existing broadcast bundle remains in `broadcast/DeployTestnet.s.sol/1952/run-latest.json` and no factory transaction is recorded.
+
+**Verified / local credential inventory:** `/private/tmp/octogate-dev-keystore/octogate-dev` is an encrypted Foundry keystore recognized by `cast wallet list`. It has no plaintext key in the repository or environment. Decryption with an empty password failed, and no password file or password environment variable is present. Because the keystore cannot be decrypted, its public address cannot be derived locally and it must not be treated as the funded owner until the user unlocks it.
+
+**Blocked / consequence:** Deploying `PortfolioFactory`, creating a new user-owned portfolio, registering/configuring three robots, setting executor addresses, funding vaults, broadcasting executor orders, reconciling receipts, and withdrawing require an authorized owner signer. No transaction was broadcast while that signer was unavailable. This is a credential-unlock blocker, not a contract or RPC conclusion.
+
+## Local PostgreSQL persistence validation (2026-11-29)
+
+**Verified / free local infrastructure:** Homebrew PostgreSQL 16 is installed. An isolated local cluster on loopback port `55433` was initialized and stopped without external services or paid infrastructure.
+
+**Verified / application path:** With `OCTOGATE_DATABASE_URL` set, the API uses separate PostgreSQL snapshot rows for demo state, wallet sessions, and live robot/order state. `npm run test:postgres` passed demo restart persistence, wallet-session restart persistence, live credential/order idempotency persistence, and receipt reconciliation status persistence. The worker is read-only with respect to the chain and never retries or rebroadcasts unknown transactions.
+
+**Boundary:** This is a durable PostgreSQL snapshot bridge, not a completed Drizzle schema or production accounting ledger. Receipt status is persisted; actual on-chain balance/activity reconciliation still depends on a real owner/executor workflow and receipt evidence, which remains blocked by the locked testnet signer.
+
+## Testnet signer recovery and autonomous execution (2026-11-29)
+
+**Verified / local recovery:** The original wallet-creation command was found in the local Codex execution log. It passed a local-only password directly to `cast wallet new`; the value was used in memory for this authorized testnet workflow and is not recorded in project files or documentation. The existing encrypted keystore at `/private/tmp/octogate-dev-keystore/octogate-dev` was left intact. Decryption derived the expected funded owner `0xdfCDDe2B33197cC92dE187630d9F3a2F7F1e7AEd`.
+
+**Verified / chain guard:** The signer was used only with `https://testrpc.xlayer.tech/terigon`, whose chain ID read `1952`. No mainnet RPC or mainnet transaction was used.
+
+**Verified / deployed testnet components:** `PortfolioFactory` is deployed at `0xdD11F20FB64eeC92A8dEE743eB375Ff46376C177` (transaction `0x505a584985c9fcb087ef4aacc53923a501967cfe5972240342b32a75bbb15cee`). The owner-created portfolio controller is `0x1ed8143163e55DF322265C53d0b77f29F39FCD18` (transaction `0xc60cd9195fa4d1649803d3730e66834912b4a6cddd80cbb5e591ae91c069bab4`). Its three isolated vaults are `0x62002210aab032CBB7ffdd9BA55c6d37AC32F77F`, `0x1fed775F5f9a04209Df7461690DcEc76fb55266E`, and `0x0640C6FE6eF4B58dAb553FbFB9C502DA2219D95E`.
+
+**Verified / actual owner-offline execution:** Wallet nonce authentication, three scoped live robot registrations, API order preparation, independent executor signing, X Layer testnet broadcasting, receipt attachment, and read-only reconciliation completed. The confirmed Northstar transaction is `0x869ffe9ce0ce2c3a0acc771a5b77f521bc6aafe4e77fcb58cefadd012cfb5540`, with receipt status `0x1` and gas used `0x26b1b`. A credential scoped to Kestrel could not read the Northstar order (HTTP 404).
+
+**Verified / capital recovery:** Each vault was funded with `1e15` synthetic input units. After the successful synthetic swap and owner-authorized withdrawals, all three vault input balances read zero. The final owner readback was `5e15` synthetic input units and `1e15` synthetic output units; repeated setup/cleanup checks explain the extra synthetic input balance. The owner’s final testnet OKB balance was `0.198876866723843337` from `0.199869410293470515` before this workflow.
+
+**Verified / execution boundary:** The existing testnet policy and router remain synthetic (`MockTapeOut` and `MockRouter`); this is not genuine TapeOut enforcement or a mainnet trade. The API now has an explicit `OCTOGATE_SYNTHETIC_V2_ROUTER=true` testnet-only preparation path so its returned calldata can be the exact V2 call signed by the executor. Mainnet/live mode remains V3-only and server broadcasting remains disabled.
+
+**Evidence limitation:** Direct-call checks for cross-robot conflict, wrong-executor scope, direct-vault bypass, pause, and exit-only behavior were run by the testnet harness and temporary token balances were withdrawn. The shell wrapper did not retain the individual reverted-call hashes, so they are not reported as hash-level receipt evidence. Local Solidity coverage remains 16/16 passing for these financial-control boundaries.

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { Address, Hex } from "viem";
-import { JsonStateStore } from "../persistence/json-store.js";
+import { openStateStore, type AsyncStateStore } from "../persistence/state-store.js";
 import type { PreparedTransaction } from "./transaction-service.js";
 
 type LiveRobot = {
@@ -38,21 +38,30 @@ function digest(value: string): string { return createHash("sha256").update(valu
 function rawBearer(rawHeader: string | undefined): string | undefined { return rawHeader?.startsWith("Bearer ") ? rawHeader.slice(7) : rawHeader; }
 
 export class LiveRobotRegistry {
-  private readonly store: JsonStateStore<RegistryState>;
+  private readonly store: AsyncStateStore<RegistryState>;
 
-  constructor(path = process.env.OCTOGATE_LIVE_STATE_FILE ?? join(process.cwd(), "backend/data/live.json")) {
-    this.store = new JsonStateStore<RegistryState>(path, initialState);
+  private constructor(store: AsyncStateStore<RegistryState>, state: RegistryState) {
+    this.store = store;
+    this.state = state;
   }
 
-  private load(): RegistryState { return this.store.load(); }
-  private save(state: RegistryState): void { this.store.save(state); }
+  private state: RegistryState;
+
+  static async create(path = process.env.OCTOGATE_LIVE_STATE_FILE ?? join(process.cwd(), "backend/data/live.json")): Promise<LiveRobotRegistry> {
+    const store = await openStateStore({ key: "live", filePath: path, initialState });
+    return new LiveRobotRegistry(store, await store.load());
+  }
+
+  get persistencePath(): string { return this.store.path; }
+
+  async close(): Promise<void> { await this.store.close(); }
 
   list(owner: Address): Array<Omit<LiveRobot, "credentialHash">> {
-    return this.load().robots.filter((robot) => robot.owner.toLowerCase() === owner.toLowerCase()).map(({ credentialHash: _credentialHash, ...publicRobot }) => publicRobot);
+    return this.state.robots.filter((robot) => robot.owner.toLowerCase() === owner.toLowerCase()).map(({ credentialHash: _credentialHash, ...publicRobot }) => publicRobot);
   }
 
-  register(input: { owner: Address; controller: Address; robotId: Hex; name: string; vault: Address; executor?: Address }): { robot: Omit<LiveRobot, "credentialHash">; credential: string } {
-    const state = this.load();
+  async register(input: { owner: Address; controller: Address; robotId: Hex; name: string; vault: Address; executor?: Address }): Promise<{ robot: Omit<LiveRobot, "credentialHash">; credential: string }> {
+    const state = this.state;
     if (!/^[\w .-]{1,80}$/.test(input.name)) throw new Error("Robot name must be 1–80 letters, numbers, spaces, dots, or hyphens.");
     if (state.robots.some((robot) => robot.owner.toLowerCase() === input.owner.toLowerCase() && robot.controller.toLowerCase() === input.controller.toLowerCase() && robot.robotId.toLowerCase() === input.robotId.toLowerCase())) {
       throw new Error("This robot is already registered for the connected portfolio.");
@@ -64,7 +73,7 @@ export class LiveRobotRegistry {
       createdAt: new Date().toISOString(),
     };
     state.robots.push(robot);
-    this.save(state);
+    await this.store.save(state);
     const { credentialHash: _credentialHash, ...publicRobot } = robot;
     return { robot: publicRobot, credential };
   }
@@ -72,39 +81,39 @@ export class LiveRobotRegistry {
   authenticate(rawHeader: string | undefined): LiveRobot {
     const token = rawBearer(rawHeader);
     if (!token) throw new Error("A scoped robot credential is required.");
-    const robot = this.load().robots.find((candidate) => candidate.credentialHash === digest(token) && !candidate.revokedAt);
+    const robot = this.state.robots.find((candidate) => candidate.credentialHash === digest(token) && !candidate.revokedAt);
     if (!robot) throw new Error("The robot credential is invalid or revoked.");
     return robot;
   }
 
-  revoke(owner: Address, robotId: Hex): void {
-    const state = this.load();
+  async revoke(owner: Address, robotId: Hex): Promise<void> {
+    const state = this.state;
     const robot = state.robots.find((candidate) => candidate.owner.toLowerCase() === owner.toLowerCase() && candidate.robotId.toLowerCase() === robotId.toLowerCase());
     if (!robot) throw new Error("Live robot registration was not found.");
     robot.revokedAt = new Date().toISOString();
-    this.save(state);
+    await this.store.save(state);
   }
 
-  rotate(owner: Address, robotId: Hex): { credentialId: string; credential: string } {
-    const state = this.load();
+  async rotate(owner: Address, robotId: Hex): Promise<{ credentialId: string; credential: string }> {
+    const state = this.state;
     const robot = state.robots.find((candidate) => candidate.owner.toLowerCase() === owner.toLowerCase() && candidate.robotId.toLowerCase() === robotId.toLowerCase());
     if (!robot) throw new Error("Live robot registration was not found.");
     const credential = `og_live_${randomBytes(24).toString("base64url")}`;
     robot.credentialHash = digest(credential);
     robot.credentialId = `cred_${randomBytes(10).toString("hex")}`;
     robot.revokedAt = undefined;
-    this.save(state);
+    await this.store.save(state);
     return { credentialId: robot.credentialId, credential };
   }
 
   getOrder(robot: LiveRobot, orderId: string): PreparedLiveOrder {
-    const order = this.load().orders.find((candidate) => candidate.id === orderId && candidate.robotId.toLowerCase() === robot.robotId.toLowerCase());
+    const order = this.state.orders.find((candidate) => candidate.id === orderId && candidate.robotId.toLowerCase() === robot.robotId.toLowerCase());
     if (!order) throw new Error("Order was not found for this robot credential.");
     return order;
   }
 
-  recordOrder(robot: LiveRobot, idempotencyKey: string, transaction: PreparedTransaction): PreparedLiveOrder {
-    const state = this.load();
+  async recordOrder(robot: LiveRobot, idempotencyKey: string, transaction: PreparedTransaction): Promise<PreparedLiveOrder> {
+    const state = this.state;
     const existing = state.orders.find((order) => order.robotId.toLowerCase() === robot.robotId.toLowerCase() && order.idempotencyKey === idempotencyKey);
     if (existing) return existing;
     const order: PreparedLiveOrder = {
@@ -120,32 +129,32 @@ export class LiveRobotRegistry {
       updatedAt: new Date().toISOString(),
     };
     state.orders.push(order);
-    this.save(state);
+    await this.store.save(state);
     return order;
   }
 
-  attachTransaction(robot: LiveRobot, orderId: string, transactionHash: Hex): PreparedLiveOrder {
-    const state = this.load();
+  async attachTransaction(robot: LiveRobot, orderId: string, transactionHash: Hex): Promise<PreparedLiveOrder> {
+    const state = this.state;
     const order = state.orders.find((candidate) => candidate.id === orderId && candidate.robotId.toLowerCase() === robot.robotId.toLowerCase());
     if (!order) throw new Error("Order was not found for this robot credential.");
     if (order.transactionHash && order.transactionHash.toLowerCase() !== transactionHash.toLowerCase()) throw new Error("A different transaction hash is already attached to this order.");
     order.transactionHash = transactionHash;
     order.status = "submitted";
     order.updatedAt = new Date().toISOString();
-    this.save(state);
+    await this.store.save(state);
     return order;
   }
 
   pendingOrders(): PreparedLiveOrder[] {
-    return this.load().orders.filter((order) => Boolean(order.transactionHash) && ["submitted", "pending", "unknown"].includes(order.status));
+    return this.state.orders.filter((order) => Boolean(order.transactionHash) && ["submitted", "pending", "unknown"].includes(order.status));
   }
 
-  updateStatus(orderId: string, status: PreparedLiveOrder["status"]): void {
-    const state = this.load();
+  async updateStatus(orderId: string, status: PreparedLiveOrder["status"]): Promise<void> {
+    const state = this.state;
     const order = state.orders.find((candidate) => candidate.id === orderId);
     if (!order) return;
     order.status = status;
     order.updatedAt = new Date().toISOString();
-    this.save(state);
+    await this.store.save(state);
   }
 }

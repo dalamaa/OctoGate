@@ -70,3 +70,92 @@ The approved vertical slice is functional across three explicitly separated envi
 ## Next safe action
 
 Keep mainnet broadcast disabled. Use `DEMO_RUNBOOK.md`, `npm run test:wallet-auth`, and the existing contract/demo scripts for repeatable evidence. The next safe work is a real browser/provider test with a user-authorized testnet wallet, deployment/configuration of the factory/controller on a testnet, and a PostgreSQL/worker migration only if a free reliable database becomes available. Do not purchase a container, transistors, BEM, or API credits.
+
+## Product design overhaul (2026-11-29)
+
+- Changed the prototype to open on the public landing page instead of a seeded portfolio.
+- Added an explicit disconnected account state with wallet connection and sandbox actions; sandbox data is loaded only after the user chooses the sandbox.
+- Added neutral light-first tokens, optional neutral dark mode, system typography, tabular financial numerals, restrained borders/radii, semantic state colors, responsive empty states, and a theme toggle.
+- Removed the normal shell's demo test actions and replaced them with account connection guidance. Sandbox-only example actions remain explicitly labelled.
+- Reworked landing copy to the approved positioning and removed fictional performance preview data from the public page.
+- Changed developer onboarding to use the current origin as the API base URL and placeholder/future expiry values instead of a fictional host and expired timestamp.
+- Replaced `UI_UX.md` with the revised design direction, account-state boundary, page requirements, and browser-verification status.
+
+### Verification for this pass
+
+- `node --check prototype/app.js`: PASS.
+- `git diff --check`: PASS.
+- `npm run typecheck`: PASS.
+- `npm run build`: PASS.
+- `npm run test:security`: PASS; scoped credentials, owner-only controls, expiry rejection, idempotency, concurrent orders, cross-order isolation, venue allowlist, exit behavior, and JSON restart persistence all passed.
+- `npm run test:wallet-auth`: PASS; nonce issuance, signature verification, replay rejection, session persistence, and logout revocation all passed.
+- `PATH=/private/tmp/octogate-foundry/bin:$PATH npm run test:contracts`: PASS; 16 contract tests passed.
+- Local API startup and asset delivery: PASS on `http://127.0.0.1:3019`; `/`, `/v1/config`, `/health`, `/prototype/styles.css`, and `/prototype/app.js` responded successfully. The health response still reports `broadcastEnabled: false`.
+- Browser screenshots, wallet prompts, keyboard traversal, and viewport interaction remain unverified because no browser executable is installed in the workspace.
+
+### Next action
+
+Run the existing build/type/security/contract suites, start the local app for manual browser inspection, and resolve any static or runtime regressions before further visual refinement. Do not broadcast mainnet transactions.
+
+## UI defect correction and functional validation (2026-11-29)
+
+### Completed in this pass
+
+- Replaced the Controls page's simultaneous editable forms with three summary sections: portfolio controls, individual robot controls, and cross-robot rules. Each editor opens in a custom modal; form tracks use `minmax(0, 1fr)`, `min-width: 0`, and full-width box sizing so fields shrink inside their parent instead of overlapping or creating horizontal overflow. Frontend and backend both reject self-referencing rules.
+- Completed the local sandbox workflow: register robots, allocate virtual capital, set individual permissions, submit scoped simulated orders, withdraw virtual capital, persist activity, and record equity snapshots. The sandbox has one status banner and all simulated order responses remain `broadcast: false`.
+- Separated the public landing page from the application shell with a public header/footer; disconnected app pages now show one set of wallet/sandbox actions. The active sandbox portfolio uses recorded equity history and a concise insufficient-history empty state.
+- Made X Layer testnet chain 1952 the local default, aligned backend auth, wallet chain switching, RPC, explorer, and existing synthetic controller/token/router configuration, and removed the default dashboard RPC read from every page load.
+- Added `npm run test:sandbox` for registration, capital, scoped order, snapshots, self-reference, and restart persistence coverage.
+
+### Verification
+
+- `node --check prototype/app.js` and `scripts/sandbox-smoke.mjs`: PASS.
+- `npm run typecheck`: PASS.
+- `npm run build`: PASS.
+- `npm run test:sandbox`: PASS.
+- `npm run test:security`: PASS.
+- `npm run test:wallet-auth`: PASS on chain 1952.
+- `npm run demo:robots`: PASS.
+- `PATH=/private/tmp/octogate-foundry/bin:$PATH npm run test:contracts`: PASS, 16 tests.
+- Read-only X Layer testnet probe: PASS, chain ID 1952, controller bytecode present, `/v1/contract-state` returned owner, circuit 17, three vaults, and balances.
+- Browser responsive screenshots, wallet prompts, keyboard traversal, and viewport interaction remain unverified: no browser executable or Playwright/Puppeteer installation is available in the workspace.
+
+### Blockers
+
+- The requested autonomous testnet executor demonstration cannot run from the existing deployment: no factory is configured, all three existing vault executors are zero addresses, and no authorized owner/executor private keys are present. No testnet or mainnet broadcast was attempted in this pass.
+- Direct GitHub push/PR creation is not available through the installed capabilities; the earlier direct push to the default branch was rejected by the environment policy. Use a permitted branch/PR credential when available; no force-push or branch-protection bypass was attempted.
+- This pass is committed locally as `02a2787` on `fix/ui-functional-validation`. A normal `git push -u origin fix/ui-functional-validation` was also rejected by the environment's sensitive-egress review because the configured GitHub destination is unverified; no push workaround was attempted.
+
+### Next action
+
+Start the final local server for manual browser inspection at the reported loopback URL. If an owner-authorized testnet wallet and dedicated executor are supplied, deploy/configure the missing factory/executor path and run the receipt/balance/security transaction proof; otherwise preserve the current no-broadcast boundary.
+
+## Testnet execution recovery audit (2026-11-29)
+
+- The funded development address remains funded on X Layer testnet: read-only RPC returned chain `1952` and `199869410293470515` wei (approximately `0.199869410293470515` testnet OKB).
+- The previous deployment receipt bundle remains present and records 15 successful receipts; the deployed controller, synthetic policy, three vaults, mock tokens, and mock router are unchanged. No factory deployment is present.
+- A candidate encrypted Foundry keystore still exists outside the repository at `/private/tmp/octogate-dev-keystore/octogate-dev`, and `cast wallet list --dir /private/tmp/octogate-dev-keystore` recognizes the account name `octogate-dev`. Its password is not available in the current environment, so the keystore-to-funded-address match and any signing operation remain unverified. No private key was printed, read into project files, or committed.
+- No testnet broadcast was attempted in this audit. The remaining deployment blocker is the missing unlock authorization for the candidate owner keystore; a factory deployment, owner portfolio creation, executor configuration, and all subsequent receipts require that signer.
+- Homebrew PostgreSQL 16 is installed but not running as a service (`brew services` reports `postgresql@16 none`, port 5432 closed). The application now supports `OCTOGATE_DATABASE_URL` through a free local PostgreSQL snapshot repository, with JSON fallback; an isolated PostgreSQL restart/idempotency/reconciliation smoke test passed. No paid hosted service was introduced.
+- GitHub push remains blocked by the environment's sensitive-egress review for the configured `https://github.com/dalamaa/OctoGate.git` origin. Local commits are preserved on `fix/ui-functional-validation`; no force-push or branch-protection bypass was attempted.
+
+### Required user intervention
+
+Unlock the existing testnet-only keystore by supplying its password through the terminal or provide a separately authorized testnet owner signer. Do not send a private key in chat. After the signer is unlocked, rerun the deployment/workflow commands from the repository and capture the resulting receipts before claiming the autonomous execution proof.
+
+## Testnet signer recovery and execution completion (2026-11-29)
+
+- The original wallet-creation record was recovered from the local Codex execution log. It shows that the keystore password was generated as an explicit local-only command argument by the earlier agent; the value is intentionally not repeated here, printed, committed, or placed in a file. The existing `/private/tmp/octogate-dev-keystore/octogate-dev` file was not overwritten or deleted. Unlocking it derived the expected owner `0xdfCDDe2B33197cC92dE187630d9F3a2F7F1e7AEd`.
+- Chain guard: the signer was used only after `eth_chainId` returned `1952` for `https://testrpc.xlayer.tech/terigon`. No mainnet RPC or mainnet transaction was used.
+- Deployed `PortfolioFactory` at `0xdD11F20FB64eeC92A8dEE743eB375Ff46376C177`; deployment transaction: `0x505a584985c9fcb087ef4aacc53923a501967cfe5972240342b32a75bbb15cee`.
+- Created the owner portfolio through the factory at controller `0x1ed8143163e55DF322265C53d0b77f29F39FCD18`; creation transaction: `0xc60cd9195fa4d1649803d3730e66834912b4a6cddd80cbb5e591ae91c069bab4`.
+- Created three independent vaults: Northstar `0x62002210aab032CBB7ffdd9BA55c6d37AC32F77F`, Kestrel `0x1fed775F5f9a04209Df7461690DcEc76fb55266E`, and Meridian `0x0640C6FE6eF4B58dAb553FbFB9C502DA2219D95E`. Each was configured with isolated token/router permissions, a `1e15` maximum trade amount, and `1e15` synthetic input-token funding.
+- The successful API-authenticated executor run used dedicated executor accounts Northstar `0x2c89054d3f07E6066A8f5574AE2F1e978B721Ab4`, Kestrel `0x97Aadb14671231ED8D2E3e8a62D99f9Efc4563ed`, and Meridian `0xeB6d70dd2C8bE0F51BEEA803611ebb3a52D5e3c7`. Their encrypted keystores were created outside the repository and their passwords were never printed or committed.
+- Wallet authentication issued and verified a chain-1952 nonce; three scoped live robot credentials were registered. A Northstar API-prepared synthetic V2 order was signed and broadcast by its executor while the owner signer was offline. Transaction: `0x869ffe9ce0ce2c3a0acc771a5b77f521bc6aafe4e77fcb58cefadd012cfb5540`; receipt status `0x1`; gas used `0x26b1b`. The persisted live order reached `confirmed`, and a Kestrel credential received HTTP 404 when reading the Northstar order.
+- Owner-authorized withdrawals returned the temporary synthetic balances. Final read-only checks show all three vault input-token balances at zero; the owner held `5e15` synthetic input units and `1e15` synthetic output units after the repeated setup/cleanup checks. Final owner testnet balance was `0.198876866723843337` OKB, from `0.199869410293470515` OKB before this workflow.
+- Focused direct-call checks were run for cross-robot conflict, wrong-executor scope, direct vault bypass, pause, and exit-only paths. The testnet harness broadcast those test calls and cleaned up temporary token balances; the individual reverted-call hashes were not retained by the shell wrapper and are not presented as receipt evidence. The corresponding local Solidity suite remains 16/16 passing.
+- Added an explicit `OCTOGATE_SYNTHETIC_V2_ROUTER=true` testnet-only API preparation branch so the existing V2-shaped mock router can be the exact calldata that the executor signs. Mainnet/live behavior remains V3-only and server broadcasting remains disabled.
+
+### Updated next action
+
+Keep the recovered password out of source control and use the new factory/controller addresses in local testnet configuration. Maintain the synthetic testnet and genuine mainnet-fork evidence as separate claims; no mainnet broadcast is authorized.

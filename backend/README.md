@@ -52,7 +52,7 @@ The live API provides:
 - `GET /v1/live/portfolio` with owner-checked controller/vault state;
 - `POST /v1/live/transactions/prepare` for owner-authorized factory, vault, approval, deposit, withdrawal, pause, and control calls;
 - `POST /v1/live/robots` after a vault receipt to issue a one-time, hash-only scoped robot credential;
-- `POST /v1/live/orders/prepare` for a robot to obtain a validated Uniswap V3 `executeSwapV3` call, then sign and submit it from its own configured executor wallet;
+- `POST /v1/live/orders/prepare` for a robot to obtain a validated call, then sign and submit it from its own configured executor wallet. Live/mainnet mode prepares Uniswap V3 `executeSwapV3`; the explicitly enabled testnet mock-router mode prepares the deployed V2-shaped `executeSwap` call.
 - transaction-hash attachment and status routes plus an opt-in read-only reconciliation worker (`OCTOGATE_RECONCILIATION_ENABLED=true`).
 
 These routes prepare or reconcile transactions; they do not prove a successful fill until the X Layer receipt says so. The factory and controller must be deployed and configured before wallet mode can create or discover a portfolio. The current testnet deployment remains synthetic TapeOut and is not a genuine mainnet processor deployment.

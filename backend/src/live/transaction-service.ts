@@ -21,6 +21,7 @@ const controllerAbi = parseAbi([
   "function setRobotActive(bytes32 robotId, bool active)",
   "function setConflict(bytes32 robotId, bytes32 conflictingRobot)",
   "function setGlobalPaused(bool paused)",
+  "function executeSwap(bytes32 robotId, address router, address tokenIn, address tokenOut, uint256 amountIn, uint256 amountOutMinimum, uint256 deadline, bytes32 requestId, bool exitOrder) returns (uint256 amountOut)",
   "function executeSwapV3(bytes32 robotId, address router, address tokenIn, address tokenOut, uint24 poolFee, uint256 amountIn, uint256 amountOutMinimum, uint256 deadline, bytes32 requestId, bool exitOrder) returns (uint256 amountOut)",
 ]);
 
@@ -213,7 +214,8 @@ export class LiveTransactionService {
     const router = configuredRouter(order.router);
     const tokenIn = knownAsset(order.tokenIn);
     const tokenOut = knownAsset(order.tokenOut);
-    const poolFee = requireUint(order.poolFee, "poolFee");
+    const syntheticTestnetV2 = liveChain().id === 1952 && process.env.OCTOGATE_SYNTHETIC_V2_ROUTER === "true";
+    const poolFee = syntheticTestnetV2 ? 0n : requireUint(order.poolFee, "poolFee");
     if (poolFee > 1_000_000n) throw new Error("poolFee is outside the supported Uniswap V3 range.");
     const amountIn = requireUint(order.amountIn, "amountIn");
     if (amountIn === 0n) throw new Error("amountIn must be greater than zero.");
@@ -224,11 +226,18 @@ export class LiveTransactionService {
     const requestId = requireBytes32(order.requestId, "requestId");
     if (requestId === "0x0000000000000000000000000000000000000000000000000000000000000000") throw new Error("requestId cannot be zero.");
     const exitOrder = order.exitOrder === true;
-    return this.tx("executeSwapV3", input.executor, input.controller, encodeFunctionData({
-      abi: controllerAbi,
-      functionName: "executeSwapV3",
-      args: [input.robotId, router, tokenIn, tokenOut, Number(poolFee), amountIn, amountOutMinimum, deadline, requestId, exitOrder],
-    }), { robotId: input.robotId, vault: await this.resolveVault(input.controller, input.robotId) });
+    const data = syntheticTestnetV2
+      ? encodeFunctionData({
+          abi: controllerAbi,
+          functionName: "executeSwap",
+          args: [input.robotId, router, tokenIn, tokenOut, amountIn, amountOutMinimum, deadline, requestId, exitOrder],
+        })
+      : encodeFunctionData({
+          abi: controllerAbi,
+          functionName: "executeSwapV3",
+          args: [input.robotId, router, tokenIn, tokenOut, Number(poolFee), amountIn, amountOutMinimum, deadline, requestId, exitOrder],
+        });
+    return this.tx(syntheticTestnetV2 ? "executeSwap" : "executeSwapV3", input.executor, input.controller, data, { robotId: input.robotId, vault: await this.resolveVault(input.controller, input.robotId) });
   }
 
   async receipt(hash: Hex, owner: Address) {

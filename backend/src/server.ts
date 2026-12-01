@@ -21,13 +21,13 @@ import { LiveTransactionService, robotIdFromInput } from "./live/transaction-ser
 
 const here = dirname(fileURLToPath(import.meta.url));
 const projectRoot = join(here, "../..");
-const store = new DemoStore();
+const store = await DemoStore.create();
 const contractState = new XLayerContractStateReader();
-const sessions = new WalletSessionStore();
+const sessions = await WalletSessionStore.create();
 const liveTransactions = new LiveTransactionService();
-const liveRobots = new LiveRobotRegistry();
+const liveRobots = await LiveRobotRegistry.create();
 const reconciliationWorker = new LiveReconciliationWorker(liveRobots, (hash, from, to) => liveTransactions.transactionStatus(hash, from, to));
-const runtimeChainId = Number(process.env.OCTOGATE_CHAIN_ID ?? 196);
+const runtimeChainId = Number(process.env.OCTOGATE_CHAIN_ID ?? 1952);
 
 const openApi = {
   openapi: "3.0.3",
@@ -42,6 +42,9 @@ const openApi = {
     "/cross-robot/controls": { put: { summary: "Update a cross-robot rule" } },
     "/portfolio/controls": { put: { summary: "Update portfolio-wide controls" } },
     "/demo/robots/{robotId}/active": { post: { summary: "Update a robot's persisted demo operating state (owner only)" } },
+    "/sandbox/robots": { post: { summary: "Register a virtual sandbox robot (owner only)" } },
+    "/sandbox/funds": { post: { summary: "Move virtual sandbox capital (owner only)" } },
+    "/sandbox": { get: { summary: "Read persisted virtual sandbox state" } },
     "/credentials/{id}/revoke": { post: { summary: "Revoke the calling robot credential" } },
     "/contract-state": { get: { summary: "Read configured X Layer controller and vault state" } },
     "/config": { get: { summary: "Read wallet and live-network configuration" } },
@@ -93,7 +96,7 @@ export function buildServer(): FastifyInstance {
   const app = Fastify({ logger: true });
   void app.register(cors, { origin: true });
   if (process.env.OCTOGATE_RECONCILIATION_ENABLED === "true") reconciliationWorker.start();
-  app.addHook("onClose", async () => { reconciliationWorker.stop(); });
+  app.addHook("onClose", async () => { reconciliationWorker.stop(); await liveRobots.close(); await sessions.close(); await store.close(); });
 
   app.get("/health", async () => ({
     ok: true,
@@ -115,7 +118,7 @@ export function buildServer(): FastifyInstance {
     if (Number(body.chainId) !== runtimeChainId) {
       return reply.code(409).send({ error: { code: "CHAIN_MISMATCH", message: `Connect to X Layer chain ${runtimeChainId} before signing in.` } });
     }
-    const challenge = sessions.issueChallenge(getAddress(body.address), Number(body.chainId));
+    const challenge = await sessions.issueChallenge(getAddress(body.address), Number(body.chainId));
     return { ...challenge, sessionStorage: "browser sessionStorage only; the server stores only a token hash" };
   });
 
@@ -132,8 +135,8 @@ export function buildServer(): FastifyInstance {
       if (!challenge || challenge.nonce !== body.nonce) return reply.code(401).send({ error: { code: "AUTH_CHALLENGE_INVALID", message: "The sign-in challenge is missing or expired. Request a new one." } });
       const recovered = await recoverMessageAddress({ message: signInMessage(challenge), signature: body.signature as Hex });
       if (recovered.toLowerCase() !== address.toLowerCase()) return reply.code(401).send({ error: { code: "SIGNATURE_MISMATCH", message: "The signature does not belong to the requested wallet." } });
-      sessions.consumeChallenge(address, chainId, body.nonce);
-      const result = sessions.createSession(address, chainId);
+      await sessions.consumeChallenge(address, chainId, body.nonce);
+      const result = await sessions.createSession(address, chainId);
       return { address: result.session.address, chainId: result.session.chainId, expiresAt: result.session.expiresAt, token: result.token };
     } catch (error) {
       if (error instanceof Error) return reply.code(401).send({ error: { code: "AUTH_FAILED", message: error.message } });
@@ -148,7 +151,7 @@ export function buildServer(): FastifyInstance {
   });
 
   app.post("/v1/auth/logout", async (request) => {
-    sessions.revoke(authHeader(request));
+    await sessions.revoke(authHeader(request));
     return { authenticated: false };
   });
 
@@ -211,7 +214,7 @@ export function buildServer(): FastifyInstance {
       const robotId = robotIdFromInput(body.robotId);
       const vault = await liveTransactions.resolveVault(controller, robotId);
       const executor = body.executor === undefined || body.executor === "" ? undefined : getAddress(String(body.executor));
-      const result = liveRobots.register({ owner: session.address, controller, robotId, name: body.name, vault, executor });
+      const result = await liveRobots.register({ owner: session.address, controller, robotId, name: body.name, vault, executor });
       return reply.code(201).send({ mode: "live", simulated: false, robot: result.robot, credential: result.credential, credentialWarning: "This is the only response containing the credential. Store it in the robot's secret manager; OctoGate stores only a hash." });
     } catch (error) {
       return reply.code(422).send({ error: { code: "ROBOT_REGISTRATION_FAILED", message: error instanceof Error ? error.message : "Robot registration failed." } });
@@ -221,7 +224,7 @@ export function buildServer(): FastifyInstance {
   app.post<{ Params: { robotId: string } }>("/v1/live/robots/:robotId/credentials/rotate", async (request, reply) => {
     try {
       const session = walletSession(request);
-      const result = liveRobots.rotate(session.address, robotIdFromInput(request.params.robotId));
+      const result = await liveRobots.rotate(session.address, robotIdFromInput(request.params.robotId));
       return { mode: "live", simulated: false, ...result, credentialWarning: "Store this credential now; it will not be shown again." };
     } catch (error) {
       return reply.code(422).send({ error: { code: "CREDENTIAL_ROTATION_FAILED", message: error instanceof Error ? error.message : "Credential rotation failed." } });
@@ -231,7 +234,7 @@ export function buildServer(): FastifyInstance {
   app.post<{ Params: { robotId: string } }>("/v1/live/robots/:robotId/credentials/revoke", async (request, reply) => {
     try {
       const session = walletSession(request);
-      liveRobots.revoke(session.address, robotIdFromInput(request.params.robotId));
+      await liveRobots.revoke(session.address, robotIdFromInput(request.params.robotId));
       return { mode: "live", simulated: false, status: "revoked" };
     } catch (error) {
       return reply.code(422).send({ error: { code: "CREDENTIAL_REVOCATION_FAILED", message: error instanceof Error ? error.message : "Credential revocation failed." } });
@@ -246,7 +249,7 @@ export function buildServer(): FastifyInstance {
       const body = request.body as Record<string, unknown> | null;
       if (!body || typeof body !== "object") return reply.code(400).send({ error: { code: "ORDER_BODY_REQUIRED", message: "A structured swap request is required." } });
       const transaction = await liveTransactions.prepareRobotSwap(robot, body);
-      const order = liveRobots.recordOrder(robot, idempotencyKey, transaction);
+      const order = await liveRobots.recordOrder(robot, idempotencyKey, transaction);
       return reply.code(200).send(order);
     } catch (error) {
       return reply.code(422).send({ error: { code: "LIVE_ORDER_PREPARATION_FAILED", message: error instanceof Error ? error.message : "Live order could not be prepared." } });
@@ -269,24 +272,26 @@ export function buildServer(): FastifyInstance {
       if (!body || typeof body.hash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(body.hash)) return reply.code(400).send({ error: { code: "TRANSACTION_HASH_INVALID", message: "Provide the 32-byte hash returned by the robot wallet." } });
       if (!robot.executor) return reply.code(422).send({ error: { code: "EXECUTOR_NOT_CONFIGURED", message: "The robot has no executor address configured." } });
       await liveTransactions.transactionStatus(body.hash as Hex, robot.executor, robot.controller);
-      return liveRobots.attachTransaction(robot, request.params.orderId, body.hash as Hex);
+      return await liveRobots.attachTransaction(robot, request.params.orderId, body.hash as Hex);
     } catch (error) {
       return reply.code(422).send({ error: { code: "TRANSACTION_ATTACHMENT_FAILED", message: error instanceof Error ? error.message : "The transaction could not be attached." } });
     }
   });
 
-  app.get("/v1/dashboard", async (_request, reply) => {
+  app.get("/v1/dashboard", async (request, reply) => {
     try {
       const robots = store.listRobots();
-      const onChain = await contractState.read();
+      const query = request.query as { includeContractState?: string };
+      const onChain = query.includeContractState === "true" ? await contractState.read() : undefined;
+      const sandbox = store.getSandboxState();
       return {
         mode: "demo",
         simulated: true,
         broadcastEnabled: false,
         chain: { name: runtimeChainId === 1952 ? "X Layer testnet" : "X Layer mainnet", chainId: runtimeChainId, rpcMode: "read-only / fork-only" },
         account: {
-          equityUsd: Number(robots.reduce((sum, robot) => sum + robot.equityUsd, 0).toFixed(2)),
-          availableUsd: Number(robots.reduce((sum, robot) => sum + robot.availableUsd, 0).toFixed(2)),
+          equityUsd: Number((sandbox.reserveUsd + robots.reduce((sum, robot) => sum + robot.equityUsd, 0)).toFixed(2)),
+          availableUsd: Number((sandbox.reserveUsd + robots.reduce((sum, robot) => sum + robot.availableUsd, 0)).toFixed(2)),
           pnlUsd: Number(robots.reduce((sum, robot) => sum + robot.pnlUsd, 0).toFixed(2)),
           robotCount: robots.length,
         },
@@ -299,7 +304,8 @@ export function buildServer(): FastifyInstance {
           crossRobotRule: "Configured cross-robot controls",
         },
         controls: store.getControls(),
-        contractState: onChain,
+        sandbox,
+        ...(onChain ? { contractState: onChain } : {}),
         orders: robots.flatMap((robot) => store.getOrders(robot.id)).slice(0, 8),
       };
     } catch (error) {
@@ -344,7 +350,7 @@ export function buildServer(): FastifyInstance {
   });
 
   app.get("/v1/markets", async () => ({
-    chainId: 196,
+    chainId: runtimeChainId,
     provider: "demo",
     quoteStatus: "not verified",
     minimumTradeVerified: false,
@@ -370,6 +376,39 @@ export function buildServer(): FastifyInstance {
     }
   });
 
+  app.get("/v1/sandbox", async (_request, reply) => {
+    try {
+      const robots = store.listRobots();
+      return { mode: "sandbox", simulated: true, broadcastEnabled: false, sandbox: store.getSandboxState(), robots, orders: robots.flatMap((robot) => store.getOrders(robot.id)).slice(0, 40) };
+    } catch (error) {
+      sendDomainError(reply, error);
+    }
+  });
+
+  app.post("/v1/sandbox/robots", async (request, reply) => {
+    try {
+      portfolioOwner(request);
+      const body = request.body as { name?: unknown; initialCapital?: unknown } | null;
+      if (!body || typeof body.name !== "string") return reply.code(400).send({ error: { code: "ROBOT_REGISTRATION_INVALID", message: "Provide a robot name." } });
+      const result = await store.registerSandboxRobot(body.name, Number(body.initialCapital ?? 0));
+      return reply.code(201).send({ mode: "sandbox", simulated: true, broadcastEnabled: false, robot: result.robot, credential: result.credential, credentialWarning: "Sandbox credential only; no blockchain permission or real funds are involved." });
+    } catch (error) {
+      sendDomainError(reply, error);
+    }
+  });
+
+  app.post("/v1/sandbox/funds", async (request, reply) => {
+    try {
+      portfolioOwner(request);
+      const body = request.body as { action?: unknown; amountUsd?: unknown; robotId?: unknown } | null;
+      if (!body || !["deposit", "allocate", "withdrawal"].includes(String(body.action))) return reply.code(400).send({ error: { code: "SANDBOX_ACTION_INVALID", message: "Action must be deposit, allocate, or withdrawal." } });
+      const result = await store.moveSandboxCapital(String(body.action) as "deposit" | "allocate" | "withdrawal", Number(body.amountUsd), typeof body.robotId === "string" ? body.robotId : undefined);
+      return { mode: "sandbox", simulated: true, broadcastEnabled: false, ...result, sandbox: store.getSandboxState() };
+    } catch (error) {
+      sendDomainError(reply, error);
+    }
+  });
+
   app.post<{ Params: { robotId: string } }>("/v1/demo/robots/:robotId/active", async (request, reply) => {
     try {
       portfolioOwner(request);
@@ -377,7 +416,7 @@ export function buildServer(): FastifyInstance {
       if (!body || typeof body.active !== "boolean") {
         return reply.code(400).send({ error: { code: "ACTIVE_STATE_REQUIRED", message: "Demo control requires a boolean active value." } });
       }
-      const robot = store.setRobotActive(request.params.robotId, body.active);
+      const robot = await store.setRobotActive(request.params.robotId, body.active);
       return { mode: "demo", simulated: true, robotId: robot.id, active: robot.active };
     } catch (error) {
       sendDomainError(reply, error);
@@ -395,7 +434,7 @@ export function buildServer(): FastifyInstance {
   app.put<{ Params: { robotId: string } }>("/v1/robots/:robotId/controls", async (request, reply) => {
     try {
       portfolioOwner(request);
-      return { mode: "demo", simulated: true, robot: store.setRobotControls(request.params.robotId, request.body as Partial<RobotControls>) };
+      return { mode: "demo", simulated: true, robot: await store.setRobotControls(request.params.robotId, request.body as Partial<RobotControls>) };
     } catch (error) {
       sendDomainError(reply, error);
     }
@@ -404,7 +443,7 @@ export function buildServer(): FastifyInstance {
   app.put("/v1/portfolio/controls", async (request, reply) => {
     try {
       portfolioOwner(request);
-      return { mode: "demo", simulated: true, portfolio: store.setPortfolioControls(request.body as Partial<PortfolioControls>) };
+      return { mode: "demo", simulated: true, portfolio: await store.setPortfolioControls(request.body as Partial<PortfolioControls>) };
     } catch (error) {
       sendDomainError(reply, error);
     }
@@ -413,7 +452,7 @@ export function buildServer(): FastifyInstance {
   app.put("/v1/cross-robot/controls", async (request, reply) => {
     try {
       portfolioOwner(request);
-      return { mode: "demo", simulated: true, rule: store.setCrossRobotControl(request.body as CrossRobotControl) };
+      return { mode: "demo", simulated: true, rule: await store.setCrossRobotControl(request.body as CrossRobotControl) };
     } catch (error) {
       sendDomainError(reply, error);
     }
@@ -432,7 +471,7 @@ export function buildServer(): FastifyInstance {
       if (!input || typeof input !== "object") {
         return reply.code(400).send({ error: { code: "BODY_REQUIRED", message: "JSON order body is required." } });
       }
-      const order = store.placeOrder(robot, {
+      const order = await store.placeOrder(robot, {
         asset: String(input.asset ?? ""),
         side: input.side as OrderInput["side"],
         quantity: input.quantity,
@@ -464,7 +503,7 @@ export function buildServer(): FastifyInstance {
       if (request.params.id !== robot.credentialId) {
         return reply.code(403).send({ error: { code: "CREDENTIAL_SCOPE", message: "A robot credential can revoke only itself." } });
       }
-      store.revokeCredential(request.params.id);
+      await store.revokeCredential(request.params.id);
       return { credentialId: request.params.id, status: "revoked" };
     } catch (error) {
       sendDomainError(reply, error);
