@@ -37,6 +37,8 @@ const WALLET_PROVIDER_KEY = 'octogate.provider';
 let walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: sessionStorage.getItem(WALLET_SESSION_KEY) || null };
 let walletConnectionInFlight = null;
 let walletPickerCandidates = [];
+let walletPickerRefreshTimer = null;
+let walletDiscoveryRequestInFlight = false;
 let activeModalKind = null;
 const DEMO_OWNER_KEY = 'demo_owner_key';
 const DEMO_ROBOT_KEYS = {
@@ -578,7 +580,14 @@ function walletPickerMarkup(candidates) {
   }).join('')}</div><p class="wallet-picker-note">The selected wallet will be used for account discovery, network checks, and the authentication signature.</p>`;
 }
 
-function openWalletSelectionModal() {
+function requestEip6963Providers() {
+  walletDiscoveryRequestInFlight = true;
+  window.dispatchEvent(new Event('eip6963:requestProvider'));
+  walletDiscoveryRequestInFlight = false;
+}
+
+function openWalletSelectionModal({ requestAnnouncements = true } = {}) {
+  if (requestAnnouncements) requestEip6963Providers();
   walletPickerCandidates = walletCandidatesForSelection();
   openModal({
     kind: 'wallet-selection',
@@ -664,8 +673,14 @@ function bindWalletProvider(provider) {
 window.addEventListener('eip6963:announceProvider', event => {
   const detail = event.detail || {};
   rememberWalletProvider(detail.info, detail.provider, `eip6963:${detail.info?.rdns || detail.info?.name || 'provider'}`);
+  if (activeModalKind === 'wallet-selection' && !walletDiscoveryRequestInFlight) {
+    window.clearTimeout(walletPickerRefreshTimer);
+    walletPickerRefreshTimer = window.setTimeout(() => {
+      if (activeModalKind === 'wallet-selection') openWalletSelectionModal({ requestAnnouncements: false });
+    }, 0);
+  }
 });
-window.dispatchEvent(new Event('eip6963:requestProvider'));
+requestEip6963Providers();
 
 async function connectWalletWithCandidate(candidate) {
   const provider = candidate?.provider;
