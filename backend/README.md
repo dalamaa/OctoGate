@@ -44,7 +44,7 @@ The JSON store is the zero-dependency MVP persistence bridge; it is suitable for
 
 ## Wallet mode
 
-Set `OCTOGATE_CHAIN_ID`, `OCTOGATE_RPC_URL`, and either a configured `OCTOGATE_CONTROLLER_ADDRESS` or `OCTOGATE_FACTORY_ADDRESS`. Configure the verified token and router registry before preparing capital or swap transactions. The browser requests an EIP-1193 account, switches to the configured X Layer chain, signs a nonce-bound message, and stores the returned session token in browser `sessionStorage` only.
+Set `OCTOGATE_CHAIN_ID`, `OCTOGATE_RPC_URL`, and either a configured `OCTOGATE_CONTROLLER_ADDRESS` or `OCTOGATE_FACTORY_ADDRESS`. Configure the verified token and router registry before preparing capital or swap transactions. The browser discovers an EIP-1193 provider (preferring OKX through EIP-6963/`window.okxwallet`), normalizes decimal or hexadecimal chain IDs to the configured X Layer chain, signs a nonce-bound message, and stores the returned session token in browser `sessionStorage` only. The backend canonicalizes the same chain-ID forms before issuing or verifying a challenge.
 
 The live API provides:
 

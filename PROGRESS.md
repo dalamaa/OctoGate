@@ -4,6 +4,13 @@ Date: 2026-12-01
 
 ## Final VPS release and TapeOut trust hardening (2026-12-01)
 
+## OKX wallet provider and chain-ID compatibility (2026-12-01)
+
+- Fixed the wallet root cause: the frontend previously read only `window.ethereum`, compared raw chain-ID strings, sent the configured chain ID without re-reading the provider, and restored cached sessions without checking the active account or provider chain. OKX can expose its EIP-1193 provider through `window.okxwallet` or EIP-6963 while another wallet owns `window.ethereum`.
+- Provider discovery now prefers an OKX-marked EIP-6963/`window.okxwallet` provider, accepts decimal and hexadecimal representations of chain 1952 (`1952`, `0x7a0`, and case variants), re-reads `eth_chainId` after switching, and fails closed on invalid values.
+- Added event handling for `accountsChanged` and `chainChanged`, stale-session/account matching on reload, and an explicit Switch network action that appears only when the provider is actually off chain 1952. Backend auth challenges and verification canonicalize the same decimal/hex forms without weakening nonce or recovered-signer checks.
+- Verification: `npm run test:wallet-auth` passed canonical hex/decimal auth, signature recovery, replay rejection, persistence, and logout. `PLAYWRIGHT_BROWSERS_PATH=/private/tmp/octogate-playwright-browsers npm run test:wallet-provider` passed OKX-provider preference, decimal `eth_chainId`, canonical challenge, signed session, wrong-chain switch UI, and confirmed switch recovery. The provider test uses an ephemeral EIP-1193 harness; a real OKX extension prompt still requires manual retesting after deployment.
+
 - Deployed the merged release on the existing OVH VPS at `https://octogate.penipex.com` without changing unrelated services. The VPS has 4 vCPU, 7.6 GiB RAM, 36 GiB free disk, Docker Compose, Nginx, and Certbot.
 - Fastify and PostgreSQL run as the isolated `octogate` Compose project. PostgreSQL is internal-only; the API is exposed only on host loopback port 3017 behind Nginx. API health reports PostgreSQL-backed `demo`, `auth`, and live state, reconciliation enabled, and `broadcastEnabled: false`.
 - Added origin-restricted CORS, rate limiting, configurable container binding, health checks, automatic restarts, free Let's Encrypt HTTPS, and a systemd daily PostgreSQL backup timer. The first backup succeeded and its SHA-256 checksum verified; dump and environment files are mode 600.
@@ -24,7 +31,7 @@ Current release blocker remains external: a genuine injected-wallet browser flow
 
 The final read-only preflight refresh at block `77,336,833` recorded `20,000,001 wei/gas`, pool liquidity `63,841,657,667,776,643`, and an `8,763` USDT0 quote for `0.0001 WOKB`. The latest fork lifecycle measured `9,290,417` gas; the updated 30%-buffered gas estimate is `0.000261206855060342 OKB`, with a rounded combined target of `0.0006 OKB` including three recoverable proof-size deposits. The TapeOut trust gate remains intentionally failed closed.
 
-Current public blocker: wallet-provider prompts and any live funded user/executor workflow remain unverified in a real injected-wallet browser. Mainnet remains explicitly authorization-gated and the unsealed TapeOut infrastructure remains a disclosed third-party trust risk, not an immutable production trust anchor.
+Current public blocker: the code-level provider mismatch is fixed, but a real OKX extension prompt and any live funded user/executor workflow still require manual wallet access. Mainnet remains explicitly authorization-gated and the unsealed TapeOut infrastructure remains a disclosed third-party trust risk, not an immutable production trust anchor.
 
 ## Final mainnet feasibility and product-gap resolution (2026-11-30)
 

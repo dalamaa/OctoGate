@@ -20,6 +20,7 @@ import { publicLiveConfig } from "./live/config.js";
 import { LiveRobotRegistry } from "./live/robot-registry.js";
 import { LiveReconciliationWorker } from "./live/reconciliation-worker.js";
 import { LiveTransactionService, robotIdFromInput } from "./live/transaction-service.js";
+import { configuredChainId, normalizeChainId } from "./config/chain-id.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const projectRoot = existsSync(join(here, "../prototype/index.html")) ? join(here, "..") : join(here, "../..");
@@ -29,7 +30,7 @@ const sessions = await WalletSessionStore.create();
 const liveTransactions = new LiveTransactionService();
 const liveRobots = await LiveRobotRegistry.create();
 const reconciliationWorker = new LiveReconciliationWorker(liveRobots, (hash, from, to, vault) => liveTransactions.transactionStatus(hash, from, to, vault));
-const runtimeChainId = Number(process.env.OCTOGATE_CHAIN_ID ?? 1952);
+const runtimeChainId = configuredChainId();
 
 const openApi = {
   openapi: "3.0.3",
@@ -119,24 +120,25 @@ export function buildServer(): FastifyInstance {
 
   app.post("/v1/auth/nonce", async (request, reply) => {
     const body = request.body as { address?: unknown; chainId?: unknown } | null;
-    if (!body || typeof body.address !== "string" || !isAddress(body.address) || !Number.isInteger(body.chainId)) {
-      return reply.code(400).send({ error: { code: "AUTH_INPUT_INVALID", message: "Provide a valid wallet address and integer chainId." } });
+    const chainId = normalizeChainId(body?.chainId);
+    if (!body || typeof body.address !== "string" || !isAddress(body.address) || chainId === undefined) {
+      return reply.code(400).send({ error: { code: "AUTH_INPUT_INVALID", message: "Provide a valid wallet address and decimal or hexadecimal chainId." } });
     }
-    if (Number(body.chainId) !== runtimeChainId) {
+    if (chainId !== runtimeChainId) {
       return reply.code(409).send({ error: { code: "CHAIN_MISMATCH", message: `Connect to X Layer chain ${runtimeChainId} before signing in.` } });
     }
-    const challenge = await sessions.issueChallenge(getAddress(body.address), Number(body.chainId));
+    const challenge = await sessions.issueChallenge(getAddress(body.address), chainId);
     return { ...challenge, sessionStorage: "browser sessionStorage only; the server stores only a token hash" };
   });
 
   app.post("/v1/auth/verify", async (request, reply) => {
     try {
       const body = request.body as { address?: unknown; chainId?: unknown; nonce?: unknown; signature?: unknown } | null;
-      if (!body || typeof body.address !== "string" || !isAddress(body.address) || !Number.isInteger(body.chainId) || typeof body.nonce !== "string" || typeof body.signature !== "string" || !/^0x[0-9a-fA-F]+$/.test(body.signature)) {
+      const chainId = normalizeChainId(body?.chainId);
+      if (!body || typeof body.address !== "string" || !isAddress(body.address) || chainId === undefined || typeof body.nonce !== "string" || typeof body.signature !== "string" || !/^0x[0-9a-fA-F]+$/.test(body.signature)) {
         return reply.code(400).send({ error: { code: "AUTH_INPUT_INVALID", message: "Provide address, chainId, nonce, and signature." } });
       }
       const address = getAddress(body.address);
-      const chainId = Number(body.chainId);
       if (chainId !== runtimeChainId) return reply.code(409).send({ error: { code: "CHAIN_MISMATCH", message: `Sign in on X Layer chain ${runtimeChainId}.` } });
       const challenge = sessions.getChallenge(address, chainId);
       if (!challenge || challenge.nonce !== body.nonce) return reply.code(401).send({ error: { code: "AUTH_CHALLENGE_INVALID", message: "The sign-in challenge is missing or expired. Request a new one." } });

@@ -1,5 +1,6 @@
 import { getAddress, isAddress, type Address } from "viem";
 import { orderGuardBreakerCircuitId, orderGuardProcessor, xlayerMainnet, xlayerTestnet } from "../config/xlayer.js";
+import { configuredChainId } from "../config/chain-id.js";
 
 export type LiveAsset = {
   symbol: string;
@@ -14,7 +15,7 @@ function optionalAddress(name: string): Address | undefined {
 }
 
 export function liveChain() {
-  return Number(process.env.OCTOGATE_CHAIN_ID ?? 1952) === 1952 ? xlayerTestnet : xlayerMainnet;
+  return configuredChainId() === 1952 ? xlayerTestnet : xlayerMainnet;
 }
 
 export function liveRpcUrl(): string {

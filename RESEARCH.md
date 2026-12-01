@@ -183,6 +183,16 @@ These values can change because the relevant infrastructure is not sealed. The 0
 
 **Exact OctoGate integration:** The vault sends `step(17, state, 0x04)` for a normal entry and `step(17, state, 0x0c)` when the configured conflicting robot is active. The live fork exercised all 32 combinations for prior state `0x00`/`0x01`, then proved the resulting output gates a real Uniswap V3 router call. Exit-only behavior intentionally bypasses entry policy evaluation only behind the pause/exit-only controller boundary; it does not grant robot withdrawal rights.
 
+## OKX wallet provider compatibility (2026-12-01)
+
+**Verified / implementation root cause:** `prototype/app.js` previously selected only `window.ethereum`, compared the raw `eth_chainId` response to a lowercase hex string, did not verify the active provider chain after switching, and restored a session without matching the exposed account to the signed session address. This is unsafe with multiple injected wallets: OKX supports EIP-6963 provider discovery, and another extension may occupy `window.ethereum`.
+
+**Implemented:** The frontend now prefers an OKX-marked EIP-6963/`window.okxwallet` provider, canonicalizes decimal and hexadecimal chain IDs (including `1952` and `0x7a0`), verifies the chain after `wallet_switchEthereumChain`/`wallet_addEthereumChain`, and pauses wallet-owned UI on a genuine mismatch. `accountsChanged` revokes the cached session; `chainChanged` invalidates live reads and shows a functional Switch network action. Reload restores a session only when the provider account and configured chain match. The backend uses the same canonicalization for `OCTOGATE_CHAIN_ID`, auth nonce, auth verification, live config, and contract-state RPC selection.
+
+**Verified / local browser harness:** `npm run test:wallet-auth` passed hex/decimal challenge normalization, EIP-191 signer recovery, nonce replay rejection, persistence, and logout. `npm run test:wallet-provider` passed OKX preference over a competing `window.ethereum`, decimal `eth_chainId`, canonical challenge payload, signed session completion, wrong-chain switch UI, and confirmed switch recovery. The harness uses an ephemeral provider and no chain writes; it is not evidence that a real OKX extension prompt was exercised.
+
+**Remaining external verification:** Load the deployed public URL in a browser with OKX Wallet installed, confirm the provider's `eth_chainId` is 1952/`0x7a0`, test rejected and accepted network switching, sign the displayed challenge, reload, change account, and change network. No mainnet transaction or expenditure is required.
+
 ## Wallet-authenticated product boundary (2026-11-29)
 
 **Verified / local application test:** `npm run test:wallet-auth` starts the API with temporary state, issues a nonce-bound EIP-191 challenge, verifies an ephemeral wallet signature, rejects nonce replay with HTTP 401, persists a hash-only session, and rejects the session after logout. The generated private key remains in memory and is not written to the repository. The server has no wallet signer and no broadcast route.

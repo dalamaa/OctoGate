@@ -32,19 +32,19 @@ async function request(path, options) {
 
 try {
   await waitForServer();
-  const nonce = await request('/v1/auth/nonce', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address, chainId: 1952 }) });
+  const nonce = await request('/v1/auth/nonce', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address, chainId: '0x7a0' }) });
   if (!nonce.response.ok) throw new Error(`nonce failed: ${JSON.stringify(nonce.body)}`);
   const signature = await account.signMessage({ message: nonce.body.message });
-  const verified = await request('/v1/auth/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address, chainId: 1952, nonce: nonce.body.nonce, signature }) });
+  const verified = await request('/v1/auth/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address, chainId: '1952', nonce: nonce.body.nonce, signature }) });
   if (!verified.response.ok || typeof verified.body.token !== 'string') throw new Error(`verify failed: ${JSON.stringify(verified.body)}`);
-  const replay = await request('/v1/auth/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address, chainId: 1952, nonce: nonce.body.nonce, signature }) });
+  const replay = await request('/v1/auth/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: account.address, chainId: '0x7A0', nonce: nonce.body.nonce, signature }) });
   if (replay.response.status !== 401) throw new Error(`nonce replay was accepted: ${JSON.stringify(replay.body)}`);
   const session = await request('/v1/auth/session', { headers: { authorization: `Bearer ${verified.body.token}` } });
   if (!session.response.ok || session.body.session.address.toLowerCase() !== account.address.toLowerCase()) throw new Error(`session failed: ${JSON.stringify(session.body)}`);
   await request('/v1/auth/logout', { method: 'POST', headers: { authorization: `Bearer ${verified.body.token}` } });
   const afterLogout = await request('/v1/auth/session', { headers: { authorization: `Bearer ${verified.body.token}` } });
   if (afterLogout.response.status !== 401) throw new Error(`logout failed: ${JSON.stringify(afterLogout.body)}`);
-  console.log(JSON.stringify({ mode: 'wallet-auth-smoke', passed: ['nonce issued', 'signature verified', 'nonce replay rejected', 'session persisted', 'logout revoked session'], privateKeyStored: false }, null, 2));
+  console.log(JSON.stringify({ mode: 'wallet-auth-smoke', passed: ['hex chain ID normalized', 'decimal chain ID normalized', 'signature verified', 'nonce replay rejected', 'session persisted', 'logout revoked session'], privateKeyStored: false }, null, 2));
 } finally {
   child.kill('SIGTERM');
   for (const path of [statePath, authPath]) {

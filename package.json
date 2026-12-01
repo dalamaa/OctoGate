@@ -20,7 +20,8 @@
     "preflight:mainnet": "node scripts/mainnet-preflight.mjs",
     "build:static": "node scripts/build-static-site.mjs",
     "demo:robots": "node scripts/demo-three-robots.mjs",
-    "test:wallet-auth": "node scripts/live-auth-smoke.mjs"
+    "test:wallet-auth": "node scripts/live-auth-smoke.mjs",
+    "test:wallet-provider": "node scripts/wallet-provider-smoke.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.1",
