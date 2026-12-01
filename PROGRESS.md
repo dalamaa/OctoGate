@@ -19,6 +19,7 @@ Date: 2026-12-01
 - TapeOut fail-closed hardening: `RobotVault` now independently rejects an active cross-robot conflict after TapeOut evaluation, so a changed valid policy result cannot turn an owner-configured conflict into a swap. The adversarial Solidity test forces a permissive policy and still gets `ActiveConflict` with zero router calls.
 - `scripts/mainnet-preflight.mjs` now reads the factory ERC-1967 implementation slot, circuit beacon owner/implementation, bytecode hashes, Breaker vectors, and liquidity. The latest read-only probe at block `77334736` still correctly exits `2`: the factory is unsealed, expected pins are not supplied, and no mainnet OctoGate factory is configured.
 - Verification: contract suite `17 passed`; X Layer fork suite `5 passed`; TypeScript build/typecheck, security, sandbox, wallet-auth, PostgreSQL, local browser, and public browser checks passed. No mainnet transaction or paid service was used.
+- After the wallet fix, Cloudflare was serving a stale cached JavaScript object even though the VPS container had the new source. Commit `bcf8851` adds a release-versioned wallet asset URL and `Cache-Control: no-store` for the HTML/JS routes. The public versioned bundle now matches the local SHA-256 `32dde88b4f7914052e1bec860c91024cecc68f57915d7c1d2a7b8b7dedf037cc`; the post-deploy public Playwright smoke passed again at 1440×900 and 390×844.
 
 ## Final competition demonstration and acceptance (2026-12-01)
 
