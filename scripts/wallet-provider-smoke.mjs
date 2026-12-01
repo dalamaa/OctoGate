@@ -130,7 +130,18 @@ async function run() {
 
     const nativeContext = await makeContext(browser, account, { wallets: ['okx'], eip6963: false, signDelayMs: 300 });
     const nativePage = await nativeContext.newPage();
+    let createPortfolioPrepare;
+    await nativePage.route('**/v1/config', async route => {
+      const response = await route.fetch();
+      const payload = await response.json();
+      payload.addresses.factory = '0xdD11F20FB64eeC92A8dEE743eB375Ff46376C177';
+      await route.fulfill({ status: response.status(), contentType: 'application/json', body: JSON.stringify(payload) });
+    });
     await nativePage.route('**/v1/live/portfolio', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'LIVE_PORTFOLIO_NOT_FOUND', message: 'No portfolio in provider compatibility smoke.' } }) }));
+    await nativePage.route('**/v1/live/transactions/prepare', async route => {
+      createPortfolioPrepare = JSON.parse(route.request().postData() || '{}');
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ transaction: { action: 'createPortfolio', chainId: 1952, from: account.address, to: '0x0000000000000000000000000000000000000001', data: '0x', value: '0x0', broadcast: false, requiresUserConfirmation: true } }) });
+    });
     await nativePage.route('**/v1/auth/verify', async route => { await new Promise(resolve => setTimeout(resolve, 250)); await route.continue(); });
     await nativePage.goto(`${baseUrl}/?walletDiagnostics=1`, { waitUntil: 'networkidle' });
     await openWalletPicker(nativePage);
@@ -150,7 +161,14 @@ async function run() {
     assert(connectedHeader && connectedHeader.trim() !== 'Connect wallet', 'Authenticated session still rendered Connect wallet in the global header.');
     await nativePage.locator('[data-action="open-portfolio"]').click();
     await nativePage.locator('#app-view').getByText('Wallet connected', { exact: false }).waitFor();
-    await nativePage.locator('#app-view').getByRole('button', { name: 'Create portfolio', exact: true }).first().waitFor();
+    const createPortfolioButton = nativePage.locator('#app-view').getByRole('button', { name: 'Create portfolio', exact: true }).first();
+    await createPortfolioButton.waitFor();
+    await createPortfolioButton.click();
+    await nativePage.getByRole('dialog', { name: 'Create your portfolio' }).getByRole('button', { name: 'Prepare portfolio creation', exact: true }).evaluate(button => button.click());
+    await nativePage.waitForTimeout(100);
+    const onboardingRequests = await nativePage.evaluate(() => window.__fakeRequests);
+    const onboardingDiagnostics = await nativePage.evaluate(() => window.OctoGateWalletDiagnostics?.snapshot?.().filter(entry => entry.path === 'live-transaction:prepare') || []);
+    assert(createPortfolioPrepare?.action === 'createPortfolio', `Create portfolio onboarding did not prepare the factory action while no portfolio was hydrated. Provider requests: ${JSON.stringify(onboardingRequests)} Diagnostics: ${JSON.stringify(onboardingDiagnostics)}`);
     const beforeReloadRequests = await nativePage.evaluate(() => window.__fakeRequests.length);
     await nativePage.reload({ waitUntil: 'networkidle' });
     await nativePage.waitForFunction(() => sessionStorage.getItem('octogate.session') !== null);

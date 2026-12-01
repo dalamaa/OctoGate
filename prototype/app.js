@@ -947,7 +947,9 @@ async function restoreWalletSession() {
 }
 async function sendLiveTransaction(action, input) {
   const provider = activeWalletProvider();
-  if (!isLiveMode() || !provider) throw new Error('Connect and authenticate the portfolio wallet first.');
+  const canPrepare = action === 'createPortfolio' ? hasWalletSession() : isLiveMode();
+  walletDiagnostics.api('live-transaction:prepare', { action, authenticated: hasWalletSession(), providerSelected: Boolean(provider), canPrepare });
+  if (!canPrepare || !provider) throw new Error('Connect and authenticate the portfolio wallet first.');
   const payload = await apiJson('/v1/live/transactions/prepare', { method: 'POST', headers: { ...walletHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action, input }) });
   const transaction = payload.transaction;
   closeModal();
