@@ -2,6 +2,16 @@
 
 Date: 2026-12-01
 
+## Explicit multi-wallet connection (2026-12-01)
+
+- Replaced automatic OKX preference with an explicit wallet picker. The browser now retains all announced EIP-6963 providers, discovers legacy `window.okxwallet`, `window.ethereum.providers`, and `window.ethereum` providers, labels OKX, MetaMask, and other compatible EVM wallets, and never silently substitutes a different provider.
+- Authentication, chain switching, account discovery, `personal_sign`, owner transaction submission, and provider events remain bound to the selected EIP-1193 object. A connection-in-flight guard prevents duplicate account/signature requests. `eth_chainId` remains authoritative; the optional `net_version` diagnostic is not used by authentication.
+- Session restoration persists only non-secret provider identity metadata. It requires the same EIP-6963 UUID or an exact legacy source/brand match; if the selected wallet is disabled, unavailable, or the old session has no provider identity, the session is cleared without calling another wallet. Disconnect clears both session and provider metadata.
+- Added responsive wallet picker styles and safe empty state, plus a cache-busting app asset version. Removed the obsolete GitHub Pages workflow; other CI configuration is unchanged.
+- `npm run test:wallet-provider` passed no-wallet, stale-session, native OKX, MetaMask EIP-6963, legacy MetaMask, multiple-wallet explicit selection, one-account/one-signature duplicate protection, optional `net_version` failure, and selected-provider network switching. This is a synthetic EIP-1193 harness; real OKX and MetaMask extension prompts remain pending manual verification.
+- Local Playwright Chromium was installed through the free Playwright download after the initial browser binary was missing. No wallet credentials, private keys, mainnet transactions, or funds were used.
+- Next action: run the manual extension retest after deployment, then synchronize the verified commit and verify the public VPS bundle.
+
 ## OKX EIP-6963 `net_version` compatibility fix (2026-12-01)
 
 - The supplied real trace isolates a provider-interface defect: the OKX EIP-6963 provider (`com.okex.wallet`) returned authoritative `eth_chainId = 0x7a0` / `1952`, but `net_version` failed with `-32603` (`JsonRpcEngine: Response has no error or result for request`). This is not a chain mismatch.

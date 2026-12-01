@@ -32,7 +32,12 @@ let selectedRobotId = 'atlas';
 let liveConfig = null;
 let livePortfolio = null;
 let livePortfolioError = null;
-let walletState = { provider: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: sessionStorage.getItem('octogate.session') || null };
+const WALLET_SESSION_KEY = 'octogate.session';
+const WALLET_PROVIDER_KEY = 'octogate.provider';
+let walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: sessionStorage.getItem(WALLET_SESSION_KEY) || null };
+let walletConnectionInFlight = null;
+let walletPickerCandidates = [];
+let activeModalKind = null;
 const DEMO_OWNER_KEY = 'demo_owner_key';
 const DEMO_ROBOT_KEYS = {
   atlas: 'demo_atlas_key',
@@ -407,16 +412,17 @@ function updateNav() {
 
 function navigate(route) { currentRoute = route; renderRoute(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 
-function openModal({ title, description = '', body = '', actions = '', onOpen } = {}) {
-  lastFocused = document.activeElement;
+function openModal({ title, description = '', body = '', actions = '', kind = null, onOpen } = {}) {
+  if (!document.querySelector('#modal-root .modal')) lastFocused = document.activeElement;
+  activeModalKind = kind;
   const root = document.querySelector('#modal-root');
-  root.innerHTML = `<div class="modal-backdrop" data-action="backdrop-close"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-description"><div class="modal-header"><div><h2 id="modal-title">${title}</h2>${description ? `<p id="modal-description">${description}</p>` : ''}</div><button class="close-button" data-action="close-modal" aria-label="Close dialog"><span class="icon">${icon('close')}</span></button></div>${body}${actions ? `<div class="modal-actions">${actions}</div>` : ''}</section></div>`;
+  root.innerHTML = `<div class="modal-backdrop" data-action="backdrop-close"><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"${description ? ' aria-describedby="modal-description"' : ''}><div class="modal-header"><div><h2 id="modal-title">${title}</h2>${description ? `<p id="modal-description">${description}</p>` : ''}</div><button class="close-button" data-action="close-modal" aria-label="Close dialog"><span class="icon">${icon('close')}</span></button></div>${body}${actions ? `<div class="modal-actions">${actions}</div>` : ''}</section></div>`;
   document.body.classList.add('modal-open');
   root.querySelector('[data-action="close-modal"]').focus();
   root.onclick = modalClick;
   if (onOpen) onOpen(root);
 }
-function closeModal() { document.querySelector('#modal-root').innerHTML = ''; document.body.classList.remove('modal-open'); if (lastFocused && document.body.contains(lastFocused)) lastFocused.focus(); }
+function closeModal() { activeModalKind = null; document.querySelector('#modal-root').innerHTML = ''; document.body.classList.remove('modal-open'); if (lastFocused && document.body.contains(lastFocused)) lastFocused.focus(); }
 function modalClick(event) { if (event.target.classList.contains('modal-backdrop')) closeModal(); }
 async function apiJson(url, options = {}) {
   const response = await apiFetch(url, options);
@@ -456,7 +462,12 @@ function normalizeChainId(value) {
 function rememberWalletProvider(info, provider, source = 'unidentified') {
   if (!provider || typeof provider.request !== 'function') return;
   walletDiagnostics.rememberProvider(provider, source, info || {});
-  if (!discoveredWalletProviders.some(candidate => candidate.provider === provider)) discoveredWalletProviders.push({ info: info || {}, provider, source });
+  const existing = discoveredWalletProviders.find(candidate => candidate.provider === provider && candidate.source === source);
+  if (existing) {
+    existing.info = { ...existing.info, ...(info || {}) };
+    return;
+  }
+  discoveredWalletProviders.push({ info: info || {}, provider, source });
 }
 
 function isOkxProvider(entry) {
@@ -466,10 +477,65 @@ function isOkxProvider(entry) {
   return Boolean(provider.isOkxWallet || provider.isOKXWallet || provider.isOKExWallet || /okx|okex/i.test(label));
 }
 
+function isMetaMaskProvider(entry) {
+  const provider = entry.provider;
+  const info = entry.info || {};
+  const label = [info.name, info.rdns, provider.name, provider.walletName].filter(Boolean).join(' ');
+  return Boolean(provider.isMetaMask || /metamask/i.test(label));
+}
+
+function providerBrand(entry) {
+  if (isOkxProvider(entry)) return 'okx';
+  if (isMetaMaskProvider(entry)) return 'metamask';
+  const info = entry.info || {};
+  return String(info.rdns || info.name || entry.source || 'evm-wallet').toLowerCase();
+}
+
+function providerDisplayName(entry) {
+  if (isOkxProvider(entry)) return 'OKX Wallet';
+  if (isMetaMaskProvider(entry)) return 'MetaMask';
+  const info = entry.info || {};
+  return String(info.name || entry.provider.walletName || entry.provider.name || 'EVM wallet');
+}
+
+function providerSourceLabel(entry) {
+  if (entry.source.startsWith('eip6963:')) return 'EIP-6963 provider';
+  if (entry.source === 'window.ethereum') return 'Browser injection';
+  if (entry.source.startsWith('window.ethereum.providers')) return 'Browser provider list';
+  if (entry.source.startsWith('window.okxwallet')) return 'OKX browser provider';
+  return 'Browser wallet provider';
+}
+
+function providerSelectionMeta(entry) {
+  const info = entry.info || {};
+  return {
+    source: entry.source,
+    kind: entry.source.startsWith('eip6963:') ? 'eip6963' : 'injected',
+    uuid: info.uuid || null,
+    rdns: info.rdns || null,
+    name: providerDisplayName(entry),
+    brand: providerBrand(entry),
+  };
+}
+
+function clearStoredWalletSession() {
+  sessionStorage.removeItem(WALLET_SESSION_KEY);
+  sessionStorage.removeItem(WALLET_PROVIDER_KEY);
+}
+
+function readStoredWalletProvider() {
+  try {
+    const stored = JSON.parse(sessionStorage.getItem(WALLET_PROVIDER_KEY) || 'null');
+    return stored && typeof stored === 'object' ? stored : null;
+  } catch (_error) {
+    return null;
+  }
+}
+
 function injectedWalletProviders() {
   const candidates = [...discoveredWalletProviders];
   const add = (provider, source, info = {}) => {
-    if (provider && typeof provider.request === 'function' && !candidates.some(candidate => candidate.provider === provider)) {
+    if (provider && typeof provider.request === 'function' && !candidates.some(candidate => candidate.provider === provider && candidate.source === source)) {
       walletDiagnostics.rememberProvider(provider, source, info);
       candidates.push({ info, provider, source });
     }
@@ -481,17 +547,47 @@ function injectedWalletProviders() {
   return candidates;
 }
 
-function walletProvider() {
-  if (walletState.provider && typeof walletState.provider.request === 'function') return walletState.provider;
+function walletCandidatesForSelection() {
+  const seenProviders = new WeakSet();
+  return injectedWalletProviders().filter(candidate => {
+    if (!candidate.provider || seenProviders.has(candidate.provider)) return false;
+    seenProviders.add(candidate.provider);
+    return true;
+  });
+}
+
+function activeWalletProvider() {
+  return walletState.provider && typeof walletState.provider.request === 'function' ? walletState.provider : null;
+}
+
+function findStoredWalletCandidate(stored) {
+  if (!stored) return null;
   const candidates = injectedWalletProviders();
-  const selected = candidates.find(isOkxProvider) || candidates[0];
-  if (selected) {
-    rememberWalletProvider(selected.info, selected.provider, selected.source);
-    walletDiagnostics.api('provider-selection', { ...walletDiagnostics.describeProvider(selected.provider, selected), selected: true });
-    bindWalletProvider(selected.provider);
-    return selected.provider;
+  if (stored.uuid) return candidates.find(candidate => candidate.info?.uuid === stored.uuid) || null;
+  return candidates.find(candidate => candidate.source === stored.source && providerBrand(candidate) === stored.brand) || null;
+}
+
+function walletPickerMarkup(candidates) {
+  if (!candidates.length) {
+    return `<div class="wallet-provider-empty"><div class="empty-icon"><span class="icon">${icon('wallet')}</span></div><h3>No compatible wallet detected</h3><p>Enable an EIP-1193 wallet such as MetaMask or OKX Wallet, then refresh this list.</p></div>`;
   }
-  return null;
+  return `<div class="wallet-provider-list" role="list" aria-label="Available wallets">${candidates.map((candidate, index) => {
+    const name = providerDisplayName(candidate);
+    const initials = name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase();
+    return `<button type="button" class="wallet-provider-option" data-action="select-wallet" data-provider-index="${index}"><span class="wallet-provider-icon" aria-hidden="true">${escapeHtml(initials)}</span><span class="wallet-provider-copy"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(providerSourceLabel(candidate))}</small></span><span class="wallet-provider-arrow" aria-hidden="true">${icon('arrow')}</span></button>`;
+  }).join('')}</div><p class="wallet-picker-note">The selected wallet will be used for account discovery, network checks, and the authentication signature.</p>`;
+}
+
+function openWalletSelectionModal() {
+  walletPickerCandidates = walletCandidatesForSelection();
+  openModal({
+    kind: 'wallet-selection',
+    title: 'Connect a wallet',
+    description: 'Choose which installed wallet will authenticate this browser session.',
+    body: walletPickerMarkup(walletPickerCandidates),
+    actions: `<button type="button" class="button secondary" data-action="close-modal">Cancel</button><button type="button" class="button ghost" data-action="refresh-wallets">Refresh wallets</button>`,
+    onOpen: root => root.querySelector('[data-action="select-wallet"], [data-action="refresh-wallets"], [data-action="close-modal"]')?.focus(),
+  });
 }
 
 function chainMismatchError(actual) {
@@ -511,7 +607,7 @@ async function readProviderChainId(provider) {
   return chainId;
 }
 
-async function switchToConfiguredChain(provider = walletProvider(), { requestSwitch = true } = {}) {
+async function switchToConfiguredChain(provider, { requestSwitch = true } = {}) {
   if (!provider || !liveConfig?.chain) throw new Error('Install or unlock an EIP-1193 wallet first.');
   const targetId = normalizeChainId(liveConfig.chain.id);
   if (targetId === null) throw new Error('The application returned an invalid configured chain ID.');
@@ -571,46 +667,68 @@ window.addEventListener('eip6963:announceProvider', event => {
 });
 window.dispatchEvent(new Event('eip6963:requestProvider'));
 
-async function connectWallet() {
-  const provider = walletProvider();
-  if (!provider) throw new Error('No browser wallet detected. Install an EIP-1193 wallet such as MetaMask or OKX Wallet.');
+async function connectWalletWithCandidate(candidate) {
+  const provider = candidate?.provider;
+  if (!provider || typeof provider.request !== 'function') throw new Error('That wallet is no longer available. Refresh the wallet list and try again.');
+  const providerMeta = providerSelectionMeta(candidate);
+  walletState.provider = provider;
+  walletState.providerMeta = providerMeta;
   bindWalletProvider(provider);
+  walletDiagnostics.api('provider-selection', { ...walletDiagnostics.describeProvider(provider, candidate), selected: true, source: candidate.source, wallet: providerMeta.name });
   try {
-    await switchToConfiguredChain(provider);
-  } catch (error) {
-    if (walletState.networkMismatch) {
-      if (currentRoute === 'landing' || currentRoute === 'developers') currentRoute = 'portfolio';
+    try {
+      await switchToConfiguredChain(provider);
+    } catch (error) {
+      if (walletState.networkMismatch) {
+        if (currentRoute === 'landing' || currentRoute === 'developers') currentRoute = 'portfolio';
+        renderRoute();
+      }
+      throw error;
+    }
+    const accounts = await walletRequest(provider, { method: 'eth_requestAccounts' });
+    const address = accounts?.[0];
+    if (!address) throw new Error('The wallet did not return an account.');
+    const chainId = await readProviderChainId(provider);
+    if (chainId !== liveConfig.chain.id) throw chainMismatchError(chainId);
+    const challenge = await authApi('/v1/auth/nonce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, chainId }) }, { requestChainId: chainId, provider: providerMeta.name });
+    walletDiagnostics.api('/v1/auth/nonce:message', { status: 'received', responseChainId: challenge.chainId, messageChainId: typeof challenge.message === 'string' ? challenge.message.match(/Chain ID:\s*([0-9]+)/i)?.[1] : undefined });
+    const signature = await walletRequest(provider, { method: 'personal_sign', params: [challenge.message, address] });
+    const session = await authApi('/v1/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, chainId, nonce: challenge.nonce, signature }) }, { requestChainId: chainId, signature: 'not recorded', provider: providerMeta.name });
+    workspaceMode = 'account';
+    walletState = { provider, providerMeta, address, chainId, providerChainId: chainId, networkMismatch: false, sessionToken: session.token };
+    sessionStorage.setItem(WALLET_SESSION_KEY, session.token);
+    sessionStorage.setItem(WALLET_PROVIDER_KEY, JSON.stringify(providerMeta));
+    try {
+      await hydrateLivePortfolio();
+      showToast('Wallet connected', `${shortAddress(address)} is authenticated for owner-authorized actions.`);
+    } catch (error) {
+      livePortfolio = null;
+      livePortfolioError = error;
       renderRoute();
+      showToast('Wallet connected', error.message);
+    }
+  } catch (error) {
+    if (!walletState.sessionToken) {
+      walletState.address = null;
+      walletState.chainId = null;
     }
     throw error;
   }
-  const accounts = await walletRequest(provider, { method: 'eth_requestAccounts' });
-  const address = accounts?.[0];
-  if (!address) throw new Error('The wallet did not return an account.');
-  const chainId = await readProviderChainId(provider);
-  if (chainId !== liveConfig.chain.id) throw chainMismatchError(chainId);
-  const challenge = await authApi('/v1/auth/nonce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, chainId }) }, { requestChainId: chainId });
-  walletDiagnostics.api('/v1/auth/nonce:message', { status: 'received', responseChainId: challenge.chainId, messageChainId: typeof challenge.message === 'string' ? challenge.message.match(/Chain ID:\s*([0-9]+)/i)?.[1] : undefined });
-  const signature = await walletRequest(provider, { method: 'personal_sign', params: [challenge.message, address] });
-  const session = await authApi('/v1/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, chainId, nonce: challenge.nonce, signature }) }, { requestChainId: chainId, signature: 'not recorded' });
-  workspaceMode = 'account';
-  walletState = { provider, address, chainId, providerChainId: chainId, networkMismatch: false, sessionToken: session.token };
-  bindWalletProvider(provider);
-  sessionStorage.setItem('octogate.session', session.token);
-  try {
-    await hydrateLivePortfolio();
-    showToast('Wallet connected', `${shortAddress(address)} is authenticated for owner-authorized actions.`);
-  } catch (error) {
-    livePortfolio = null;
-    livePortfolioError = error;
-    renderRoute();
-    showToast('Wallet connected', error.message);
+}
+
+function connectWallet(candidate) {
+  if (!candidate) {
+    openWalletSelectionModal();
+    return Promise.resolve();
   }
+  if (walletConnectionInFlight) return walletConnectionInFlight;
+  walletConnectionInFlight = connectWalletWithCandidate(candidate).finally(() => { walletConnectionInFlight = null; });
+  return walletConnectionInFlight;
 }
 async function disconnectWallet({ message = 'Live wallet state is no longer shown.' } = {}) {
   if (walletState.sessionToken) await apiFetch('/v1/auth/logout', { method: 'POST', headers: walletHeaders() }).catch(() => undefined);
-  sessionStorage.removeItem('octogate.session');
-  walletState = { provider: walletProvider(), address: null, chainId: null, providerChainId: walletState.providerChainId, networkMismatch: false, sessionToken: null };
+  clearStoredWalletSession();
+  walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
   livePortfolio = null;
   livePortfolioError = null;
   workspaceMode = 'account';
@@ -620,8 +738,8 @@ async function disconnectWallet({ message = 'Live wallet state is no longer show
 }
 
 async function switchNetwork() {
-  const provider = walletProvider();
-  if (!provider) throw new Error('No browser wallet detected. Install or unlock OKX Wallet.');
+  const provider = activeWalletProvider();
+  if (!provider) throw new Error('Select a wallet before switching networks.');
   bindWalletProvider(provider);
   await switchToConfiguredChain(provider);
   if (walletState.sessionToken && walletState.address) {
@@ -662,28 +780,38 @@ async function hydrateLivePortfolio() {
   renderRoute();
 }
 async function restoreWalletSession() {
-  const provider = walletProvider();
-  if (!walletState.sessionToken || !provider) {
-    sessionStorage.removeItem('octogate.session');
-    walletState = { provider, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
+  const sessionToken = sessionStorage.getItem(WALLET_SESSION_KEY);
+  const storedProvider = readStoredWalletProvider();
+  if (!sessionToken || !storedProvider) {
+    clearStoredWalletSession();
+    walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
     return false;
   }
+  const candidate = findStoredWalletCandidate(storedProvider);
+  if (!candidate) {
+    clearStoredWalletSession();
+    walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
+    return false;
+  }
+  const provider = candidate.provider;
+  const providerMeta = providerSelectionMeta(candidate);
+  walletState = { provider, providerMeta, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken };
   try {
     bindWalletProvider(provider);
     const accounts = await walletRequest(provider, { method: 'eth_accounts' });
     if (!accounts?.[0]) {
-      sessionStorage.removeItem('octogate.session');
-      walletState = { provider, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
+      clearStoredWalletSession();
+      walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
       return false;
     }
     const session = await authApi('/v1/auth/session', { headers: walletHeaders() }, { status: 'restore-check' });
     const providerChainId = await readProviderChainId(provider);
     if (accounts[0].toLowerCase() !== session.session.address.toLowerCase() || session.session.chainId !== liveConfig.chain.id) {
-      sessionStorage.removeItem('octogate.session');
-      walletState = { provider, address: null, chainId: null, providerChainId, networkMismatch: false, sessionToken: null };
+      clearStoredWalletSession();
+      walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId, networkMismatch: false, sessionToken: null };
       return false;
     }
-    walletState = { provider, address: session.session.address, chainId: session.session.chainId, providerChainId, networkMismatch: providerChainId !== liveConfig.chain.id, sessionToken: walletState.sessionToken };
+    walletState = { provider, providerMeta, address: session.session.address, chainId: session.session.chainId, providerChainId, networkMismatch: providerChainId !== liveConfig.chain.id, sessionToken };
     if (walletState.networkMismatch) {
       livePortfolio = null;
       livePortfolioError = chainMismatchError(providerChainId);
@@ -699,13 +827,13 @@ async function restoreWalletSession() {
     }
     return true;
   } catch (_error) {
-    sessionStorage.removeItem('octogate.session');
-    walletState = { provider, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
+    clearStoredWalletSession();
+    walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
     return false;
   }
 }
 async function sendLiveTransaction(action, input) {
-  const provider = walletProvider();
+  const provider = activeWalletProvider();
   if (!isLiveMode() || !provider) throw new Error('Connect and authenticate the portfolio wallet first.');
   const payload = await apiJson('/v1/live/transactions/prepare', { method: 'POST', headers: { ...walletHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action, input }) });
   const transaction = payload.transaction;
@@ -851,7 +979,13 @@ document.addEventListener('click', event => {
   if (!actionNode) return;
   const action = actionNode.dataset.action;
   if (action === 'close-modal' || action === 'backdrop-close') { if (action === 'backdrop-close' && !event.target.classList.contains('modal-backdrop')) return; closeModal(); }
-  if (action === 'connect-wallet') { connectWallet().catch(error => showToast('Wallet connection failed', error.message)); }
+  if (action === 'connect-wallet') { openWalletSelectionModal(); }
+  if (action === 'refresh-wallets') { openWalletSelectionModal(); }
+  if (action === 'select-wallet') {
+    const candidate = walletPickerCandidates[Number(actionNode.dataset.providerIndex)];
+    closeModal();
+    connectWallet(candidate).catch(error => showToast('Wallet connection failed', error.message));
+  }
   if (action === 'disconnect-wallet') { disconnectWallet().catch(error => showToast('Wallet disconnect failed', error.message)); }
   if (action === 'switch-network') { switchNetwork().catch(error => showToast('Network switch failed', error.message)); }
   if (action === 'toggle-theme') { applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); }
@@ -1073,8 +1207,6 @@ async function bootstrap() {
   renderRoute();
   const restored = await restoreWalletSession();
   if (!restored) renderRoute();
-  const provider = walletProvider();
-  if (provider) bindWalletProvider(provider);
 }
 
 bootstrap().catch(error => showToast('Application unavailable', error.message));

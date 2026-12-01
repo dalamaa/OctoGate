@@ -1,5 +1,15 @@
 # OctoGate research and validation log
 
+## Multi-wallet provider selection (2026-12-01)
+
+**Verified / implementation boundary:** EIP-6963 announcements now remain candidates instead of being reduced to an OKX preference. The picker coalesces repeated references to the same provider object, while distinct native/EIP-6963 objects remain explicitly selectable and are labeled by interface. Legacy injected providers remain available when no EIP-6963 announcement exists.
+
+**Verified / authentication binding:** The selected provider object is passed unchanged through `eth_chainId`, optional chain switching/addition, `eth_requestAccounts`, nonce challenge, `[message,address]` `personal_sign`, backend verification, event handlers, and user-submitted transaction calls. No provider is selected during bootstrap or silently substituted after the picker action. A connection-in-flight guard limits each attempt to one account request and one signature request.
+
+**Verified / stale-session rule:** The browser stores only provider metadata (`uuid`/source/brand/name), never a provider object, signature, token, or key. Restoration requires an exact EIP-6963 UUID or exact legacy source plus detected brand. Missing or disabled wallets clear the cached session and make no provider RPC calls, preventing a different installed wallet from inheriting the session.
+
+**Verified / synthetic coverage:** `npm run test:wallet-provider` passed simulated OKX-only, MetaMask-only, multiple-wallet, no-wallet, legacy fallback, unavailable-session, mismatch-switch, duplicate-prompt, and EIP-6963 `net_version` failure cases. This proves the application flow against controlled EIP-1193 objects, not real extension compatibility. Manual OKX and MetaMask extension verification is still required before claiming live wallet compatibility.
+
 ## OKX EIP-6963 `net_version` failure (2026-12-01)
 
 **Verified from the supplied real trace:** The EIP-6963 candidate identified as `com.okex.wallet` returned `eth_chainId = 0x7a0`, which normalizes to the configured X Layer testnet chain `1952`. Its `net_version` request failed after approximately five seconds with code `-32603` and message `JsonRpcEngine: Response has no error or result for request`. Because the authoritative chain response is correct, this specific result is not a network mismatch.

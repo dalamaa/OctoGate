@@ -19,7 +19,7 @@ npm install
 npm run dev
 ```
 
-Then open `http://127.0.0.1:3000`. Without a browser wallet, the page stays in clearly labelled demo mode. With an injected EIP-1193 wallet, Connect wallet prefers an OKX provider exposed through EIP-6963/`window.okxwallet`, normalizes the provider's chain ID, and switches to authenticated wallet mode only on the configured chain; transactions are prepared by the server and confirmed/submitted only by the user's wallet.
+Then open `http://127.0.0.1:3000`. Without a browser wallet, the page stays in clearly labelled demo mode. With injected EIP-1193 wallets, Connect wallet discovers EIP-6963 and legacy providers and asks the user to select one explicitly; the selected provider's chain ID is normalized and authenticated wallet mode is allowed only on the configured chain. Transactions are prepared by the server and confirmed/submitted only by the user's wallet.
 
 By default, local state uses atomic JSON snapshots under `backend/data/`. For a free local PostgreSQL 16 instance, set `OCTOGATE_DATABASE_URL`; demo state, wallet-session hashes, live robot registrations, prepared orders, idempotency keys, and reconciliation statuses then use durable PostgreSQL snapshots and survive API restarts. `npm run test:postgres` verifies this path against an isolated local cluster. Set `OCTOGATE_CHAIN_ID`, `OCTOGATE_RPC_URL`, `OCTOGATE_FACTORY_ADDRESS` and/or `OCTOGATE_CONTROLLER_ADDRESS`, plus the configured router/token addresses, before enabling wallet mode. The server does not store wallet private keys, seed phrases, or raw live robot credentials.
 
