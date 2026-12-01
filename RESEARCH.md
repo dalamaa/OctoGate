@@ -1,5 +1,15 @@
 # OctoGate research and validation log
 
+## Asynchronous provider discovery and onboarding race (2026-12-01)
+
+**Verified / root cause:** The previous restore path treated “no matching provider found at this instant” as “the selected wallet is unavailable.” On a real reload, MetaMask's EIP-6963 announcement can arrive after application bootstrap; the local synthetic provider announced synchronously, which is why the earlier restore test passed. The application consequently removed both browser session keys before it could validate the already-authenticated backend session.
+
+**Implemented / bounded recovery:** Restoration now keeps the stored token and provider metadata while it waits up to 2.5 seconds for the exact EIP-6963 UUID/source, explicitly re-requests announcements, and polls injected provider lists. After the window, an unavailable selected wallet is cleared and no other wallet may inherit the session. Provider account discovery, `/v1/auth/session`, and `eth_chainId` validation still run before the UI becomes connected. A non-401 API/provider failure is visible as a restore error and leaves the session available for retry; 401 expiry/revocation still clears it.
+
+**Implemented / state boundary:** Authentication and portfolio availability are separate. A controlled `LIVE_PORTFOLIO_NOT_FOUND`/owner-mismatch result displays Create portfolio when a factory is configured. A transport or other live-read error displays Retry portfolio. The UI never falls back to the globally configured controller for a different wallet or to synthetic balances after wallet authentication.
+
+**Verification:** `npm run test:wallet-provider` passed a delayed EIP-6963 MetaMask reload with no `eth_requestAccounts` or `personal_sign`, preserved both storage keys until exact-provider validation, recorded sanitized storage stages, and showed Create portfolio for an empty wallet-owned portfolio. It also passed no-wallet, unavailable-session, explicit disconnect, multiple-wallet selection, optional `net_version` failure, and network-switch cases. `npm run test:wallet-auth` passed expiry after restart and logout revocation; `npm run test:security` and `npm run test:browser` passed. These provider tests are synthetic and do not replace manual extension verification.
+
 ## Authenticated session versus portfolio hydration (2026-12-01)
 
 **Verified / production root cause:** A disposable wallet against `https://octogate.penipex.com` received a `200` nonce challenge, a `200` verified session, and a `200` authenticated session restoration response. Its subsequent `/v1/live/portfolio` call returned `403 PORTFOLIO_OWNER_MISMATCH`, because the generated address did not own the VPS-configured controller. The API logs show the same nonce → verify → session → portfolio → logout sequence with no request bodies.

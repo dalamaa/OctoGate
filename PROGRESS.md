@@ -2,6 +2,15 @@
 
 Date: 2026-12-01
 
+## Complete onboarding and session persistence (2026-12-01)
+
+- Root cause verified in the browser lifecycle: on a full reload, `restoreWalletSession()` searched for the stored EIP-6963 provider immediately. MetaMask can announce that provider asynchronously, while the synthetic harness announced synchronously. The real timing therefore cleared `octogate.session` and `octogate.provider` before the selected provider existed; authentication itself was valid and did not need another signature.
+- Restoration now waits up to 2.5 seconds for the exact stored provider UUID/source, re-requests EIP-6963 announcements, and polls without clearing storage during discovery. It still fails closed after the bounded window when the selected wallet is unavailable, and it never substitutes another provider.
+- Session storage diagnostics now record only stage and presence booleans (`restore-start`, `authenticated`, `restore-validated`, `restore-deferred`, `cleared`); tokens, signatures, nonces, full messages, and private keys are never recorded. Expired/revoked sessions, account loss, account mismatch, chain mismatch, and explicit logout retain their existing security behavior. Transient API/provider failures retain the stored session for a retry instead of converting a temporary outage into logout.
+- Portfolio onboarding now distinguishes wallet authentication from portfolio hydration. A first-time wallet with a controlled not-found/owner-mismatch response receives a clear Create portfolio action through the factory. A transient live read failure receives Retry portfolio instead; another wallet's controller and synthetic dashboard data are never used as fallback.
+- Added a delayed EIP-6963 MetaMask regression covering authentication, page reload, exact-provider restoration, storage preservation, no new account/signature prompt, and diagnostic lifecycle. The same suite covers empty-portfolio Create portfolio onboarding, multiple providers, explicit disconnect, optional `net_version` failure, and network switching.
+- Verification after this change: `npm run typecheck`, `npm run build`, `npm run test:wallet-provider`, `npm run test:wallet-auth`, `npm run test:security`, and `npm run test:browser` passed. These browser wallet tests use controlled EIP-1193 providers; real MetaMask/OKX extension behavior remains a manual acceptance item. The public VPS deployment and production asset check remain the next action.
+
 ## Authenticated session state fix (2026-12-01)
 
 - Root cause verified in production: `/v1/auth/nonce` returned `200`, `/v1/auth/verify` returned `200`, `/v1/auth/session` returned `200`, and the disposable authenticated `/v1/live/portfolio` read returned `403 PORTFOLIO_OWNER_MISMATCH`. The frontend then treated the missing/unauthorized portfolio read as disconnected because `setWalletHeader()` used `isLiveMode()`, which requires both a valid wallet session and a hydrated portfolio.

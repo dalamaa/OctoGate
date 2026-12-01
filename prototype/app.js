@@ -34,6 +34,7 @@ let livePortfolio = null;
 let livePortfolioError = null;
 const WALLET_SESSION_KEY = 'octogate.session';
 const WALLET_PROVIDER_KEY = 'octogate.provider';
+const WALLET_PROVIDER_DISCOVERY_TIMEOUT_MS = 2500;
 let walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: sessionStorage.getItem(WALLET_SESSION_KEY) || null };
 let walletAuthStage = walletState.sessionToken ? 'restoring' : 'idle';
 let walletAuthError = null;
@@ -91,6 +92,14 @@ function isLiveMode() { return Boolean(hasWalletSession() && !walletState.networ
 function isSandboxMode() { return workspaceMode === 'sandbox' && !hasWalletSession(); }
 function shortAddress(address) { return address ? `${address.slice(0, 6)}…${address.slice(-4)}` : 'Not connected'; }
 function walletHeaders() { return walletState.sessionToken ? { Authorization: `Bearer ${walletState.sessionToken}` } : {}; }
+function recordWalletSessionStorage(stage, details = {}) {
+  walletDiagnostics.api('session-storage', {
+    stage,
+    hasSessionToken: Boolean(sessionStorage.getItem(WALLET_SESSION_KEY)),
+    hasProviderMetadata: Boolean(sessionStorage.getItem(WALLET_PROVIDER_KEY)),
+    ...details,
+  });
+}
 function walletHeaderLabel() {
   if (hasWalletSession()) return shortAddress(walletState.address);
   if (walletAuthStage === 'connecting') return 'Connecting…';
@@ -145,6 +154,9 @@ function renderWalletDiagnosticsPanel() {
   const entries = typeof walletDiagnostics.snapshot === 'function' ? walletDiagnostics.snapshot() : [];
   root.innerHTML = `<details class="wallet-diagnostic-panel" open><summary>Wallet diagnostics · ${entries.length} safe events</summary><p>Provider IDs are page-local. Addresses are redacted; signatures, nonces, session tokens, and full messages are never shown.</p><pre>${escapeHtml(JSON.stringify(entries, null, 2) || '[]')}</pre><a href="/wallet-diagnostics" target="_blank" rel="noreferrer">Open isolated wallet test page</a></details>`;
 }
+function portfolioNeedsCreation() {
+  return !livePortfolioError || livePortfolioError.code === 'PORTFOLIO_OWNER_MISMATCH' || livePortfolioError.code === 'LIVE_PORTFOLIO_NOT_FOUND';
+}
 function demoStatus() {
   if (walletState.networkMismatch) {
     const expected = liveConfig?.chain?.id || 1952;
@@ -156,7 +168,9 @@ function demoStatus() {
     return `<div class="mvp-status live-status" role="status"><span class="status-dot teal"></span><strong>Live wallet mode</strong><span>On-chain reads come from ${escapeHtml(liveConfig.chain.name)} · server never broadcasts</span><button class="text-button" data-action="disconnect-wallet">Disconnect</button></div>`;
   }
   if (hasWalletSession()) {
-    return `<div class="mvp-status live-status" role="status"><span class="status-dot amber"></span><strong>Wallet connected</strong><span>Live portfolio state is unavailable. Sample data is hidden.</span><button class="text-button" data-action="connect-robot">Create portfolio</button><button class="text-button" data-action="disconnect-wallet">Disconnect</button></div>`;
+    const portfolioAction = portfolioNeedsCreation() ? '<button class="text-button" data-action="connect-robot">Create portfolio</button>' : '<button class="text-button" data-action="retry-live-portfolio">Retry portfolio</button>';
+    const portfolioMessage = portfolioNeedsCreation() ? 'No portfolio owned by this wallet was found. Sample data is hidden.' : 'The authenticated session is retained, but the live portfolio could not be read. Sample data is hidden.';
+    return `<div class="mvp-status live-status" role="status"><span class="status-dot amber"></span><strong>Wallet connected</strong><span>${portfolioMessage}</span>${portfolioAction}<button class="text-button" data-action="disconnect-wallet">Disconnect</button></div>`;
   }
   if (isSandboxMode()) return `<div class="mvp-status sandbox-status" role="status"><span class="status-dot amber"></span><strong>Sandbox workspace</strong><span>Simulated operations only. No wallet, real funds, or blockchain transaction is connected.</span><button class="text-button" data-action="exit-sandbox">Exit sandbox</button></div>`;
   return `<div class="mvp-status" role="status"><span class="status-dot"></span><strong>Account not connected</strong><span>Connect a wallet to discover your portfolio. No sample account is being shown.</span></div>`;
@@ -338,12 +352,12 @@ function renderLiveControls() {
 }
 function renderLiveUnavailable() {
   const configured = liveConfig?.addresses?.factory || liveConfig?.addresses?.controller;
-  const ownerMismatch = livePortfolioError?.code === 'PORTFOLIO_OWNER_MISMATCH';
-  const canCreate = Boolean(liveConfig?.addresses?.factory) && !ownerMismatch;
+  const noPortfolioForWallet = portfolioNeedsCreation();
+  const canCreate = Boolean(liveConfig?.addresses?.factory) && noPortfolioForWallet;
   const action = canCreate ? button('Create portfolio', 'connect-robot', 'primary') : button('Disconnect wallet', 'disconnect-wallet', 'secondary');
-  const title = ownerMismatch ? 'Portfolio owner mismatch' : 'Configuration required';
-  const body = ownerMismatch ? 'The configured controller belongs to another wallet. OctoGate will not display it or prepare owner operations for it.' : canCreate ? 'Use Create portfolio to prepare a user-owned factory deployment call. After the receipt, the factory can be queried for this wallet’s controller.' : configured ? 'The configured controller is not owned by this wallet and no factory is available for account-specific discovery.' : 'Set OCTOGATE_FACTORY_ADDRESS or OCTOGATE_CONTROLLER_ADDRESS, then reconnect. No wallet transaction or demo fallback has occurred.';
-  return shell(currentRoute, `<div class="page-header"><div><p class="eyebrow">Wallet session active</p><h1>Live portfolio unavailable</h1><p class="page-description">The connected wallet is authenticated, but no controller owned by this wallet was found on ${escapeHtml(liveConfig?.chain?.name || 'the configured X Layer network')}.</p><div class="simulation-note"><span class="status-dot"></span> Demo data is intentionally hidden while a wallet session is active</div></div><div class="button-row">${action}</div></div><section class="panel"><div class="panel-header"><div><h2>${title}</h2><p class="panel-subtitle">Live reads need a deployed factory or controller address owned by this wallet.</p></div><span class="tag neutral">No transaction sent</span></div><p class="empty-state">${body}</p></section>`);
+  const title = canCreate ? 'Create your portfolio' : 'Configuration required';
+  const body = canCreate ? 'No portfolio owned by this wallet was found. Create a controller through the factory, then register your robot accounts inside your own portfolio. A configured controller belonging to another wallet is never used as a fallback.' : configured ? 'The live portfolio could not be loaded for this wallet. OctoGate will not show another owner’s controller or offer synthetic data. Try again after the configured network is available.' : 'Set OCTOGATE_FACTORY_ADDRESS or OCTOGATE_CONTROLLER_ADDRESS, then reconnect. No wallet transaction or demo fallback has occurred.';
+  return shell(currentRoute, `<div class="page-header"><div><p class="eyebrow">Wallet session active</p><h1>Live portfolio unavailable</h1><p class="page-description">The connected wallet is authenticated, but no controller owned by this wallet was found on ${escapeHtml(liveConfig?.chain?.name || 'the configured X Layer network')}.</p><div class="simulation-note"><span class="status-dot"></span> Demo data is intentionally hidden while a wallet session is active</div></div><div class="button-row">${action}</div></div><section class="panel"><div class="panel-header"><div><h2>${title}</h2><p class="panel-subtitle">Live reads use this wallet’s factory mapping or an owner-verified controller.</p></div><span class="tag neutral">No transaction sent</span></div><p class="empty-state">${body}</p></section>`);
 }
 function renderFundsLiveLegacy() {
   const available = dashboardSnapshot?.account?.availableUsd || 0;
@@ -555,9 +569,10 @@ function providerSelectionMeta(entry) {
   };
 }
 
-function clearStoredWalletSession() {
+function clearStoredWalletSession(reason = 'unspecified') {
   sessionStorage.removeItem(WALLET_SESSION_KEY);
   sessionStorage.removeItem(WALLET_PROVIDER_KEY);
+  recordWalletSessionStorage('cleared', { reason });
 }
 
 function readStoredWalletProvider() {
@@ -602,6 +617,32 @@ function findStoredWalletCandidate(stored) {
   const candidates = injectedWalletProviders();
   if (stored.uuid) return candidates.find(candidate => candidate.info?.uuid === stored.uuid) || null;
   return candidates.find(candidate => candidate.source === stored.source && providerBrand(candidate) === stored.brand) || null;
+}
+
+function waitForStoredWalletCandidate(stored) {
+  const immediate = findStoredWalletCandidate(stored);
+  if (immediate) return Promise.resolve(immediate);
+  walletDiagnostics.api('provider-discovery:restore', { status: 'waiting', storedSource: stored?.source || 'unknown', hasUuid: Boolean(stored?.uuid) });
+  return new Promise(resolve => {
+    let intervalId;
+    let timeoutId;
+    const finish = candidate => {
+      window.removeEventListener('eip6963:announceProvider', onAnnouncement);
+      window.clearInterval(intervalId);
+      window.clearTimeout(timeoutId);
+      walletDiagnostics.api('provider-discovery:restore', { status: candidate ? 'matched' : 'timeout', storedSource: stored?.source || 'unknown' });
+      resolve(candidate || null);
+    };
+    const check = () => {
+      const candidate = findStoredWalletCandidate(stored);
+      if (candidate) finish(candidate);
+    };
+    const onAnnouncement = () => check();
+    window.addEventListener('eip6963:announceProvider', onAnnouncement);
+    intervalId = window.setInterval(check, 50);
+    timeoutId = window.setTimeout(() => finish(findStoredWalletCandidate(stored)), WALLET_PROVIDER_DISCOVERY_TIMEOUT_MS);
+    requestEip6963Providers();
+  });
 }
 
 function walletPickerMarkup(candidates) {
@@ -751,6 +792,7 @@ async function connectWalletWithCandidate(candidate) {
     walletState = { provider, providerMeta, address, chainId, providerChainId: chainId, networkMismatch: false, sessionToken: session.token };
     sessionStorage.setItem(WALLET_SESSION_KEY, session.token);
     sessionStorage.setItem(WALLET_PROVIDER_KEY, JSON.stringify(providerMeta));
+    recordWalletSessionStorage('authenticated', { provider: providerMeta.name, chainId });
     setWalletAuthStage('connected', { wallet: providerMeta.name, chainId });
     try {
       await hydrateLivePortfolio();
@@ -782,7 +824,7 @@ function connectWallet(candidate) {
 }
 async function disconnectWallet({ message = 'Live wallet state is no longer shown.' } = {}) {
   if (walletState.sessionToken) await authApi('/v1/auth/logout', { method: 'POST', headers: walletHeaders() }, { status: 'logout' }).catch(() => undefined);
-  clearStoredWalletSession();
+  clearStoredWalletSession('explicit-logout');
   walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
   setWalletAuthStage('idle', { render: false });
   livePortfolio = null;
@@ -839,15 +881,16 @@ async function hydrateLivePortfolio() {
 async function restoreWalletSession() {
   const sessionToken = sessionStorage.getItem(WALLET_SESSION_KEY);
   const storedProvider = readStoredWalletProvider();
+  recordWalletSessionStorage('restore-start', { hasSessionToken: Boolean(sessionToken), hasProviderMetadata: Boolean(storedProvider) });
   if (!sessionToken || !storedProvider) {
-    clearStoredWalletSession();
+    clearStoredWalletSession('incomplete-session-storage');
     walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
     setWalletAuthStage('idle', { render: false });
     return false;
   }
-  const candidate = findStoredWalletCandidate(storedProvider);
+  const candidate = await waitForStoredWalletCandidate(storedProvider);
   if (!candidate) {
-    clearStoredWalletSession();
+    clearStoredWalletSession('wallet-provider-unavailable');
     walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
     setWalletAuthStage('idle', { render: false });
     return false;
@@ -860,7 +903,7 @@ async function restoreWalletSession() {
     bindWalletProvider(provider);
     const accounts = await walletRequest(provider, { method: 'eth_accounts' });
     if (!accounts?.[0]) {
-      clearStoredWalletSession();
+      clearStoredWalletSession('wallet-account-unavailable');
       walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
       setWalletAuthStage('idle', { render: false });
       return false;
@@ -868,11 +911,12 @@ async function restoreWalletSession() {
     const session = await authApi('/v1/auth/session', { headers: walletHeaders() }, { status: 'restore-check' });
     const providerChainId = await readProviderChainId(provider);
     if (accounts[0].toLowerCase() !== session.session.address.toLowerCase() || session.session.chainId !== liveConfig.chain.id) {
-      clearStoredWalletSession();
+      clearStoredWalletSession('session-wallet-or-chain-mismatch');
       walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId, networkMismatch: false, sessionToken: null };
       setWalletAuthStage('idle', { render: false });
       return false;
     }
+    recordWalletSessionStorage('restore-validated', { provider: providerMeta.name, chainId: providerChainId });
     walletState = { provider, providerMeta, address: session.session.address, chainId: session.session.chainId, providerChainId, networkMismatch: providerChainId !== liveConfig.chain.id, sessionToken };
     setWalletAuthStage('connected', { render: false, wallet: providerMeta.name, chainId: session.session.chainId, restored: true });
     if (walletState.networkMismatch) {
@@ -891,8 +935,13 @@ async function restoreWalletSession() {
     return true;
   } catch (_error) {
     setWalletAuthStage('error', { render: false, wallet: providerMeta.name, error: _error });
-    clearStoredWalletSession();
-    walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
+    if (_error?.status === 401) {
+      clearStoredWalletSession('session-expired-or-revoked');
+      walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
+    } else {
+      walletState = { provider, providerMeta, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken };
+      recordWalletSessionStorage('restore-deferred', { reason: 'provider-or-api-error' });
+    }
     return false;
   }
 }
@@ -929,8 +978,12 @@ function openLiveConnectionModal() {
     showToast('Portfolio configuration missing', 'Set OCTOGATE_FACTORY_ADDRESS or OCTOGATE_CONTROLLER_ADDRESS before preparing a wallet transaction.');
     return;
   }
-  if (!livePortfolio?.state?.controllerAddress && !liveConfig?.addresses?.controller && liveConfig?.addresses?.factory) {
-    openModal({ title: 'Create your portfolio', description: 'The factory call creates a controller owned by the connected wallet. Review it in your wallet before confirming.', body: `<div class="confirmation-box"><strong>Owner-controlled deployment</strong><p>No private key leaves your wallet. The server prepares the call and never broadcasts it.</p></div>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" data-action="create-live-portfolio">Prepare portfolio creation</button>` });
+  if (!livePortfolio?.state?.controllerAddress) {
+    if (liveConfig?.addresses?.factory && portfolioNeedsCreation()) {
+      openModal({ title: 'Create your portfolio', description: 'The factory call creates a controller owned by the connected wallet. Review it in your wallet before confirming.', body: `<div class="confirmation-box"><strong>Owner-controlled deployment</strong><p>No private key leaves your wallet. The server prepares the call and never broadcasts it.</p></div>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" data-action="create-live-portfolio">Prepare portfolio creation</button>` });
+    } else {
+      showToast('Portfolio unavailable', 'The authenticated wallet session is retained. Retry the live portfolio read before preparing a transaction.');
+    }
     return;
   }
   openModal({ title: 'Connect an external robot', description: 'Create a separate on-chain vault, then issue one scoped credential to the robot developer.', body: `<div class="form-stack"><div class="field"><label for="live-robot-name">Robot name</label><input id="live-robot-name" value="Independent strategy" maxlength="80"/></div><div class="field"><label for="live-robot-id">Robot identifier</label><input id="live-robot-id" value="robot-${Date.now().toString(36)}" maxlength="80"/><p class="field-help">This identifier is hashed into the controller registry. It is not a strategy or account secret.</p></div><div class="field"><label for="live-robot-executor">Robot executor wallet</label><input id="live-robot-executor" placeholder="0x…" maxlength="42"/><p class="field-help">The robot signs its own prepared swap call from this address. OctoGate never receives its private key.</p></div><div class="confirmation-box"><strong>What will happen</strong><p>Your wallet will create the vault. After the receipt, the API stores only a hash of a new scoped robot credential. No funds move.</p></div></div>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" data-action="create-live-vault">Create vault and credential</button>` });
@@ -1052,6 +1105,7 @@ document.addEventListener('click', event => {
   }
   if (action === 'disconnect-wallet') { disconnectWallet().catch(error => showToast('Wallet disconnect failed', error.message)); }
   if (action === 'switch-network') { switchNetwork().catch(error => showToast('Network switch failed', error.message)); }
+  if (action === 'retry-live-portfolio') { hydrateLivePortfolio().catch(error => { livePortfolio = null; livePortfolioError = error; renderRoute(); showToast('Portfolio unavailable', error.message); }); }
   if (action === 'toggle-theme') { applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); }
   if (action === 'open-sandbox') { openSandbox(); }
   if (action === 'exit-sandbox') { workspaceMode = 'account'; dashboardSnapshot = null; currentRoute = 'landing'; renderRoute(); showToast('Sandbox closed', 'Wallet-owned account state is ready when you connect.'); }
