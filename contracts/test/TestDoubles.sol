@@ -102,6 +102,7 @@ contract MalformedRouter is IExactInputRouter {
 contract MockTapeOut is ITapeOutProcessor {
     bool public shouldRevert;
     bool public malformed;
+    bool public forceAllow;
 
     function setShouldRevert(bool shouldRevert_) external {
         shouldRevert = shouldRevert_;
@@ -109,6 +110,10 @@ contract MockTapeOut is ITapeOutProcessor {
 
     function setMalformed(bool malformed_) external {
         malformed = malformed_;
+    }
+
+    function setForceAllow(bool forceAllow_) external {
+        forceAllow = forceAllow_;
     }
 
     function circuitInfo(uint256) external pure returns (uint32, uint32, uint32, uint32) {
@@ -126,6 +131,7 @@ contract MockTapeOut is ITapeOutProcessor {
     {
         if (shouldRevert) revert("policy unavailable");
         if (malformed) return (hex"", hex"");
+        if (forceAllow) return (hex"00", hex"01");
         require(inputs.length == 1, "inputs");
         uint8 inputBits = uint8(inputs[0]);
         uint8 currentState = state.length == 0 ? 0 : uint8(state[0]);

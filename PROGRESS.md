@@ -1,6 +1,19 @@
 # OctoGate progress
 
-Date: 2026-11-30
+Date: 2026-12-01
+
+## Final VPS release and TapeOut trust hardening (2026-12-01)
+
+- Deployed the merged release on the existing OVH VPS at `https://octogate.penipex.com` without changing unrelated services. The VPS has 4 vCPU, 7.6 GiB RAM, 36 GiB free disk, Docker Compose, Nginx, and Certbot.
+- Fastify and PostgreSQL run as the isolated `octogate` Compose project. PostgreSQL is internal-only; the API is exposed only on host loopback port 3017 behind Nginx. API health reports PostgreSQL-backed `demo`, `auth`, and live state, reconciliation enabled, and `broadcastEnabled: false`.
+- Added origin-restricted CORS, rate limiting, configurable container binding, health checks, automatic restarts, free Let's Encrypt HTTPS, and a systemd daily PostgreSQL backup timer. The first backup succeeded and its SHA-256 checksum verified; dump and environment files are mode 600.
+- Restarted only the OctoGate API container and compared the public `/v1/sandbox` snapshot hash before and after; the hash remained `d83bad0dd769f56ccc33c0a179944241a7e829a848527c9365a0aae0a31861d4`.
+- Public Playwright smoke passed against the real HTTPS URL at 1440×900 and 390×844. It verified landing chrome separation, no horizontal overflow, the single simulated sandbox banner, developer API-origin display, and no page errors. It did not mutate sandbox state or use a wallet/blockchain transaction.
+- TapeOut fail-closed hardening: `RobotVault` now independently rejects an active cross-robot conflict after TapeOut evaluation, so a changed valid policy result cannot turn an owner-configured conflict into a swap. The adversarial Solidity test forces a permissive policy and still gets `ActiveConflict` with zero router calls.
+- `scripts/mainnet-preflight.mjs` now reads the factory ERC-1967 implementation slot, circuit beacon owner/implementation, bytecode hashes, Breaker vectors, and liquidity. The latest read-only probe at block `77334736` still correctly exits `2`: the factory is unsealed, expected pins are not supplied, and no mainnet OctoGate factory is configured.
+- Verification: contract suite `17 passed`; X Layer fork suite `5 passed`; TypeScript build/typecheck, security, sandbox, wallet-auth, PostgreSQL, local browser, and public browser checks passed. No mainnet transaction or paid service was used.
+
+Current public blocker: wallet-provider prompts and any live funded user/executor workflow remain unverified in a real injected-wallet browser. Mainnet remains explicitly authorization-gated and the unsealed TapeOut infrastructure remains a disclosed third-party trust risk, not an immutable production trust anchor.
 
 ## Final mainnet feasibility and product-gap resolution (2026-11-30)
 

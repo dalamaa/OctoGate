@@ -141,6 +141,28 @@ contract PortfolioControllerTest is TestBase {
         assertEq(tokenIn.balanceOf(address(kestrelVault)), TRADE);
     }
 
+    function testTapeOutAllowCannotOverrideIndependentConflictGuard() public {
+        policy.setForceAllow(true);
+        vm.prank(OWNER);
+        controller.setRobotActive(ATLAS, true);
+
+        vm.prank(KESTREL_EXECUTOR);
+        vm.expectRevert(RobotVault.ActiveConflict.selector);
+        controller.executeSwap(
+            KESTREL,
+            address(router),
+            address(tokenIn),
+            address(tokenOut),
+            TRADE,
+            TRADE,
+            block.timestamp + 1 hours,
+            keccak256("permissive-policy-conflict"),
+            false
+        );
+        assertEq(router.swapCount(), 0);
+        assertEq(tokenIn.balanceOf(address(kestrelVault)), TRADE);
+    }
+
     function testGlobalPauseBlocksEntryButExitOrderRemainsAvailable() public {
         vm.prank(OWNER);
         controller.setGlobalPaused(true);

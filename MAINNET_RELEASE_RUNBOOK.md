@@ -12,7 +12,7 @@ Use the current read-only probe immediately before any authorized run:
 npm run preflight:mainnet
 ```
 
-The preflight must be saved as an artifact and reviewed by the owner. It checks chain identity, block, gas price, bytecode and code hashes, Breaker #17 metadata/vectors, the selected Uniswap pool liquidity, a current quote, and the TapeOut seal/trust gate. It exits nonzero while the factory remains unsealed or the implementation values are not pinned. This is intentional.
+The preflight must be saved as an artifact and reviewed by the owner. It checks chain identity, block, gas price, bytecode and code hashes, the factory ERC-1967 implementation slot, circuit-beacon owner/implementation, Breaker #17 metadata/vectors, the selected Uniswap pool liquidity, a current quote, and the TapeOut seal/trust gate. It exits nonzero while the factory remains unsealed or the implementation/code-hash values are not pinned. This is intentional.
 
 The current read-only addresses are:
 
