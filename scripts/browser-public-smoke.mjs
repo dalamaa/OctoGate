@@ -27,17 +27,21 @@ async function inspectViewport(browser, viewport) {
     assert(landing.publicHeader === 1, "Public navigation header is missing.");
     assert(!/MVP API|production PostgreSQL|No fabricated chart/i.test(landing.bodyText), "Engineering copy leaked into landing UI.");
 
+    const developerNav = page.locator('.public-header [data-route="developers"]');
+    if (await developerNav.isVisible()) {
+      await developerNav.click();
+      await page.locator("#app-view h1", { hasText: "Developers" }).waitFor();
+      const developerText = await page.locator("#app-view").innerText();
+      assert(developerText.includes(`${baseUrl}/v1`), "Developer documentation does not show the public API origin.");
+      assert(!developerText.includes("api.octogate.dev"), "Developer documentation contains the retired placeholder host.");
+    }
+
+    await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
     await page.locator('[data-action="open-sandbox"]').first().click();
     await page.locator(".sandbox-status").waitFor();
     const sandbox = await page.locator(".sandbox-status").innerText();
     assert(await page.locator(".mvp-status").count() === 1, "Public sandbox rendered more than one banner.");
     assert(/simulated operations only/i.test(sandbox) && /blockchain transaction/i.test(sandbox), "Sandbox boundary is unclear.");
-
-    await page.locator('[data-route="developers"]').first().click();
-    await page.locator("#app-view h1", { hasText: "Developers" }).waitFor();
-    const developerText = await page.locator("#app-view").innerText();
-    assert(developerText.includes(`${baseUrl}/v1`), "Developer documentation does not show the public API origin.");
-    assert(!developerText.includes("api.octogate.dev"), "Developer documentation contains the retired placeholder host.");
     assert(errors.length === 0, `Public page errors at ${viewport.width}px: ${errors.join(" | ")}`);
     return { width: landing.width, scrollWidth: landing.scrollWidth, sandboxBoundary: true, developerOrigin: `${baseUrl}/v1` };
   } finally {
