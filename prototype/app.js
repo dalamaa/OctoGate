@@ -37,6 +37,7 @@ const WALLET_PROVIDER_KEY = 'octogate.provider';
 const WALLET_PROVIDER_DISCOVERY_TIMEOUT_MS = 2500;
 let walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: sessionStorage.getItem(WALLET_SESSION_KEY) || null };
 let walletAuthStage = walletState.sessionToken ? 'restoring' : 'idle';
+let walletRestoreInFlight = null;
 let walletAuthError = null;
 let walletConnectionInFlight = null;
 let walletPickerCandidates = [];
@@ -60,8 +61,15 @@ const walletDiagnostics = window.OctoGateWalletDiagnostics || {
   event() {},
   api() {},
   error(error) { return { message: error?.message || String(error) }; },
+  snapshot() { return []; },
 };
 function walletRequest(provider, request, context) { return walletDiagnostics.request(provider, request, context); }
+
+walletDiagnostics.api('app-init', {
+  pagePath: window.location.pathname,
+  hasSessionToken: Boolean(sessionStorage.getItem(WALLET_SESSION_KEY)),
+  hasProviderMetadata: Boolean(sessionStorage.getItem(WALLET_PROVIDER_KEY)),
+});
 
 async function readOptionalNetworkVersion(provider, rawChainId, chainId) {
   let timeoutId;
@@ -106,19 +114,25 @@ function walletHeaderLabel() {
   if (walletAuthStage === 'awaiting-signature') return 'Sign in wallet';
   if (walletAuthStage === 'verifying') return 'Verifying…';
   if (walletAuthStage === 'restoring') return 'Restoring…';
+  if (walletAuthStage === 'restore-deferred') return 'Reconnect wallet';
   return 'Connect wallet';
 }
 function walletAuthStatusMarkup() {
-  if (walletAuthStage === 'idle' || walletAuthStage === 'connected' || walletAuthStage === 'restoring') return '';
+  if (walletAuthStage === 'idle' || walletAuthStage === 'connected') return '';
   const status = {
+    restoring: ['Restoring wallet session', 'Checking the selected wallet without requesting a new signature.'],
     connecting: ['Connecting wallet', 'Approve account access in the selected wallet.'],
     'awaiting-signature': ['Awaiting wallet signature', 'Sign the one-time authentication message. It does not authorize a blockchain transaction.'],
     verifying: ['Verifying wallet', 'OctoGate is checking the nonce, message, chain, and recovered signer.'],
+    'restore-deferred': ['Wallet session paused', 'The selected wallet is temporarily unavailable. Your session was retained; retry or choose a wallet explicitly.'],
     error: ['Wallet connection failed', walletAuthError || 'The wallet connection could not be completed. Try again.'],
   }[walletAuthStage];
   if (!status) return '';
   const isError = walletAuthStage === 'error';
-  return `<div class="mvp-status ${isError ? 'auth-error' : 'auth-status'}" role="${isError ? 'alert' : 'status'}" aria-live="polite"><span class="status-dot${isError ? '' : ' teal'}"></span><strong>${escapeHtml(status[0])}</strong><span>${escapeHtml(status[1])}</span>${isError ? '<button class="text-button" data-action="connect-wallet">Try again</button>' : ''}</div>`;
+  const action = walletAuthStage === 'restore-deferred'
+    ? '<button class="text-button" data-action="retry-wallet-restore">Retry restore</button><button class="text-button" data-action="connect-wallet">Choose wallet</button>'
+    : isError ? '<button class="text-button" data-action="connect-wallet">Try again</button>' : '';
+  return `<div class="mvp-status ${isError ? 'auth-error' : 'auth-status'}" role="${isError ? 'alert' : 'status'}" aria-live="polite"><span class="status-dot${isError ? '' : ' teal'}"></span><strong>${escapeHtml(status[0])}</strong><span>${escapeHtml(status[1])}</span>${action}</div>`;
 }
 function setWalletAuthStage(stage, { render = true, error = null, ...details } = {}) {
   walletAuthStage = stage;
@@ -154,6 +168,7 @@ function renderWalletDiagnosticsPanel() {
   const entries = typeof walletDiagnostics.snapshot === 'function' ? walletDiagnostics.snapshot() : [];
   root.innerHTML = `<details class="wallet-diagnostic-panel" open><summary>Wallet diagnostics · ${entries.length} safe events</summary><p>Provider IDs are page-local. Addresses are redacted; signatures, nonces, session tokens, and full messages are never shown.</p><pre>${escapeHtml(JSON.stringify(entries, null, 2) || '[]')}</pre><a href="/wallet-diagnostics" target="_blank" rel="noreferrer">Open isolated wallet test page</a></details>`;
 }
+window.addEventListener('octogate:wallet-diagnostic', renderWalletDiagnosticsPanel);
 function portfolioNeedsCreation() {
   return !livePortfolioError || livePortfolioError.code === 'PORTFOLIO_OWNER_MISMATCH' || livePortfolioError.code === 'LIVE_PORTFOLIO_NOT_FOUND';
 }
@@ -570,6 +585,7 @@ function providerSelectionMeta(entry) {
 }
 
 function clearStoredWalletSession(reason = 'unspecified') {
+  recordWalletSessionStorage('clear-request', { reason });
   sessionStorage.removeItem(WALLET_SESSION_KEY);
   sessionStorage.removeItem(WALLET_PROVIDER_KEY);
   recordWalletSessionStorage('cleared', { reason });
@@ -718,6 +734,13 @@ async function handleWalletAccountsChanged(provider, accounts) {
   walletDiagnostics.event(provider, 'accountsChanged', accounts);
   if (!walletState.sessionToken) return;
   const nextAddress = accounts?.[0];
+  if (!walletState.address && (walletAuthStage === 'restoring' || walletAuthStage === 'restore-deferred')) {
+    walletDiagnostics.api('accounts-change-during-restore', { accountCount: Array.isArray(accounts) ? accounts.length : undefined, action: 'retain-session-and-await-validation' });
+    if (nextAddress && walletAuthStage === 'restore-deferred') {
+      restoreWalletSession().then(restored => { if (!restored) renderRoute(); }).catch(error => { walletDiagnostics.api('restore-error', { error: walletDiagnostics.error(error) }); renderRoute(); });
+    }
+    return;
+  }
   if (nextAddress && walletState.address && nextAddress.toLowerCase() === walletState.address.toLowerCase()) return;
   await disconnectWallet({ message: nextAddress ? 'The connected account changed; sign in again to continue.' : 'The wallet no longer exposes an account to this site.' });
 }
@@ -753,6 +776,12 @@ window.addEventListener('eip6963:announceProvider', event => {
     window.clearTimeout(walletPickerRefreshTimer);
     walletPickerRefreshTimer = window.setTimeout(() => {
       if (activeModalKind === 'wallet-selection') openWalletSelectionModal({ requestAnnouncements: false });
+    }, 0);
+  }
+  if (walletState.sessionToken && !walletState.provider && walletAuthStage === 'restore-deferred') {
+    walletDiagnostics.api('provider-discovery:restore', { status: 'announcement-retry' });
+    window.setTimeout(() => {
+      restoreWalletSession().then(restored => { if (!restored) renderRoute(); }).catch(error => { walletDiagnostics.api('restore-error', { error: walletDiagnostics.error(error) }); renderRoute(); });
     }, 0);
   }
 });
@@ -878,21 +907,27 @@ async function hydrateLivePortfolio() {
   dashboardSnapshot = { mode: 'live', simulated: false, account: { robotCount: robots.length }, robots, orders: [], policy: { circuit: 'Breaker', circuitId: state.policyCircuitId } };
   renderRoute();
 }
-async function restoreWalletSession() {
+async function restoreWalletSessionAttempt() {
   const sessionToken = sessionStorage.getItem(WALLET_SESSION_KEY);
   const storedProvider = readStoredWalletProvider();
   recordWalletSessionStorage('restore-start', { hasSessionToken: Boolean(sessionToken), hasProviderMetadata: Boolean(storedProvider) });
-  if (!sessionToken || !storedProvider) {
+  if (!sessionToken) {
     clearStoredWalletSession('incomplete-session-storage');
     walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
     setWalletAuthStage('idle', { render: false });
     return false;
   }
+  if (!storedProvider) {
+    walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken };
+    recordWalletSessionStorage('restore-deferred', { reason: 'provider-metadata-unavailable' });
+    setWalletAuthStage('restore-deferred', { render: false, reason: 'provider-metadata-unavailable' });
+    return false;
+  }
   const candidate = await waitForStoredWalletCandidate(storedProvider);
   if (!candidate) {
-    clearStoredWalletSession('wallet-provider-unavailable');
-    walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
-    setWalletAuthStage('idle', { render: false });
+    walletState = { provider: null, providerMeta: storedProvider, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken };
+    recordWalletSessionStorage('restore-deferred', { reason: 'wallet-provider-unavailable', storedSource: storedProvider.source || 'unknown' });
+    setWalletAuthStage('restore-deferred', { render: false, reason: 'wallet-provider-unavailable' });
     return false;
   }
   const provider = candidate.provider;
@@ -903,9 +938,9 @@ async function restoreWalletSession() {
     bindWalletProvider(provider);
     const accounts = await walletRequest(provider, { method: 'eth_accounts' });
     if (!accounts?.[0]) {
-      clearStoredWalletSession('wallet-account-unavailable');
-      walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
-      setWalletAuthStage('idle', { render: false });
+      walletState = { provider, providerMeta, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken };
+      recordWalletSessionStorage('restore-deferred', { reason: 'wallet-account-unavailable' });
+      setWalletAuthStage('restore-deferred', { render: false, reason: 'wallet-account-unavailable' });
       return false;
     }
     const session = await authApi('/v1/auth/session', { headers: walletHeaders() }, { status: 'restore-check' });
@@ -934,16 +969,22 @@ async function restoreWalletSession() {
     }
     return true;
   } catch (_error) {
-    setWalletAuthStage('error', { render: false, wallet: providerMeta.name, error: _error });
     if (_error?.status === 401) {
       clearStoredWalletSession('session-expired-or-revoked');
       walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
+      setWalletAuthStage('idle', { render: false, reason: 'session-expired-or-revoked' });
     } else {
       walletState = { provider, providerMeta, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken };
-      recordWalletSessionStorage('restore-deferred', { reason: 'provider-or-api-error' });
+      recordWalletSessionStorage('restore-deferred', { reason: 'provider-or-api-error', error: walletDiagnostics.error(_error) });
+      setWalletAuthStage('restore-deferred', { render: false, reason: 'provider-or-api-error', error: _error });
     }
     return false;
   }
+}
+function restoreWalletSession() {
+  if (walletRestoreInFlight) return walletRestoreInFlight;
+  walletRestoreInFlight = restoreWalletSessionAttempt().finally(() => { walletRestoreInFlight = null; });
+  return walletRestoreInFlight;
 }
 async function sendLiveTransaction(action, input) {
   const provider = activeWalletProvider();
@@ -1107,6 +1148,7 @@ document.addEventListener('click', event => {
   }
   if (action === 'disconnect-wallet') { disconnectWallet().catch(error => showToast('Wallet disconnect failed', error.message)); }
   if (action === 'switch-network') { switchNetwork().catch(error => showToast('Network switch failed', error.message)); }
+  if (action === 'retry-wallet-restore') { restoreWalletSession().then(restored => { if (!restored) renderRoute(); }).catch(error => { walletDiagnostics.api('restore-error', { error: walletDiagnostics.error(error) }); renderRoute(); showToast('Wallet restore failed', error.message); }); }
   if (action === 'retry-live-portfolio') { hydrateLivePortfolio().catch(error => { livePortfolio = null; livePortfolioError = error; renderRoute(); showToast('Portfolio unavailable', error.message); }); }
   if (action === 'toggle-theme') { applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); }
   if (action === 'open-sandbox') { openSandbox(); }
@@ -1318,14 +1360,24 @@ document.addEventListener('keydown', event => {
 });
 
 async function bootstrap() {
+  walletDiagnostics.api('bootstrap-start', {
+    pagePath: window.location.pathname,
+    hasSessionToken: Boolean(sessionStorage.getItem(WALLET_SESSION_KEY)),
+    hasProviderMetadata: Boolean(sessionStorage.getItem(WALLET_PROVIDER_KEY)),
+    providerDiscoveryStarted: true,
+  });
   applyTheme(localStorage.getItem('octogate.theme') || 'light');
   try {
     liveConfig = await apiJson('/v1/config');
+    walletDiagnostics.api('bootstrap-config', { status: 'ok', chainId: liveConfig?.chain?.id });
   } catch (_error) {
+    walletDiagnostics.api('bootstrap-config', { status: 'fallback', error: walletDiagnostics.error(_error) });
     liveConfig = { chain: { id: 1952, name: 'X Layer testnet', nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 }, rpcUrl: 'https://testrpc.xlayer.tech/terigon', explorerUrl: 'https://www.oklink.com/x-layer-testnet' }, addresses: { controller: '0x202BcDEA70F42924587293F6A6Ee4B6d908DaB09' }, assets: [] };
   }
   renderRoute();
+  walletDiagnostics.api('bootstrap-initial-render', { route: currentRoute, authStage: walletAuthStage });
   const restored = await restoreWalletSession();
+  walletDiagnostics.api('bootstrap-restore-result', { restored, authStage: walletAuthStage, hasSessionToken: Boolean(sessionStorage.getItem(WALLET_SESSION_KEY)), hasProviderMetadata: Boolean(sessionStorage.getItem(WALLET_PROVIDER_KEY)) });
   if (!restored) renderRoute();
 }
 

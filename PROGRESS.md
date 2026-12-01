@@ -2,6 +2,14 @@
 
 Date: 2026-12-01
 
+## Persistent restoration diagnostics and invalidation fix (2026-12-01)
+
+- The latest real-browser symptom was traced to an observable implementation defect, not treated as another provider guess: dashboard diagnostics were emitted but never rendered after asynchronous restore events, and the diagnostic array was discarded on reload. The former restoration path also cleared both session keys on provider timeout or empty account discovery before the backend session had been disproved.
+- Diagnostics now initialize before bootstrap, retain a bounded sanitized ring buffer in diagnostics-only local storage, render on every diagnostic event, and record bootstrap, session-storage, provider-discovery, API, auth-stage, and restore-result transitions. The buffer contains no token, signature, nonce, full message, private key, or unredacted address.
+- Restoration now retains session storage for a missing/late provider, empty account response during restoration, RPC failure, and non-401 API failure. It shows `restore-deferred` with Retry restore and explicit Choose wallet actions, and retries when the matching provider announces later. Confirmed 401 expiry/revocation, account/session mismatch, active account changes, and explicit logout still clear or revoke as appropriate.
+- `npm run typecheck`, `npm run build`, and `npm run test:wallet-provider` passed. The wallet regression now proves unavailable-session retention, 401-only expiry clearing, delayed provider restoration without a new prompt, and persisted sanitized bootstrap diagnostics across reload. It remains a synthetic EIP-1193 harness; the next real MetaMask reload is required to classify the extension's exact provider announcement/session branch.
+- Next action: deploy this targeted build, open the diagnostic-enabled public URL, authenticate once, refresh, and inspect the persisted safe trace for `restore-start`, `provider-discovery:restore`, `eth_accounts`, `/v1/auth/session`, `restore-validated` or `restore-deferred`, and `bootstrap-restore-result`. No mainnet or paid activity is involved.
+
 ## Complete onboarding and session persistence (2026-12-01)
 
 - Root cause verified in the browser lifecycle: on a full reload, `restoreWalletSession()` searched for the stored EIP-6963 provider immediately. MetaMask can announce that provider asynchronously, while the synthetic harness announced synchronously. The real timing therefore cleared `octogate.session` and `octogate.provider` before the selected provider existed; authentication itself was valid and did not need another signature.

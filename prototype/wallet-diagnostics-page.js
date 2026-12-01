@@ -203,7 +203,7 @@
               : action === 'sign-in' ? () => signInProbe(candidateFor('selected'))
                 : action === 'sign-in-eip6963' ? () => signInProbe(candidateFor('eip6963'))
                   : action === 'sign-in-native' ? () => signInProbe(candidateFor('native')) : null;
-    if (action === 'clear') { diagnostics.events.length = 0; renderTrace(); setStatus('Trace cleared'); return; }
+    if (action === 'clear') { diagnostics.clear?.(); renderTrace(); setStatus('Trace cleared'); return; }
     if (!task) return;
     button.disabled = true;
     Promise.resolve().then(task).catch(error => { diagnostics.api('diagnostic-action', { action, error: diagnostics.error(error) }); setStatus('Action failed', error.message); }).finally(() => { button.disabled = false; renderTrace(); });

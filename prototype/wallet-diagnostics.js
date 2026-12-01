@@ -1,12 +1,46 @@
 (function installWalletDiagnostics() {
   const query = new URLSearchParams(window.location.search);
-  const enabled = query.get('walletDiagnostics') === '1' || window.location.pathname.includes('wallet-diagnostics');
+  const explicitEnabled = query.get('walletDiagnostics') === '1' || window.location.pathname.includes('wallet-diagnostics');
+  let enabled = explicitEnabled;
+  try { enabled = explicitEnabled || window.localStorage.getItem('octogate.walletDiagnostics.enabled') === '1'; } catch (_error) { /* diagnostics remain query-gated */ }
   const isolated = window.location.pathname.includes('wallet-diagnostics');
+  const storageKey = 'octogate.walletDiagnostics';
   const providerIds = new WeakMap();
   const providerSources = new WeakMap();
+  const maxEvents = 100;
   const events = [];
   let nextProviderId = 1;
   let sequence = 0;
+
+  if (explicitEnabled) {
+    try { window.localStorage.setItem('octogate.walletDiagnostics.enabled', '1'); } catch (_error) { /* best effort */ }
+  }
+
+  function loadEvents() {
+    if (!enabled) return;
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
+      if (!Array.isArray(stored)) return;
+      stored.slice(-maxEvents).forEach(entry => {
+        if (!entry || typeof entry !== 'object' || typeof entry.kind !== 'string') return;
+        events.push(entry);
+        if (Number.isInteger(entry.sequence)) sequence = Math.max(sequence, entry.sequence);
+      });
+    } catch (_error) {
+      // Diagnostics must never prevent wallet initialization when storage is unavailable.
+    }
+  }
+
+  function persistEvents() {
+    if (!enabled) return;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(events.slice(-maxEvents)));
+    } catch (_error) {
+      // Private browsing or a storage quota failure must not affect authentication.
+    }
+  }
+
+  loadEvents();
 
   function providerId(provider) {
     if (!provider || (typeof provider !== 'object' && typeof provider !== 'function')) return 'unknown';
@@ -113,7 +147,8 @@
     if (!enabled) return;
     const entry = { sequence: ++sequence, time: new Date().toISOString(), kind, ...details };
     events.push(entry);
-    if (events.length > 100) events.shift();
+    if (events.length > maxEvents) events.shift();
+    persistEvents();
     render();
   }
 
@@ -149,8 +184,19 @@
       record('api', { path, ...details });
     },
     error(error) { return safeError(error); },
+    clear() {
+      events.length = 0;
+      sequence = 0;
+      try { window.localStorage.removeItem(storageKey); } catch (_error) { /* best effort */ }
+      render();
+    },
     snapshot() { return events.slice(); },
   };
 
   window.OctoGateWalletDiagnostics = diagnostics;
+  record('diagnostics-ready', {
+    path: window.location.pathname,
+    isolated,
+    restoredEventCount: events.length,
+  });
 })();

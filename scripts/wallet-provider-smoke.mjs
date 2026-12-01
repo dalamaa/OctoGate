@@ -38,7 +38,7 @@ async function makeContext(browser, account, { wallets = ['okx'], failSwitch = f
         walletName: brand === 'okx' ? 'OKX Wallet' : 'MetaMask',
         ...(brand === 'okx' ? { isOkxWallet: true } : { isMetaMask: true }),
         request: async ({ method, params }) => {
-          window.__fakeRequests.push({ provider: label, method, params });
+          window.__fakeRequests.push({ provider: label, method });
           if (method === 'eth_chainId') return window.__fakeChainId;
           if (method === 'net_version' && failNetVersion) throw Object.assign(new Error('JsonRpcEngine: Response has no error or result for request'), { code: -32603 });
           if (method === 'net_version') return window.__fakeChainId === '0xc4' ? '196' : '1952';
@@ -117,14 +117,15 @@ async function run() {
     const staleContext = await makeContext(browser, account, { wallets: [], staleSession: true });
     const stalePage = await staleContext.newPage();
     await stalePage.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
-    await stalePage.waitForFunction(() => sessionStorage.getItem('octogate.session') === null && sessionStorage.getItem('octogate.provider') === null);
+    await stalePage.getByText('Wallet session paused', { exact: false }).waitFor();
     assert(await stalePage.evaluate(() => window.__fakeRequests.length) === 0, 'Unavailable wallet session attempted account discovery during restore.');
+    assert(await stalePage.evaluate(() => sessionStorage.getItem('octogate.session') !== null && sessionStorage.getItem('octogate.provider') !== null), 'Temporarily unavailable wallet session was cleared during restore.');
     await staleContext.close();
 
     const failedRestoreContext = await makeContext(browser, account, { wallets: ['metamask'], staleSession: true, staleProviderAvailable: true });
     const failedRestorePage = await failedRestoreContext.newPage();
     await failedRestorePage.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
-    await failedRestorePage.getByText('Wallet connection failed', { exact: false }).waitFor();
+    await failedRestorePage.locator('.public-nav [data-action="connect-wallet"]').filter({ hasText: 'Connect wallet' }).waitFor();
     assert(await failedRestorePage.evaluate(() => sessionStorage.getItem('octogate.session') === null && sessionStorage.getItem('octogate.provider') === null), 'Failed session restoration did not clear stale browser credentials.');
     await failedRestoreContext.close();
 
@@ -203,6 +204,8 @@ async function run() {
     assert(await delayedPage.evaluate(() => sessionStorage.getItem('octogate.session') !== null && sessionStorage.getItem('octogate.provider') !== null), 'Delayed provider announcement caused a valid session to be cleared.');
     const storageStages = await delayedPage.evaluate(() => window.OctoGateWalletDiagnostics?.snapshot?.().filter(entry => entry.path === 'session-storage').map(entry => entry.stage) || []);
     assert(storageStages.includes('restore-start') && storageStages.includes('restore-validated'), `Session storage lifecycle was not recorded: ${storageStages.join(', ')}`);
+    const persistedDiagnostics = await delayedPage.evaluate(() => window.OctoGateWalletDiagnostics?.snapshot?.().filter(entry => entry.kind === 'api' && ['app-init', 'bootstrap-start', 'bootstrap-restore-result'].includes(entry.path)).map(entry => ({ path: entry.path, hasSessionToken: entry.hasSessionToken, authStage: entry.authStage, restored: entry.restored })) || []);
+    assert(persistedDiagnostics.some(entry => entry.path === 'bootstrap-start' && entry.hasSessionToken), `Persisted diagnostics did not retain the authenticated bootstrap event: ${JSON.stringify(persistedDiagnostics)}`);
     await delayedContext.close();
 
     const metaMaskContext = await makeContext(browser, account, { wallets: ['metamask'] });
@@ -286,7 +289,7 @@ async function run() {
     console.log(JSON.stringify({
       ok: true,
       mode: 'multi-wallet-provider-compatibility-smoke',
-      passed: ['explicit no-wallet state', 'stale unavailable wallet session cleared', 'failed restoration shown as actionable error', 'native OKX selection', 'MetaMask EIP-6963 selection', 'legacy injected fallback', 'multiple-wallet explicit selection', 'one account request and one signature per auth', 'ordered connecting/signature/verifying/connected states', 'authenticated header state', 'session restoration without a prompt', 'delayed EIP-6963 restoration without clearing the session', 'authenticated no-portfolio Create portfolio onboarding', 'explicit disconnect clears session state', 'EIP-6963 optional net_version failure', 'selected-provider network switching'],
+      passed: ['explicit no-wallet state', 'temporarily unavailable wallet session retained', 'expired session cleared after backend 401', 'native OKX selection', 'MetaMask EIP-6963 selection', 'legacy injected fallback', 'multiple-wallet explicit selection', 'one account request and one signature per auth', 'ordered connecting/signature/verifying/connected states', 'authenticated header state', 'session restoration without a prompt', 'delayed EIP-6963 restoration without clearing the session', 'persisted sanitized bootstrap diagnostics across reload', 'authenticated no-portfolio Create portfolio onboarding', 'explicit disconnect clears session state', 'EIP-6963 optional net_version failure', 'selected-provider network switching'],
       notes: ['The provider is an ephemeral EIP-1193 harness; no wallet extension or blockchain transaction was used.', 'Backend signature verification is covered separately by npm run test:wallet-auth.'],
     }, null, 2));
   } catch (error) {
