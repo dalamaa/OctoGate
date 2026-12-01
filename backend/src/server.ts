@@ -530,15 +530,15 @@ export function buildServer(): FastifyInstance {
 
   app.get("/", async (_request, reply) => {
     const html = await readFile(join(projectRoot, "prototype/index.html"), "utf8");
-    return reply.type("text/html").send(html);
+    return reply.header("Cache-Control", "no-store").type("text/html").send(html);
   });
   app.get("/prototype/index.html", async (_request, reply) => {
     const html = await readFile(join(projectRoot, "prototype/index.html"), "utf8");
-    return reply.type("text/html").send(html);
+    return reply.header("Cache-Control", "no-store").type("text/html").send(html);
   });
   app.get("/prototype/app.js", async (_request, reply) => {
     const script = await readFile(join(projectRoot, "prototype/app.js"), "utf8");
-    return reply.type("application/javascript").send(script);
+    return reply.header("Cache-Control", "no-store").type("application/javascript").send(script);
   });
   app.get("/prototype/styles.css", async (_request, reply) => {
     const css = await readFile(join(projectRoot, "prototype/styles.css"), "utf8");
