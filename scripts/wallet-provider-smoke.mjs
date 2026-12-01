@@ -29,12 +29,15 @@ async function makeContext(browser, account, { failSwitch = false } = {}) {
   await context.addInitScript(({ address, failSwitch: initialFailSwitch }) => {
     window.__fakeChainId = '1952';
     window.__fakeFailSwitch = initialFailSwitch;
+    window.__fakeRequests = [];
     const listeners = new Map();
     const emit = (event, value) => (listeners.get(event) || []).forEach(listener => listener(value));
     const okx = {
       isOkxWallet: true,
       request: async ({ method, params }) => {
+        window.__fakeRequests.push({ method, params });
         if (method === 'eth_chainId') return window.__fakeChainId;
+        if (method === 'net_version') return window.__fakeChainId === '0xc4' ? '196' : '1952';
         if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [address];
         if (method === 'wallet_switchEthereumChain') {
           if (window.__fakeFailSwitch) throw Object.assign(new Error('User rejected network switch'), { code: 4001 });
@@ -85,6 +88,20 @@ async function run() {
     assert(requestBody.chainId === 1952, `frontend sent non-canonical challenge chain: ${JSON.stringify(requestBody)}`);
     assert((await page.evaluate(() => sessionStorage.getItem('octogate.session'))) !== null, 'OKX-compatible provider did not complete wallet authentication.');
     assert(/Wallet connected|Live portfolio unavailable/.test(await page.locator('.mvp-status').first().innerText()), 'Authenticated provider state was not rendered.');
+
+    const diagnosticContext = await makeContext(browser, account);
+    const diagnosticPage = await diagnosticContext.newPage();
+    await diagnosticPage.goto(`${baseUrl}/wallet-diagnostics`, { waitUntil: 'networkidle' });
+    assert((await diagnosticPage.evaluate(() => window.__fakeRequests.length)) === 0, 'Isolated diagnostic page requested a wallet method before an explicit action.');
+    await diagnosticPage.getByRole('button', { name: 'Read provider state', exact: true }).click();
+    assert(await diagnosticPage.evaluate(() => JSON.stringify(window.__fakeRequests.map(request => request.method))) === JSON.stringify(['eth_chainId', 'net_version', 'eth_accounts']), 'Diagnostic probe did not use the expected read-only provider sequence.');
+    assert(!/"signature"\s*:/.test(await diagnosticPage.locator('#diagnostic-trace').innerText()), 'Diagnostic trace contained a signature value field.');
+    await diagnosticPage.getByRole('button', { name: 'Run explicit sign-in probe', exact: true }).click();
+    await diagnosticPage.getByText('Explicit sign-in probe verified').waitFor();
+    const diagnosticMethods = await diagnosticPage.evaluate(() => window.__fakeRequests.map(request => request.method));
+    assert(diagnosticMethods.includes('personal_sign'), 'Explicit diagnostic sign-in did not call personal_sign.');
+    assert(!(await diagnosticPage.locator('#diagnostic-trace').innerText()).includes('signature value'), 'Diagnostic trace exposed signature content.');
+    await diagnosticContext.close();
     await context.close();
 
     const mismatchContext = await makeContext(browser, account, { failSwitch: true });

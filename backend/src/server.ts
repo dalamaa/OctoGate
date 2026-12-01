@@ -540,9 +540,25 @@ export function buildServer(): FastifyInstance {
     const script = await readFile(join(projectRoot, "prototype/app.js"), "utf8");
     return reply.header("Cache-Control", "no-store").type("application/javascript").send(script);
   });
+  app.get("/prototype/wallet-diagnostics.js", async (_request, reply) => {
+    const script = await readFile(join(projectRoot, "prototype/wallet-diagnostics.js"), "utf8");
+    return reply.header("Cache-Control", "no-store").type("application/javascript").send(script);
+  });
+  app.get("/prototype/wallet-diagnostics-page.js", async (_request, reply) => {
+    const script = await readFile(join(projectRoot, "prototype/wallet-diagnostics-page.js"), "utf8");
+    return reply.header("Cache-Control", "no-store").type("application/javascript").send(script);
+  });
   app.get("/prototype/styles.css", async (_request, reply) => {
     const css = await readFile(join(projectRoot, "prototype/styles.css"), "utf8");
     return reply.type("text/css").send(css);
+  });
+  app.get("/wallet-diagnostics", async (_request, reply) => {
+    const html = await readFile(join(projectRoot, "prototype/wallet-diagnostics.html"), "utf8");
+    return reply.header("Cache-Control", "no-store").type("text/html").send(html);
+  });
+  app.get("/prototype/wallet-diagnostics.html", async (_request, reply) => {
+    const html = await readFile(join(projectRoot, "prototype/wallet-diagnostics.html"), "utf8");
+    return reply.header("Cache-Control", "no-store").type("text/html").send(html);
   });
 
   app.setNotFoundHandler((_request, reply) => {

@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f7f8fa" />
+    <title>OctoGate wallet diagnostics</title>
+    <link rel="stylesheet" href="/prototype/styles.css" />
+    <style>
+      body { background: var(--ink); }
+      .diagnostic-page { width: min(1040px, calc(100% - 32px)); margin: 0 auto; padding: 40px 0 72px; }
+      .diagnostic-header, .diagnostic-panel { padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+      .diagnostic-header { margin-bottom: 16px; }
+      .diagnostic-header h1 { margin: 8px 0 10px; }
+      .diagnostic-header p { max-width: 760px; color: var(--muted); }
+      .diagnostic-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+      .diagnostic-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+      .diagnostic-panel h2 { margin: 0 0 12px; font-size: 16px; }
+      .diagnostic-status { margin: 0; color: var(--muted); }
+      .diagnostic-status strong { color: var(--text); }
+      .diagnostic-trace { min-height: 260px; max-height: 520px; overflow: auto; margin: 0; padding: 14px; border-radius: 9px; color: var(--text); background: var(--ink-deep); font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .diagnostic-note { color: var(--faint); font-size: 12px; }
+      @media (max-width: 760px) { .diagnostic-grid { grid-template-columns: 1fr; } .diagnostic-page { width: min(100% - 22px, 1040px); padding-top: 22px; } .diagnostic-header, .diagnostic-panel { padding: 16px; } }
+    </style>
+  </head>
+  <body>
+    <main class="diagnostic-page">
+      <header class="diagnostic-header">
+        <p class="eyebrow">Temporary browser diagnostic</p>
+        <h1>OKX Wallet connection trace</h1>
+        <p>This page is isolated from the dashboard. It does not request an account or signature on load. Every action below is explicit. The trace records provider identity, chain responses, method names, parameter shape, redacted addresses, and sanitized errors; it never records signatures, nonces, session tokens, private keys, or full authentication messages.</p>
+        <div class="diagnostic-actions">
+          <button class="button primary" data-diagnostic-action="probe">Read provider state</button>
+          <button class="button secondary" data-diagnostic-action="request-accounts">Request accounts</button>
+          <button class="button secondary" data-diagnostic-action="switch">Switch to X Layer testnet</button>
+          <button class="button secondary" data-diagnostic-action="sign-in">Run explicit sign-in probe</button>
+          <button class="button ghost" data-diagnostic-action="clear">Clear trace</button>
+        </div>
+        <p class="diagnostic-note">The sign-in probe is the only action that opens a signature prompt. It immediately logs out after verification and keeps the token only in memory.</p>
+      </header>
+      <section class="diagnostic-grid">
+        <article class="diagnostic-panel">
+          <h2>Current result</h2>
+          <p id="diagnostic-status" class="diagnostic-status">No provider request has been made.</p>
+          <p class="diagnostic-note">Expected network: X Layer testnet · chain 1952 · 0x7a0</p>
+        </article>
+        <article class="diagnostic-panel">
+          <h2>Provider selection</h2>
+          <p id="diagnostic-provider" class="diagnostic-status">Waiting for provider discovery.</p>
+          <p class="diagnostic-note">Provider IDs are page-local only. The same ID should appear through account, chain, and signing calls.</p>
+        </article>
+      </section>
+      <section class="diagnostic-panel" style="margin-top:16px">
+        <h2>Safe trace</h2>
+        <pre id="diagnostic-trace" class="diagnostic-trace">No diagnostic events yet.</pre>
+      </section>
+    </main>
+    <script src="/prototype/wallet-diagnostics.js?diagnostic=1"></script>
+    <script src="/prototype/wallet-diagnostics-page.js?diagnostic=1"></script>
+  </body>
+</html>

@@ -42,6 +42,16 @@ const DEMO_ROBOT_KEYS = {
 const API_ORIGIN = String(window.__OCTOGATE_API_ORIGIN__ || '').replace(/\/$/, '');
 function apiUrl(path) { return /^https?:\/\//i.test(path) ? path : `${API_ORIGIN}${path}`; }
 function apiFetch(path, options) { return fetch(apiUrl(path), options); }
+const walletDiagnostics = window.OctoGateWalletDiagnostics || {
+  enabled: false,
+  rememberProvider() {},
+  describeProvider() { return {}; },
+  request(provider, request) { return provider.request(request); },
+  event() {},
+  api() {},
+  error(error) { return { message: error?.message || String(error) }; },
+};
+function walletRequest(provider, request, context) { return walletDiagnostics.request(provider, request, context); }
 
 function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.grid}</svg>`; }
 function money(value) { return value; }
@@ -66,6 +76,12 @@ function setWalletHeader() {
     const iconNode = node.querySelector('[data-icon]');
     if (iconNode) iconNode.innerHTML = icon(dark ? 'sun' : 'moon');
   });
+}
+function renderWalletDiagnosticsPanel() {
+  const root = document.querySelector('#wallet-diagnostic-root');
+  if (!root || !walletDiagnostics.enabled) { if (root) root.innerHTML = ''; return; }
+  const entries = typeof walletDiagnostics.snapshot === 'function' ? walletDiagnostics.snapshot() : [];
+  root.innerHTML = `<details class="wallet-diagnostic-panel" open><summary>Wallet diagnostics · ${entries.length} safe events</summary><p>Provider IDs are page-local. Addresses are redacted; signatures, nonces, session tokens, and full messages are never shown.</p><pre>${escapeHtml(JSON.stringify(entries, null, 2) || '[]')}</pre><a href="/wallet-diagnostics" target="_blank" rel="noreferrer">Open isolated wallet test page</a></details>`;
 }
 function demoStatus() {
   if (walletState.networkMismatch) {
@@ -353,6 +369,7 @@ function renderRoute() {
   document.querySelectorAll('[data-icon]').forEach(node => { node.innerHTML = icon(node.dataset.icon); });
   updateNav();
   setWalletHeader();
+  renderWalletDiagnosticsPanel();
   document.querySelector('#app-view').focus({ preventScroll: true });
 }
 
@@ -383,8 +400,18 @@ function modalClick(event) { if (event.target.classList.contains('modal-backdrop
 async function apiJson(url, options = {}) {
   const response = await apiFetch(url, options);
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) { const error = new Error(payload.error?.message || 'Request failed'); error.code = payload.error?.code; throw error; }
+  if (!response.ok) { const error = new Error(payload.error?.message || 'Request failed'); error.code = payload.error?.code; error.status = response.status; throw error; }
   return payload;
+}
+async function authApi(path, options, details = {}) {
+  try {
+    const payload = await apiJson(path, options);
+    walletDiagnostics.api(path, { ...details, status: 'ok' });
+    return payload;
+  } catch (error) {
+    walletDiagnostics.api(path, { ...details, status: error.status || 'error', error: walletDiagnostics.error(error) });
+    throw error;
+  }
 }
 const discoveredWalletProviders = [];
 const boundWalletProviders = new WeakSet();
@@ -405,9 +432,10 @@ function normalizeChainId(value) {
   return null;
 }
 
-function rememberWalletProvider(info, provider) {
+function rememberWalletProvider(info, provider, source = 'unidentified') {
   if (!provider || typeof provider.request !== 'function') return;
-  if (!discoveredWalletProviders.some(candidate => candidate.provider === provider)) discoveredWalletProviders.push({ info: info || {}, provider });
+  walletDiagnostics.rememberProvider(provider, source, info || {});
+  if (!discoveredWalletProviders.some(candidate => candidate.provider === provider)) discoveredWalletProviders.push({ info: info || {}, provider, source });
 }
 
 function isOkxProvider(entry) {
@@ -419,13 +447,16 @@ function isOkxProvider(entry) {
 
 function injectedWalletProviders() {
   const candidates = [...discoveredWalletProviders];
-  const add = (provider, info = {}) => {
-    if (provider && typeof provider.request === 'function' && !candidates.some(candidate => candidate.provider === provider)) candidates.push({ info, provider });
+  const add = (provider, source, info = {}) => {
+    if (provider && typeof provider.request === 'function' && !candidates.some(candidate => candidate.provider === provider)) {
+      walletDiagnostics.rememberProvider(provider, source, info);
+      candidates.push({ info, provider, source });
+    }
   };
-  add(window.okxwallet, { name: 'OKX Wallet' });
-  add(window.okxwallet?.ethereum, { name: 'OKX Wallet' });
-  if (Array.isArray(window.ethereum?.providers)) window.ethereum.providers.forEach(provider => add(provider));
-  add(window.ethereum);
+  add(window.okxwallet, 'window.okxwallet', { name: 'OKX Wallet' });
+  add(window.okxwallet?.ethereum, 'window.okxwallet.ethereum', { name: 'OKX Wallet' });
+  if (Array.isArray(window.ethereum?.providers)) window.ethereum.providers.forEach((provider, index) => add(provider, `window.ethereum.providers[${index}]`));
+  add(window.ethereum, 'window.ethereum');
   return candidates;
 }
 
@@ -434,7 +465,8 @@ function walletProvider() {
   const candidates = injectedWalletProviders();
   const selected = candidates.find(isOkxProvider) || candidates[0];
   if (selected) {
-    rememberWalletProvider(selected.info, selected.provider);
+    rememberWalletProvider(selected.info, selected.provider, selected.source);
+    walletDiagnostics.api('provider-selection', { ...walletDiagnostics.describeProvider(selected.provider, selected), selected: true });
     bindWalletProvider(selected.provider);
     return selected.provider;
   }
@@ -450,9 +482,17 @@ function chainMismatchError(actual) {
 }
 
 async function readProviderChainId(provider) {
-  const raw = await provider.request({ method: 'eth_chainId' });
+  const raw = await walletRequest(provider, { method: 'eth_chainId' });
   const chainId = normalizeChainId(raw);
   if (chainId === null) throw new Error('The wallet returned an invalid chain ID. Connection stopped for safety.');
+  if (walletDiagnostics.enabled) {
+    try {
+      const networkVersion = await walletRequest(provider, { method: 'net_version' });
+      walletDiagnostics.api('provider-network-cross-check', { rawChainId: raw, normalizedChainId: chainId, rawNetworkVersion: networkVersion, normalizedNetworkVersion: normalizeChainId(networkVersion) });
+    } catch (error) {
+      walletDiagnostics.api('provider-network-cross-check', { rawChainId: raw, normalizedChainId: chainId, error: walletDiagnostics.error(error), note: 'net_version is diagnostic-only; eth_chainId remains the validation source.' });
+    }
+  }
   walletState.providerChainId = chainId;
   return chainId;
 }
@@ -467,10 +507,10 @@ async function switchToConfiguredChain(provider = walletProvider(), { requestSwi
   if (current === targetId) return current;
   if (!requestSwitch) return current;
   try {
-    await provider.request({ method: 'wallet_switchEthereumChain', params: [{ chainId: targetHex }] });
+    await walletRequest(provider, { method: 'wallet_switchEthereumChain', params: [{ chainId: targetHex }] });
   } catch (error) {
     if (error?.code !== 4902) throw error;
-    await provider.request({ method: 'wallet_addEthereumChain', params: [{ chainId: targetHex, chainName: liveConfig.chain.name, nativeCurrency: liveConfig.chain.nativeCurrency, rpcUrls: [liveConfig.chain.rpcUrl], blockExplorerUrls: [liveConfig.chain.explorerUrl] }] });
+    await walletRequest(provider, { method: 'wallet_addEthereumChain', params: [{ chainId: targetHex, chainName: liveConfig.chain.name, nativeCurrency: liveConfig.chain.nativeCurrency, rpcUrls: [liveConfig.chain.rpcUrl], blockExplorerUrls: [liveConfig.chain.explorerUrl] }] });
   }
   current = await readProviderChainId(provider);
   walletState.networkMismatch = current !== targetId;
@@ -480,6 +520,7 @@ async function switchToConfiguredChain(provider = walletProvider(), { requestSwi
 
 async function handleWalletAccountsChanged(provider, accounts) {
   if (walletState.provider && provider !== walletState.provider) return;
+  walletDiagnostics.event(provider, 'accountsChanged', accounts);
   if (!walletState.sessionToken) return;
   const nextAddress = accounts?.[0];
   if (nextAddress && walletState.address && nextAddress.toLowerCase() === walletState.address.toLowerCase()) return;
@@ -488,6 +529,7 @@ async function handleWalletAccountsChanged(provider, accounts) {
 
 function handleWalletChainChanged(provider, rawChainId) {
   if (walletState.provider && provider !== walletState.provider) return;
+  walletDiagnostics.event(provider, 'chainChanged', rawChainId);
   const chainId = normalizeChainId(rawChainId);
   walletState.providerChainId = chainId;
   if (!walletState.sessionToken) return;
@@ -505,11 +547,13 @@ function bindWalletProvider(provider) {
   boundWalletProviders.add(provider);
   provider.on('accountsChanged', accounts => { void handleWalletAccountsChanged(provider, accounts); });
   provider.on('chainChanged', chainId => { handleWalletChainChanged(provider, chainId); });
+  provider.on('connect', info => { walletDiagnostics.event(provider, 'connect', info); });
+  provider.on('disconnect', error => { walletDiagnostics.event(provider, 'disconnect', error); });
 }
 
 window.addEventListener('eip6963:announceProvider', event => {
   const detail = event.detail || {};
-  rememberWalletProvider(detail.info, detail.provider);
+  rememberWalletProvider(detail.info, detail.provider, `eip6963:${detail.info?.rdns || detail.info?.name || 'provider'}`);
 });
 window.dispatchEvent(new Event('eip6963:requestProvider'));
 
@@ -526,14 +570,15 @@ async function connectWallet() {
     }
     throw error;
   }
-  const accounts = await provider.request({ method: 'eth_requestAccounts' });
+  const accounts = await walletRequest(provider, { method: 'eth_requestAccounts' });
   const address = accounts?.[0];
   if (!address) throw new Error('The wallet did not return an account.');
   const chainId = await readProviderChainId(provider);
   if (chainId !== liveConfig.chain.id) throw chainMismatchError(chainId);
-  const challenge = await apiJson('/v1/auth/nonce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, chainId }) });
-  const signature = await provider.request({ method: 'personal_sign', params: [challenge.message, address] });
-  const session = await apiJson('/v1/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, chainId, nonce: challenge.nonce, signature }) });
+  const challenge = await authApi('/v1/auth/nonce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, chainId }) }, { requestChainId: chainId });
+  walletDiagnostics.api('/v1/auth/nonce:message', { status: 'received', responseChainId: challenge.chainId, messageChainId: typeof challenge.message === 'string' ? challenge.message.match(/Chain ID:\s*([0-9]+)/i)?.[1] : undefined });
+  const signature = await walletRequest(provider, { method: 'personal_sign', params: [challenge.message, address] });
+  const session = await authApi('/v1/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, chainId, nonce: challenge.nonce, signature }) }, { requestChainId: chainId, signature: 'not recorded' });
   workspaceMode = 'account';
   walletState = { provider, address, chainId, providerChainId: chainId, networkMismatch: false, sessionToken: session.token };
   bindWalletProvider(provider);
@@ -611,13 +656,13 @@ async function restoreWalletSession() {
   }
   try {
     bindWalletProvider(provider);
-    const accounts = await provider.request({ method: 'eth_accounts' });
+    const accounts = await walletRequest(provider, { method: 'eth_accounts' });
     if (!accounts?.[0]) {
       sessionStorage.removeItem('octogate.session');
       walletState = { provider, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
       return false;
     }
-    const session = await apiJson('/v1/auth/session', { headers: walletHeaders() });
+    const session = await authApi('/v1/auth/session', { headers: walletHeaders() }, { status: 'restore-check' });
     const providerChainId = await readProviderChainId(provider);
     if (accounts[0].toLowerCase() !== session.session.address.toLowerCase() || session.session.chainId !== liveConfig.chain.id) {
       sessionStorage.removeItem('octogate.session');
@@ -646,14 +691,15 @@ async function restoreWalletSession() {
   }
 }
 async function sendLiveTransaction(action, input) {
-  if (!isLiveMode() || !walletProvider()) throw new Error('Connect and authenticate the portfolio wallet first.');
+  const provider = walletProvider();
+  if (!isLiveMode() || !provider) throw new Error('Connect and authenticate the portfolio wallet first.');
   const payload = await apiJson('/v1/live/transactions/prepare', { method: 'POST', headers: { ...walletHeaders(), 'Content-Type': 'application/json' }, body: JSON.stringify({ action, input }) });
   const transaction = payload.transaction;
   closeModal();
   showToast('Wallet confirmation required', `Review ${action} in your wallet. OctoGate has not broadcast it.`);
   let hash;
   try {
-    hash = await walletProvider().request({ method: 'eth_sendTransaction', params: [{ from: transaction.from, to: transaction.to, data: transaction.data, value: transaction.value }] });
+    hash = await walletRequest(provider, { method: 'eth_sendTransaction', params: [{ from: transaction.from, to: transaction.to, data: transaction.data, value: transaction.value }] });
   } catch (error) {
     if (error?.code === 4001) throw new Error('Wallet rejected the transaction. No state changed.');
     throw new Error(error?.message || 'Wallet could not submit the transaction.');
