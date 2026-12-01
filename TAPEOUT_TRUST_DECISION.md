@@ -10,7 +10,7 @@ This is a release decision, not a claim that TapeOut is unusable. The existing B
 
 ## Verified mainnet observations
 
-The read-only preflight at the latest observed block found:
+The read-only preflight at block `77,336,833` found:
 
 - TapeOut factory: `0x1f09DAeFA827f02CBb40967cc91b259763760761`.
 - `isSealed()`: `false`.
