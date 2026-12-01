@@ -10,4 +10,4 @@ RUN mkdir -p dist/prototype && cp -R prototype/. dist/prototype/
 ENV NODE_ENV=production
 ENV PORT=3000
 EXPOSE 3000
-CMD ["node", "dist/backend/src/server.js"]
+CMD ["node", "dist/server.js"]
