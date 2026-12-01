@@ -8,11 +8,19 @@ The latest disposable X Layer mainnet fork lifecycle passed with the current `Po
 
 Current fork liquidity was `64,124,369,447,408,322`; the live QuoterV2 read returned `8,670` USDT0 base units per `0.0001 WOKB`, and the fork execution returned `8,673`. See `COST_FEASIBILITY.md` for the full gas table and classifications.
 
-`JUDGE_ACCEPTANCE.md` now records the evidence-backed judge, portfolio-owner, and independent-robot acceptance matrix. It explicitly marks the browser review as unavailable because this workspace has no browser executable or Playwright runtime.
+`JUDGE_ACCEPTANCE.md` now records the evidence-backed judge, portfolio-owner, and independent-robot acceptance matrix. Its browser criteria now cite the Playwright smoke evidence; wallet-provider prompts remain unverified without an injected real wallet.
 
-Low-risk reliability hardening completed: live order idempotency keys now carry a persisted prepared-transaction fingerprint and reject key reuse with a different request; read-only reconciliation persists receipt gas metadata and decoded `SwapExecuted` fill data across PostgreSQL/JSON restarts. This remains a snapshot bridge, not a production accounting ledger.
+Low-risk reliability hardening completed: live order idempotency keys now carry a persisted prepared-transaction fingerprint and reject key reuse with a different request; read-only reconciliation persists receipt gas metadata, decoded `SwapExecuted` fill data, and post-receipt vault token balances across PostgreSQL/JSON restarts. PostgreSQL mutations now use row-locked `update()` transactions, and the smoke test exercises concurrent registry writes plus recovery after a rejected mutation. This remains a snapshot bridge, not a normalized production accounting ledger.
 
-Verification after the hardening: `npm run build`, `npm run typecheck`, `npm run test:contracts` (16 passed), `npm run test:fork` (5 passed), `npm run test:security`, `npm run test:sandbox`, `npm run test:wallet-auth`, and `npm run test:postgres` against a fresh free local PostgreSQL database all passed. No browser executable or Playwright runtime was available for visual regression testing.
+Verification after the hardening: `npm run build`, `npm run typecheck`, `npm run test:contracts` (16 passed), `npm run test:fork` (5 passed), `npm run test:security`, `npm run test:sandbox`, `npm run test:wallet-auth`, `npm run test:postgres` against a fresh free local PostgreSQL database, and `npm run test:browser` with Playwright Chromium at 1440×900 and 390×844 all passed. `npm run preflight:mainnet` also passed its read-only probes and correctly returned a failed trust gate for the unsealed TapeOut factory and absent OctoGate factory address.
+
+## Competition release preparation (2026-11-30)
+
+- Added `MAINNET_RELEASE_RUNBOOK.md` with preflight gates, current gas/funding evidence, dependency verification, owner setup, owner-offline executor flow, negative tests, receipt/balance evidence, and owner withdrawal procedure. It contains no automatic broadcast path.
+- Added standalone external robot references under `examples/robots/`: Atlas breakout, Kestrel hedge/exit, and Meridian rotation. They use the documented live API and executor signing boundary, remain prepare-only by default, and require explicit confirmation before any broadcast.
+- Added `scripts/mainnet-preflight.mjs`, a read-only chain-196 check for bytecode/code hashes, Breaker #17 vectors, Uniswap liquidity/quote, gas, and trust drift. It does not sign, deploy, or broadcast.
+- Installed the free Playwright package with a temporary npm cache and Chromium browser path. `scripts/browser-smoke.mjs` now validates the public landing boundary, sandbox registration/funding/order/activity, control summaries/modals, keyboard close/focus, and responsive overflow. It found and fixed a real mobile decision-order overflow.
+- Added static frontend output (`npm run build:static`) and a GitHub Pages workflow, plus local PostgreSQL-backed `Dockerfile`/`compose.yaml`. Current provider limits are documented in `PUBLIC_DEPLOYMENT.md`; no zero-cost durable public API/database was falsely claimed.
 
 ## Genuine protocol integration investigation (2026-11-30)
 
@@ -93,7 +101,9 @@ The approved vertical slice is functional across three explicitly separated envi
 - `npm run test:security`: PASS. See `scripts/security-smoke.mjs`; it also records that transaction reconciliation is not implemented because demo mode never broadcasts.
 - `node scripts/demo-three-robots.mjs`: PASS against a temporary no-broadcast API. Three scoped credentials returned separate accounts, three independent strategy references were recorded, cross-vault order read returned 404, the configured conflict rejected the target, pause rejected entries while an exit succeeded, and revocation returned 401 on the next use.
 - `npm run test:wallet-auth`: PASS. An ephemeral in-memory wallet signed a nonce, signature recovery succeeded, nonce replay returned 401, the persisted session was readable, and logout revoked it. The generated private key was not written to disk.
-- `node --check prototype/app.js`: PASS after wallet/live UI integration. No browser executable is installed in the workspace, so desktop/mobile browser interaction, wallet-provider prompts, focus behavior, and responsive screenshots remain unverified here.
+- `node --check prototype/app.js`: PASS after wallet/live UI integration.
+- `npm run test:browser`: PASS with Playwright Chromium. Public landing, sandbox registration, virtual funding, simulated order, activity, controls, modal focus/escape, desktop overflow, and mobile one-column controls passed at 1440×900 and 390×844. This test intentionally uses no wallet or blockchain transaction.
+- `npm run preflight:mainnet`: PASS for read-only RPC/protocol probes; process exits with the expected nonzero trust gate because the live TapeOut factory is unsealed, implementation pins were not supplied, and no OctoGate mainnet factory is configured.
 - Testnet broadcast: PASS, 15/15 receipts, 6,529,485 gas, 0.000130589706529485 OKB (≈$0.01075798 at the documented snapshot) spent, 0.199869410293470515 OKB remaining.
 
 ## Remaining blockers and boundaries
@@ -106,12 +116,12 @@ The approved vertical slice is functional across three explicitly separated envi
 - The pinned TapeOut factory and processor addresses have no bytecode on X Layer testnet, so genuine testnet enforcement is unavailable without a separately deployed processor/circuit.
 - Production PostgreSQL/Drizzle, an execution signer/relay, audit, and production DEX refund/quote handling remain. The opt-in worker reconciles attached hashes read-only; it never broadcasts or retries unknown transactions.
 - The wallet UX and read-only reconciliation implementation now exist. The recovered development signer completed the explicitly synthetic testnet workflow, but no mainnet transaction was submitted; the server intentionally has no signer.
-- A local PostgreSQL snapshot bridge was validated, but PostgreSQL/Drizzle is not yet the production ledger: there is no completed multi-instance schema, accounting model, or free reliable hosted database. JSON persistence remains the default single-process mode.
-- JSON persistence is sufficient for the single-process demo only; public multi-instance use needs transactional storage, credential protection, audit events, and a reconciliation worker. No free reliable PostgreSQL service was added under the $0 policy.
+- A local PostgreSQL snapshot bridge with row-locked cross-process mutations and receipt-to-balance metadata was validated, but PostgreSQL/Drizzle is not yet the normalized production ledger: there is no completed multi-instance schema, migration set, audit/event model, chain reorg policy, or free reliable hosted database. JSON persistence remains the default single-process mode.
+- Public static hosting is implemented through `npm run build:static` and GitHub Pages workflow configuration. A durable public API/database with backups is still a genuine zero-budget infrastructure blocker; the current free-host options either expire or pause and lack the required recovery guarantees.
 
 ## Next safe action
 
-Keep mainnet broadcast disabled. Use `DEMO_RUNBOOK.md`, `npm run test:wallet-auth`, and the existing contract/demo scripts for repeatable evidence. The next safe work is a real browser/provider test or a production PostgreSQL/worker migration only if explicitly authorized and a free reliable database is available. Do not purchase a container, transistors, BEM, DEX liquidity, or API credits.
+Keep mainnet broadcast disabled. Use `MAINNET_RELEASE_RUNBOOK.md`, `npm run preflight:mainnet`, `npm run test:browser`, `npm run test:wallet-auth`, and the existing contract/demo scripts for repeatable evidence. The remaining safe work is a real browser/provider test or a normalized PostgreSQL/worker migration only if explicitly authorized and a free reliable database is available. Do not purchase a container, transistors, BEM, DEX liquidity, or API credits.
 
 ## Product design overhaul (2026-11-29)
 

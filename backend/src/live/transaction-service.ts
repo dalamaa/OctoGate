@@ -41,7 +41,7 @@ const vaultAbi = parseAbi([
   "function withdrawNative(uint256 amount, address payable to)",
 ]);
 
-const erc20Abi = parseAbi(["function approve(address spender, uint256 amount)"]);
+const erc20Abi = parseAbi(["function approve(address spender, uint256 amount)", "function balanceOf(address account) view returns (uint256)"]);
 const robotVaultEventAbi = parseAbi([
   "event SwapExecuted(bytes32 indexed requestId, address indexed router, address indexed tokenIn, address tokenOut, uint256 amountIn, uint256 amountOut)",
 ]);
@@ -274,6 +274,17 @@ export class LiveTransactionService {
             amountOut: swapLog.args.amountOut.toString(),
           }
         : undefined;
+      const balancesAfter = fill && expectedVault
+        ? await Promise.all([
+            this.client.readContract({ address: fill.tokenIn, abi: erc20Abi, functionName: "balanceOf", args: [expectedVault] }),
+            this.client.readContract({ address: fill.tokenOut, abi: erc20Abi, functionName: "balanceOf", args: [expectedVault] }),
+          ]).then(([tokenInBalance, tokenOutBalance]) => ({
+            tokenIn: fill.tokenIn,
+            tokenInBalance: tokenInBalance.toString(),
+            tokenOut: fill.tokenOut,
+            tokenOutBalance: tokenOutBalance.toString(),
+          })).catch(() => undefined)
+        : undefined;
       return {
         status: receipt.status === "success" ? "confirmed" as const : "failed" as const,
         hash,
@@ -282,6 +293,7 @@ export class LiveTransactionService {
         effectiveGasPrice: receipt.effectiveGasPrice?.toString(),
         transactionIndex: receipt.transactionIndex,
         fill,
+        balancesAfter,
       };
     } catch (error) {
       if (error instanceof Error && error.name.includes("TransactionReceiptNotFound")) return { status: "pending" as const, hash };

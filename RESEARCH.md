@@ -1,5 +1,17 @@
 # OctoGate research and validation log
 
+## Competition release preparation (2026-11-30)
+
+**Verified / browser:** Playwright Chromium is installed through the free project dependency with a temporary cache/browser path. `npm run test:browser` passed against a disposable local server at 1440×900 and 390×844, covering public landing separation, sandbox robot registration, virtual funding, simulated order submission, activity persistence, controls summaries, modal focus/Escape close, and the underlying mobile overflow fix. The smoke test used no wallet and broadcast no transaction.
+
+**Verified / read-only mainnet preflight:** `npm run preflight:mainnet` read chain 196, current block/gas, dependency bytecode/code hashes, TapeOut factory seal/fees, Breaker #17 metadata and vectors, Uniswap pool liquidity, and a QuoterV2 result. The vector ABI is `step(uint256,bytes,bytes) returns (bytes,bytes)`: allow `0x00 / 0x01` for `0x04`, deny `0x01 / 0x00` for `0x0c`. The trust gate correctly remains failed because the TapeOut factory is unsealed, implementation pins are not supplied, and no OctoGate mainnet factory is configured.
+
+**Verified / persistence hardening:** PostgreSQL `AsyncStateStore.update()` now locks the logical snapshot row with `SELECT ... FOR UPDATE`, applies the domain mutation against the latest state, and commits atomically. Live registry reads refresh from the store, and live mutations use this path. A fresh local PostgreSQL smoke test passed concurrent registry updates, idempotency mismatch rejection followed by a valid update, restart recovery, receipt fill persistence, and post-receipt balance metadata. This is still a snapshot bridge, not a normalized accounting schema.
+
+**Implemented / external robot references:** `examples/robots/` contains three independent processes that call `/v1/live/orders/prepare`, verify chain/from scope, and can sign/broadcast the returned transaction through their own executor key only when explicitly enabled. They are prepare-only by default, refuse mainnet without a separate confirmation string, and do not contain credentials.
+
+**Verified / public deployment boundary:** `npm run build:static` generates a same-origin or configured-API-origin frontend for static hosting. `Dockerfile` and `compose.yaml` provide a free local PostgreSQL/API deployment. Current official free-host limits are recorded in `PUBLIC_DEPLOYMENT.md`; no durable zero-cost public backend/database was falsely claimed because current free database options expire or pause and lack the required backup guarantees.
+
 ## Final mainnet cost and acceptance refresh (2026-11-30)
 
 **Verified / read-only current chain state:** `cast gas-price --rpc-url https://rpc.xlayer.tech` returned `20,000,001 wei/gas`. The X Layer WOKB/USDT0 500 pool `0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082` returned liquidity `64,124,369,447,408,322`. QuoterV2 `0xd1b797d92d87b688193a2b976efc8d577d204343` returned `8,670` USDT0 base units for `100,000,000,000,000` WOKB base units. These are volatile read-only observations.

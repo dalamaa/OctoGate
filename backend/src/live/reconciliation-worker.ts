@@ -8,6 +8,7 @@ type StatusResolver = (hash: Hex, from: `0x${string}`, to: `0x${string}`, vault?
   effectiveGasPrice?: string;
   transactionIndex?: number;
   fill?: PreparedLiveOrder["receipt"] extends infer R ? R extends { fill?: infer F } ? F : never : never;
+  balancesAfter?: PreparedLiveOrder["receipt"] extends infer R ? R extends { balancesAfter?: infer B } ? B : never : never;
 }>;
 
 /**
@@ -21,7 +22,7 @@ export class LiveReconciliationWorker {
 
   async runOnce(): Promise<number> {
     let reconciled = 0;
-    for (const order of this.registry.pendingOrders()) {
+    for (const order of await this.registry.pendingOrders()) {
       if (!order.transactionHash) continue;
       try {
         const result = await this.resolve(order.transactionHash, order.transaction.from, order.transaction.to, order.transaction.vault);
@@ -34,6 +35,7 @@ export class LiveReconciliationWorker {
               effectiveGasPrice: result.effectiveGasPrice,
               transactionIndex: result.transactionIndex,
               fill: result.fill,
+              balancesAfter: result.balancesAfter,
               reconciledAt: new Date().toISOString(),
             } satisfies PreparedLiveOrder["receipt"]
           : undefined;

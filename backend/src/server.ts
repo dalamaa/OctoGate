@@ -198,7 +198,7 @@ export function buildServer(): FastifyInstance {
   app.get("/v1/live/robots", async (request, reply) => {
     try {
       const session = walletSession(request);
-      return { mode: "live", simulated: false, robots: liveRobots.list(session.address) };
+      return { mode: "live", simulated: false, robots: await liveRobots.list(session.address) };
     } catch (error) {
       sendDomainError(reply, error);
     }
@@ -243,7 +243,7 @@ export function buildServer(): FastifyInstance {
 
   app.post("/v1/live/orders/prepare", async (request, reply) => {
     try {
-      const robot = liveRobots.authenticate(authHeader(request));
+      const robot = await liveRobots.authenticate(authHeader(request));
       const idempotencyKey = request.headers["idempotency-key"];
       if (typeof idempotencyKey !== "string" || idempotencyKey.length < 8 || idempotencyKey.length > 128) return reply.code(400).send({ error: { code: "IDEMPOTENCY_KEY_REQUIRED", message: "Provide an Idempotency-Key between 8 and 128 characters." } });
       const body = request.body as Record<string, unknown> | null;
@@ -258,8 +258,8 @@ export function buildServer(): FastifyInstance {
 
   app.get<{ Params: { orderId: string } }>("/v1/live/orders/:orderId", async (request, reply) => {
     try {
-      const robot = liveRobots.authenticate(authHeader(request));
-      return liveRobots.getOrder(robot, request.params.orderId);
+      const robot = await liveRobots.authenticate(authHeader(request));
+      return await liveRobots.getOrder(robot, request.params.orderId);
     } catch (error) {
       return reply.code(404).send({ error: { code: "LIVE_ORDER_NOT_FOUND", message: error instanceof Error ? error.message : "Live order was not found." } });
     }
@@ -267,7 +267,7 @@ export function buildServer(): FastifyInstance {
 
   app.post<{ Params: { orderId: string } }>("/v1/live/orders/:orderId/transaction", async (request, reply) => {
     try {
-      const robot = liveRobots.authenticate(authHeader(request));
+      const robot = await liveRobots.authenticate(authHeader(request));
       const body = request.body as { hash?: unknown } | null;
       if (!body || typeof body.hash !== "string" || !/^0x[0-9a-fA-F]{64}$/.test(body.hash)) return reply.code(400).send({ error: { code: "TRANSACTION_HASH_INVALID", message: "Provide the 32-byte hash returned by the robot wallet." } });
       if (!robot.executor) return reply.code(422).send({ error: { code: "EXECUTOR_NOT_CONFIGURED", message: "The robot has no executor address configured." } });

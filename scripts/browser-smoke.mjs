@@ -1,0 +1,206 @@
+import { spawn } from "node:child_process";
+import { access, rm } from "node:fs/promises";
+import { chromium } from "playwright";
+
+const port = Number(process.env.OCTOGATE_BROWSER_PORT ?? 3049);
+const baseUrl = `http://127.0.0.1:${port}`;
+const statePath = `/private/tmp/octogate-browser-state-${process.pid}.json`;
+const authStatePath = `/private/tmp/octogate-browser-auth-${process.pid}.json`;
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function waitForHealth() {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`${baseUrl}/health`);
+      if (response.ok) return;
+    } catch (_error) {
+      // The server may still be loading TypeScript modules.
+    }
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+  throw new Error("Local application did not become healthy within 20 seconds.");
+}
+
+async function metrics(page) {
+  return page.evaluate(() => ({
+    viewportWidth: window.innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    publicRoute: document.body.classList.contains("public-route"),
+    sidebar: getComputedStyle(document.querySelector(".sidebar")).display,
+    topbar: getComputedStyle(document.querySelector(".topbar")).display,
+    modals: document.querySelectorAll("#modal-root .modal").length,
+    overflowing: [...document.querySelectorAll("body *")].map(node => {
+      const box = node.getBoundingClientRect();
+      return { node: node.tagName.toLowerCase(), className: String(node.className || ""), text: (node.innerText || "").slice(0, 80), left: Math.round(box.left), right: Math.round(box.right), width: Math.round(box.width) };
+    }).filter(item => item.right > window.innerWidth + 1 || item.left < -1).slice(0, 12),
+  }));
+}
+
+async function assertNoHorizontalOverflow(page, label) {
+  const result = await metrics(page);
+  assert(result.scrollWidth <= result.viewportWidth + 1, `${label} overflows horizontally: ${JSON.stringify(result)}`);
+  return result;
+}
+
+async function openSandbox(page) {
+  await page.locator('[data-action="open-sandbox"]').first().click();
+  await page.locator(".sandbox-status").waitFor();
+  await page.locator("#app-view h1", { hasText: "Portfolio overview" }).waitFor();
+}
+
+async function submitForm(page, formSelector, buttonName) {
+  await page.getByRole("button", { name: buttonName, exact: true }).click();
+  await page.locator(formSelector).waitFor();
+  await page.getByRole("button", { name: buttonName, exact: true }).last().click();
+  await page.locator("#modal-root .modal").waitFor({ state: "detached" });
+}
+
+async function run() {
+  const server = spawn(process.execPath, ["--import", "tsx", "backend/src/server.ts"], {
+    cwd: process.cwd(),
+    env: {
+      ...process.env,
+      PORT: String(port),
+      OCTOGATE_STATE_FILE: statePath,
+      OCTOGATE_AUTH_STATE_FILE: authStatePath,
+      OCTOGATE_RECONCILIATION_ENABLED: "false",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let serverOutput = "";
+  server.stdout.on("data", chunk => { serverOutput += chunk.toString(); });
+  server.stderr.on("data", chunk => { serverOutput += chunk.toString(); });
+
+  try {
+    await waitForHealth();
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const page = await desktop.newPage();
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
+      await page.locator(".public-site").waitFor();
+      const landing = await assertNoHorizontalOverflow(page, "landing desktop");
+      assert(landing.publicRoute, "Landing page did not enter public route mode.");
+      assert(landing.sidebar === "none" && landing.topbar === "none", "Public landing page still exposes application chrome.");
+      assert(await page.locator(".public-header").count() === 1, "Public navigation header is missing.");
+
+      await openSandbox(page);
+      const sandboxText = await page.locator(".sandbox-status").innerText();
+      assert((await page.locator(".mvp-status").count()) === 1, "Sandbox rendered more than one workspace banner.");
+      assert(/simulated operations only/i.test(sandboxText) && /blockchain transaction/i.test(sandboxText), "Sandbox banner does not clearly distinguish simulated operations.");
+      const bodyText = await page.locator("body").innerText();
+      assert(!/MVP API|production PostgreSQL|No fabricated chart/i.test(bodyText), "Engineering or fabricated-chart language leaked into the user interface.");
+
+      await page.locator('[data-action="register-sandbox-robot"]').first().click();
+      await page.locator("#sandbox-robot-form").waitFor();
+      await page.locator("#sandbox-robot-form input[name=name]").fill("Browser Robot");
+      await page.locator("#sandbox-robot-form input[name=initialCapital]").fill("0");
+      await page.getByRole("button", { name: "Register robot", exact: true }).last().click();
+      await page.locator("#sandbox-robot-form").waitFor({ state: "detached" });
+
+      await page.locator('[data-action="deposit-funds"]').first().click();
+      await page.locator("#sandbox-funds-form").waitFor();
+      await page.locator("#sandbox-fund-amount").fill("25");
+      await page.getByRole("button", { name: "Add capital", exact: true }).click();
+      await page.locator("#sandbox-funds-form").waitFor({ state: "detached" });
+
+      await page.locator('[data-action="allocate-funds"]').first().click();
+      await page.locator("#sandbox-funds-form").waitFor();
+      const browserRobotOption = await page.locator("#sandbox-fund-robot option").last().getAttribute("value");
+      await page.locator("#sandbox-fund-robot").selectOption(browserRobotOption);
+      await page.locator("#sandbox-fund-amount").fill("10");
+      await page.getByRole("button", { name: "Allocate capital", exact: true }).click();
+      await page.locator("#sandbox-funds-form").waitFor({ state: "detached" });
+
+      await page.locator('[data-action="submit-sandbox-order"]').first().click();
+      await page.locator("#sandbox-order-form").waitFor();
+      await page.locator("#sandbox-order-robot").selectOption(browserRobotOption);
+      await page.locator("#sandbox-order-amount").fill("1");
+      await page.getByRole("button", { name: "Submit simulated order", exact: true }).click();
+      await page.locator("#sandbox-order-form").waitFor({ state: "detached" });
+      await page.locator('[data-route="activity"]').first().click();
+      await page.locator("#app-view h1", { hasText: "Activity" }).waitFor();
+      assert(await page.locator(".order-table tbody tr").count() > 0, "Sandbox activity did not record the workflow.");
+
+      await page.locator('[data-route="controls"]').first().click();
+      await page.locator("#app-view h1", { hasText: "Controls" }).waitFor();
+      const controls = await assertNoHorizontalOverflow(page, "controls desktop");
+      assert(await page.locator(".control-sections").count() === 1, "Controls page did not render the three summary sections.");
+      assert(await page.locator(".control-section").count() === 3, "Controls page does not have portfolio, robot, and cross-robot sections.");
+      const controlBoxes = await page.locator(".control-section").evaluateAll(nodes => nodes.map(node => {
+        const box = node.getBoundingClientRect();
+        return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+      }));
+      assert(controlBoxes.every(box => box.left >= 0 && box.right <= controls.viewportWidth + 1), `Control section escaped its container: ${JSON.stringify(controlBoxes)}`);
+
+      await page.locator('[data-action="edit-portfolio-controls"]').click();
+      await page.locator("#portfolio-control-form").waitFor();
+      const dialog = await page.locator("#modal-root .modal").evaluate(node => {
+        const modal = node.getBoundingClientRect();
+        const fields = [...node.querySelectorAll("input, select, textarea")].map(input => {
+          const box = input.getBoundingClientRect();
+          return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+        });
+        return { modal: { left: modal.left, right: modal.right, top: modal.top, bottom: modal.bottom }, fields, activeInside: node.contains(document.activeElement) };
+      });
+      assert(dialog.activeInside, "Control modal did not place focus inside the dialog.");
+      assert(dialog.fields.every(field => field.left >= dialog.modal.left && field.right <= dialog.modal.right + 1), "Control modal field escaped its modal bounds.");
+      await page.keyboard.press("Shift+Tab");
+      assert(await page.locator("#modal-root .modal").evaluate(node => node.contains(document.activeElement)), "Shift+Tab escaped the control modal.");
+      await page.keyboard.press("Tab");
+      assert(await page.locator("#modal-root [aria-label=\"Close dialog\"]").evaluate(node => node === document.activeElement), "Tab did not wrap focus to the first modal control.");
+      await page.keyboard.press("Escape");
+      assert(await page.locator("#modal-root .modal").count() === 0, "Escape did not close the control modal.");
+
+      await desktop.close();
+
+      const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+      const mobilePage = await mobile.newPage();
+      await mobilePage.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
+      await openSandbox(mobilePage);
+      await mobilePage.locator('[data-route="controls"]:visible').first().click();
+      await mobilePage.locator("#app-view h1", { hasText: "Controls" }).waitFor();
+      const mobileControls = await assertNoHorizontalOverflow(mobilePage, "controls mobile");
+      assert(mobileControls.viewportWidth === 390, "Mobile viewport was not applied.");
+      assert(await mobilePage.locator(".control-section").count() === 3, "Mobile controls lost one of the three sections.");
+      const columns = await mobilePage.locator(".control-sections").evaluate(node => getComputedStyle(node).gridTemplateColumns);
+      assert(!columns.includes(" "), `Mobile controls did not collapse to one column: ${columns}`);
+      await mobilePage.locator('[data-action="edit-portfolio-controls"]').click();
+      await mobilePage.locator("#portfolio-control-form").waitFor();
+      const mobileDialog = await assertNoHorizontalOverflow(mobilePage, "control modal mobile");
+      assert(mobileDialog.modals === 1, "Mobile control modal did not open.");
+      await mobilePage.keyboard.press("Escape");
+      await mobile.close();
+
+      assert(errors.length === 0, `Browser page errors: ${errors.join(" | ")}`);
+      console.log(JSON.stringify({
+        ok: true,
+        browser: "Playwright Chromium",
+        workflows: ["public landing", "sandbox registration", "virtual funding", "simulated order", "activity", "controls", "responsive modal"],
+        viewports: { desktop: "1440x900", mobile: "390x844" },
+        notes: ["No wallet or blockchain transaction was used by this smoke test.", "Sandbox state was isolated in a temporary local JSON store."],
+      }, null, 2));
+    } finally {
+      await browser.close();
+    }
+  } catch (error) {
+    console.error(error instanceof Error ? error.stack : error);
+    if (serverOutput) console.error(serverOutput.slice(-4000));
+    process.exitCode = 1;
+  } finally {
+    server.kill("SIGTERM");
+    await Promise.race([
+      new Promise(resolve => server.once("exit", resolve)),
+      new Promise(resolve => setTimeout(resolve, 2_000)),
+    ]);
+    await Promise.all([rm(statePath, { force: true }), rm(authStatePath, { force: true })]);
+  }
+}
+
+await run();
