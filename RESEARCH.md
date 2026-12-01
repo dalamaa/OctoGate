@@ -10,7 +10,7 @@
 
 **Verification:** The expanded Playwright provider regression proves one account request and one signature, ordered auth stages, an authenticated navbar when live portfolio hydration returns a controlled 404, reload restoration without `eth_requestAccounts` or `personal_sign`, and explicit disconnect. `npm run test:wallet-auth` separately proves canonical chain IDs, signer recovery, nonce replay rejection, persistence, rejection of an expired persisted session after restart, and logout. These are synthetic/local tests; real MetaMask extension retesting remains required.
 
-**Production persistence:** Commit `eba4da8` is deployed to the VPS. A disposable production session returned `200` before an API-container restart, remained `200` after restart through PostgreSQL, and returned `401` after explicit logout. The public HTTPS browser smoke passed at 1440x900 and 390x844; no user data, keys, funds, or mainnet transaction were used.
+**Production persistence:** Runtime commit `eba4da8` and final session-restore error commit `56d9065` are deployed to the VPS. A disposable production session returned `200` before an API-container restart, remained `200` after restart through PostgreSQL, and returned `401` after explicit logout. The public HTTPS browser smoke passed at 1440x900 and 390x844; no user data, keys, funds, or mainnet transaction were used.
 
 ## Multi-wallet provider selection (2026-12-01)
 
