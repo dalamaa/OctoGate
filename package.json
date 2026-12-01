@@ -15,6 +15,7 @@
     "test:sandbox": "node scripts/sandbox-smoke.mjs",
     "test:postgres": "node --import tsx scripts/postgres-smoke.mjs",
     "test:browser": "node scripts/browser-smoke.mjs",
+    "test:browser:public": "node scripts/browser-public-smoke.mjs",
     "preflight:mainnet": "node scripts/mainnet-preflight.mjs",
     "build:static": "node scripts/build-static-site.mjs",
     "demo:robots": "node scripts/demo-three-robots.mjs",
