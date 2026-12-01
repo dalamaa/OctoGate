@@ -893,7 +893,6 @@ async function restoreWalletSession() {
     setWalletAuthStage('error', { render: false, wallet: providerMeta.name, error: _error });
     clearStoredWalletSession();
     walletState = { provider: null, providerMeta: null, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken: null };
-    setWalletAuthStage('idle', { render: false });
     return false;
   }
 }
