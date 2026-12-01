@@ -53,6 +53,27 @@ const walletDiagnostics = window.OctoGateWalletDiagnostics || {
 };
 function walletRequest(provider, request, context) { return walletDiagnostics.request(provider, request, context); }
 
+async function readOptionalNetworkVersion(provider, rawChainId, chainId) {
+  let timeoutId;
+  try {
+    const networkVersion = await Promise.race([
+      walletRequest(provider, { method: 'net_version' }),
+      new Promise((_, reject) => {
+        timeoutId = window.setTimeout(() => {
+          const error = new Error('Optional net_version diagnostic timed out.');
+          error.code = 'DIAGNOSTIC_TIMEOUT';
+          reject(error);
+        }, 1500);
+      }),
+    ]);
+    walletDiagnostics.api('provider-network-cross-check', { rawChainId, normalizedChainId: chainId, rawNetworkVersion: networkVersion, normalizedNetworkVersion: normalizeChainId(networkVersion), authoritativeMethod: 'eth_chainId' });
+  } catch (error) {
+    walletDiagnostics.api('provider-network-cross-check', { rawChainId, normalizedChainId: chainId, error: walletDiagnostics.error(error), authoritativeMethod: 'eth_chainId', note: 'net_version is optional diagnostic data; it does not affect network validation or authentication.' });
+  } finally {
+    if (timeoutId) window.clearTimeout(timeoutId);
+  }
+}
+
 function icon(name) { return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.grid}</svg>`; }
 function money(value) { return value; }
 function escapeHtml(value) { return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character])); }
@@ -485,14 +506,7 @@ async function readProviderChainId(provider) {
   const raw = await walletRequest(provider, { method: 'eth_chainId' });
   const chainId = normalizeChainId(raw);
   if (chainId === null) throw new Error('The wallet returned an invalid chain ID. Connection stopped for safety.');
-  if (walletDiagnostics.enabled) {
-    try {
-      const networkVersion = await walletRequest(provider, { method: 'net_version' });
-      walletDiagnostics.api('provider-network-cross-check', { rawChainId: raw, normalizedChainId: chainId, rawNetworkVersion: networkVersion, normalizedNetworkVersion: normalizeChainId(networkVersion) });
-    } catch (error) {
-      walletDiagnostics.api('provider-network-cross-check', { rawChainId: raw, normalizedChainId: chainId, error: walletDiagnostics.error(error), note: 'net_version is diagnostic-only; eth_chainId remains the validation source.' });
-    }
-  }
+  if (walletDiagnostics.enabled && walletDiagnostics.isolated) await readOptionalNetworkVersion(provider, raw, chainId);
   walletState.providerChainId = chainId;
   return chainId;
 }

@@ -31,12 +31,16 @@
         <p>This page is isolated from the dashboard. It does not request an account or signature on load. Every action below is explicit. The trace records provider identity, chain responses, method names, parameter shape, redacted addresses, and sanitized errors; it never records signatures, nonces, session tokens, private keys, or full authentication messages.</p>
         <div class="diagnostic-actions">
           <button class="button primary" data-diagnostic-action="probe">Read provider state</button>
+          <button class="button secondary" data-diagnostic-action="probe-eip6963">Probe EIP-6963 provider</button>
+          <button class="button secondary" data-diagnostic-action="probe-native">Probe native OKX provider</button>
           <button class="button secondary" data-diagnostic-action="request-accounts">Request accounts</button>
           <button class="button secondary" data-diagnostic-action="switch">Switch to X Layer testnet</button>
           <button class="button secondary" data-diagnostic-action="sign-in">Run explicit sign-in probe</button>
+          <button class="button secondary" data-diagnostic-action="sign-in-eip6963">Sign in with EIP-6963</button>
+          <button class="button secondary" data-diagnostic-action="sign-in-native">Sign in with native OKX</button>
           <button class="button ghost" data-diagnostic-action="clear">Clear trace</button>
         </div>
-        <p class="diagnostic-note">The sign-in probe is the only action that opens a signature prompt. It immediately logs out after verification and keeps the token only in memory.</p>
+        <p class="diagnostic-note">The sign-in probes are the only actions that open a signature prompt. Each probe uses one provider interface for account discovery, chain validation, and personal_sign; it immediately logs out after verification and keeps the token only in memory. If net_version fails, the probe continues because eth_chainId is authoritative.</p>
       </header>
       <section class="diagnostic-grid">
         <article class="diagnostic-panel">
@@ -47,7 +51,7 @@
         <article class="diagnostic-panel">
           <h2>Provider selection</h2>
           <p id="diagnostic-provider" class="diagnostic-status">Waiting for provider discovery.</p>
-          <p class="diagnostic-note">Provider IDs are page-local only. The same ID should appear through account, chain, and signing calls.</p>
+          <p class="diagnostic-note">Provider IDs are page-local only. Compare native OKX and EIP-6963 rows; the same ID means the browser exposed the same object through both interfaces, while different IDs mean separate provider objects.</p>
         </article>
       </section>
       <section class="diagnostic-panel" style="margin-top:16px">
@@ -55,7 +59,7 @@
         <pre id="diagnostic-trace" class="diagnostic-trace">No diagnostic events yet.</pre>
       </section>
     </main>
-    <script src="/prototype/wallet-diagnostics.js?diagnostic=1"></script>
-    <script src="/prototype/wallet-diagnostics-page.js?diagnostic=1"></script>
+    <script src="/prototype/wallet-diagnostics.js?diagnostic=2"></script>
+    <script src="/prototype/wallet-diagnostics-page.js?diagnostic=2"></script>
   </body>
 </html>

@@ -1,6 +1,7 @@
 (function installWalletDiagnostics() {
   const query = new URLSearchParams(window.location.search);
   const enabled = query.get('walletDiagnostics') === '1' || window.location.pathname.includes('wallet-diagnostics');
+  const isolated = window.location.pathname.includes('wallet-diagnostics');
   const providerIds = new WeakMap();
   const providerSources = new WeakMap();
   const events = [];
@@ -118,6 +119,7 @@
 
   const diagnostics = {
     enabled,
+    isolated,
     events,
     rememberProvider(provider, source, info = {}) {
       if (!provider || typeof provider.request !== 'function') return;

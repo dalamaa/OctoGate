@@ -2,6 +2,15 @@
 
 Date: 2026-12-01
 
+## OKX EIP-6963 `net_version` compatibility fix (2026-12-01)
+
+- The supplied real trace isolates a provider-interface defect: the OKX EIP-6963 provider (`com.okex.wallet`) returned authoritative `eth_chainId = 0x7a0` / `1952`, but `net_version` failed with `-32603` (`JsonRpcEngine: Response has no error or result for request`). This is not a chain mismatch.
+- The isolated diagnostic now treats `net_version` as optional, bounds it to a 2-second diagnostic timeout, records the sanitized error, and continues to `eth_accounts`. The application authentication path does not issue `net_version`; it validates only `eth_chainId`, so this optional provider incompatibility cannot block or alter authentication.
+- The diagnostic page now exposes separate EIP-6963 and native `window.okxwallet` probe/sign-in actions. Each action captures one provider candidate and passes that exact object through account discovery, `eth_chainId`, nonce, `personal_sign`, verification, and logout. It never re-selects a provider during a sign-in attempt.
+- `npm run test:wallet-provider` now covers a two-provider harness: EIP-6963 returns chain 1952 but fails `net_version`, still reaches `eth_accounts` and verified `personal_sign`, while native OKX signs through its own provider path. The application test also confirms no native/EIP provider mixing and no `net_version` request during authentication.
+- Official EIP-6963 defines discovery as an announcement of an EIP-1193 provider object; it does not define a second transport or guarantee legacy RPC-method behavior. EIP-1193 requires provider requests to resolve or reject and identifies `4200` as the normal unsupported-method error. OKX's X Layer documentation lists `net_version` for its direct RPC, but recommends `eth_chainId`/`chainChanged` for DApp network detection. Therefore the observed `-32603` is an EIP-6963/OKX provider adapter defect or unsupported legacy method, not evidence that X Layer testnet is wrong.
+- No real OKX extension is installed in the local Playwright environment, so the persistent wallet UI warning remains externally classified only by the user's real trace. This targeted build is deployed to the VPS after the tests below; no mainnet transaction or expenditure was used.
+
 ## Persistent OKX warning diagnostic build (2026-12-01)
 
 - Investigated the complete wallet path rather than changing chain validation again. The application now routes wallet requests through the selected EIP-1193 object for provider selection, `eth_requestAccounts`, `eth_accounts` restoration, `eth_chainId`, diagnostic-only `net_version`, chain switching/addition, `personal_sign`, and user transaction submission. Provider events are tied to that same object.

@@ -7,6 +7,7 @@
   const bound = new WeakSet();
   let selected;
   let accounts = [];
+  const optionalDiagnosticTimeoutMs = 2000;
 
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
@@ -24,7 +25,9 @@
 
   function addProvider(provider, source, info = {}) {
     if (!provider || typeof provider.request !== 'function') return;
-    if (!providers.some(candidate => candidate.provider === provider)) providers.push({ provider, source, info });
+    const existing = providers.find(candidate => candidate.provider === provider && candidate.source === source);
+    if (existing) existing.info = { ...existing.info, ...info };
+    else providers.push({ provider, source, info });
     diagnostics.rememberProvider(provider, source, info);
     if (!bound.has(provider) && provider.on) {
       bound.add(provider);
@@ -45,9 +48,25 @@
     addProvider(window.okxwallet?.ethereum, 'window.okxwallet.ethereum', { name: 'OKX Wallet' });
     if (Array.isArray(window.ethereum?.providers)) window.ethereum.providers.forEach((provider, index) => addProvider(provider, `window.ethereum.providers[${index}]`));
     addProvider(window.ethereum, 'window.ethereum');
-    selected = providers.find(isOkx) || providers[0];
+    selected = providers.find(candidate => candidate.source.startsWith('eip6963:') && isOkx(candidate)) || providers.find(isOkx) || providers[0];
     updateProvider();
     return selected;
+  }
+
+  function candidateFor(kind) {
+    discover();
+    if (kind === 'eip6963') return providers.find(candidate => candidate.source.startsWith('eip6963:') && isOkx(candidate));
+    if (kind === 'native') {
+      return providers.find(candidate => !candidate.source.startsWith('eip6963:') && isOkx(candidate) && (candidate.source === 'window.okxwallet' || candidate.source === 'window.okxwallet.ethereum'))
+        || providers.find(candidate => !candidate.source.startsWith('eip6963:') && isOkx(candidate));
+    }
+    return selected;
+  }
+
+  function providerKind(candidate) {
+    if (candidate.source.startsWith('eip6963:')) return 'EIP-6963';
+    if (candidate.source === 'window.okxwallet' || candidate.source === 'window.okxwallet.ethereum') return 'native OKX';
+    return 'injected';
   }
 
   function updateProvider() {
@@ -55,7 +74,12 @@
     if (!node) return;
     if (!selected) { node.textContent = 'No EIP-1193 provider was discovered.'; return; }
     const identity = diagnostics.describeProvider(selected.provider, selected);
-    node.innerHTML = `<strong>${escapeHtml(identity.providerId)}</strong> · ${escapeHtml(identity.source)}${identity.name ? ` · ${escapeHtml(identity.name)}` : ''}`;
+    const rows = providers.map(candidate => {
+      const candidateIdentity = diagnostics.describeProvider(candidate.provider, candidate);
+      const sameObject = candidate.provider === selected.provider ? ' · same provider object as selected' : '';
+      return `<li><strong>${escapeHtml(candidateIdentity.providerId)}</strong> · ${escapeHtml(providerKind(candidate))} · ${escapeHtml(candidateIdentity.source)}${candidateIdentity.name ? ` · ${escapeHtml(candidateIdentity.name)}` : ''}${sameObject}</li>`;
+    }).join('');
+    node.innerHTML = `<p><strong>Selected:</strong> ${escapeHtml(identity.providerId)} · ${escapeHtml(providerKind(selected))} · ${escapeHtml(identity.source)}</p><p><strong>Discovered interfaces:</strong></p><ul>${rows || '<li>none</li>'}</ul>`;
   }
 
   function setStatus(message, detail = '') {
@@ -69,45 +93,67 @@
     if (node) node.textContent = trace.length ? JSON.stringify(trace, null, 2) : 'No diagnostic events yet.';
   }
 
-  function request(request) {
-    if (!selected) discover();
-    if (!selected) throw new Error('No EIP-1193 provider was discovered.');
-    return diagnostics.request(selected.provider, request, selected);
+  function request(candidate, requestArguments) {
+    if (!candidate) throw new Error('No provider was discovered for this interface.');
+    return diagnostics.request(candidate.provider, requestArguments, candidate);
   }
 
-  async function probe() {
-    discover();
-    if (!selected) { setStatus('No provider found'); return; }
-    const chainId = await request({ method: 'eth_chainId' });
-    const networkVersion = await request({ method: 'net_version' });
-    accounts = await request({ method: 'eth_accounts' });
-    const chain = normalizeChainId(chainId);
-    const network = normalizeChainId(networkVersion);
-    setStatus(chain === expectedChainId && network === expectedChainId ? 'Provider reports X Layer testnet' : 'Provider reports a mismatch', `eth_chainId=${String(chainId)} · net_version=${String(networkVersion)} · accounts=${accounts.length}`);
-  }
-
-  async function requestAccounts() {
-    discover();
-    accounts = await request({ method: 'eth_requestAccounts' });
-    setStatus('Account request completed', `accounts=${accounts.length}; no signature requested`);
-  }
-
-  async function switchNetwork() {
-    discover();
+  async function optionalNetVersion(candidate) {
+    let timeoutId;
     try {
-      await request({ method: 'wallet_switchEthereumChain', params: [{ chainId: expectedChainHex }] });
+      const networkVersion = await Promise.race([
+        request(candidate, { method: 'net_version' }),
+        new Promise((_, reject) => {
+          timeoutId = window.setTimeout(() => {
+            const error = new Error(`Optional net_version diagnostic timed out after ${optionalDiagnosticTimeoutMs}ms.`);
+            error.code = 'DIAGNOSTIC_TIMEOUT';
+            reject(error);
+          }, optionalDiagnosticTimeoutMs);
+        }),
+      ]);
+      return { raw: networkVersion, normalized: normalizeChainId(networkVersion) };
+    } catch (error) {
+      diagnostics.api('optional-diagnostic', { providerId: diagnostics.describeProvider(candidate.provider, candidate).providerId, source: candidate.source, method: 'net_version', status: 'unavailable', error: diagnostics.error(error), note: 'eth_chainId remains authoritative.' });
+      return { error: diagnostics.error(error) };
+    } finally {
+      if (timeoutId) window.clearTimeout(timeoutId);
+    }
+  }
+
+  async function probe(candidate = candidateFor('selected')) {
+    if (!candidate) { setStatus('No provider found'); return; }
+    const chainId = await request(candidate, { method: 'eth_chainId' });
+    const networkVersion = await optionalNetVersion(candidate);
+    accounts = await request(candidate, { method: 'eth_accounts' });
+    const chain = normalizeChainId(chainId);
+    const networkText = networkVersion.error ? `unavailable (${networkVersion.error.code || 'error'}; optional)` : String(networkVersion.raw);
+    setStatus(chain === expectedChainId ? 'Provider reports X Layer testnet' : 'Provider reports a chain mismatch', `${providerKind(candidate)} · eth_chainId=${String(chainId)} (authoritative) · net_version=${networkText} · accounts=${accounts.length}`);
+  }
+
+  async function requestAccounts(candidate = candidateFor('selected')) {
+    if (!candidate) { setStatus('No provider found'); return; }
+    accounts = await request(candidate, { method: 'eth_requestAccounts' });
+    setStatus('Account request completed', `${providerKind(candidate)} · accounts=${accounts.length}; no signature requested`);
+  }
+
+  async function switchNetwork(candidate = candidateFor('selected')) {
+    if (!candidate) { setStatus('No provider found'); return; }
+    try {
+      await request(candidate, { method: 'wallet_switchEthereumChain', params: [{ chainId: expectedChainHex }] });
     } catch (error) {
       if (error?.code !== 4902) throw error;
-      await request({ method: 'wallet_addEthereumChain', params: [{ chainId: expectedChainHex, chainName: 'X Layer testnet', nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 }, rpcUrls: [expectedRpc], blockExplorerUrls: ['https://www.okx.com/web3/explorer/xlayer-test'] }] });
+      await request(candidate, { method: 'wallet_addEthereumChain', params: [{ chainId: expectedChainHex, chainName: 'X Layer testnet', nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 }, rpcUrls: [expectedRpc], blockExplorerUrls: ['https://www.okx.com/web3/explorer/xlayer-test'] }] });
     }
-    await probe();
+    await probe(candidate);
   }
 
-  async function signInProbe() {
-    discover();
-    accounts = await request({ method: 'eth_requestAccounts' });
+  async function signInProbe(candidate = candidateFor('selected')) {
+    if (!candidate) { setStatus('No provider found'); return; }
+    const identity = diagnostics.describeProvider(candidate.provider, candidate);
+    diagnostics.api('sign-in-provider', { providerId: identity.providerId, source: identity.source, interface: providerKind(candidate), note: 'All sign-in RPC calls below use this exact provider object.' });
+    accounts = await request(candidate, { method: 'eth_requestAccounts' });
     if (!accounts?.[0]) throw new Error('The provider returned no account.');
-    const chainId = await request({ method: 'eth_chainId' });
+    const chainId = await request(candidate, { method: 'eth_chainId' });
     if (normalizeChainId(chainId) !== expectedChainId) throw new Error(`Switch to chain ${expectedChainId} before the explicit sign-in probe.`);
     let challenge;
     try {
@@ -119,7 +165,7 @@
       setStatus('Nonce request failed', error.message);
       throw error;
     }
-    const signature = await request({ method: 'personal_sign', params: [challenge.message, accounts[0]] });
+    const signature = await request(candidate, { method: 'personal_sign', params: [challenge.message, accounts[0]] });
     let session;
     try {
       const response = await fetch('/v1/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address: accounts[0], chainId, nonce: challenge.nonce, signature }) });
@@ -146,12 +192,20 @@
   renderTrace();
 
   document.addEventListener('click', event => {
-    const action = event.target.closest('[data-diagnostic-action]')?.dataset.diagnosticAction;
+    const button = event.target.closest('[data-diagnostic-action]');
+    const action = button?.dataset.diagnosticAction;
     if (!action) return;
-    const task = action === 'probe' ? probe : action === 'request-accounts' ? requestAccounts : action === 'switch' ? switchNetwork : action === 'sign-in' ? signInProbe : null;
+    const task = action === 'probe' ? () => probe(candidateFor('selected'))
+      : action === 'probe-eip6963' ? () => probe(candidateFor('eip6963'))
+        : action === 'probe-native' ? () => probe(candidateFor('native'))
+          : action === 'request-accounts' ? () => requestAccounts(candidateFor('selected'))
+            : action === 'switch' ? () => switchNetwork(candidateFor('selected'))
+              : action === 'sign-in' ? () => signInProbe(candidateFor('selected'))
+                : action === 'sign-in-eip6963' ? () => signInProbe(candidateFor('eip6963'))
+                  : action === 'sign-in-native' ? () => signInProbe(candidateFor('native')) : null;
     if (action === 'clear') { diagnostics.events.length = 0; renderTrace(); setStatus('Trace cleared'); return; }
     if (!task) return;
-    event.target.disabled = true;
-    Promise.resolve().then(task).catch(error => { diagnostics.api('diagnostic-action', { action, error: diagnostics.error(error) }); setStatus('Action failed', error.message); }).finally(() => { event.target.disabled = false; renderTrace(); });
+    button.disabled = true;
+    Promise.resolve().then(task).catch(error => { diagnostics.api('diagnostic-action', { action, error: diagnostics.error(error) }); setStatus('Action failed', error.message); }).finally(() => { button.disabled = false; renderTrace(); });
   });
 })();
