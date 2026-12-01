@@ -1,5 +1,15 @@
 # OctoGate research and validation log
 
+## EIP-6963 provider identity across reloads (2026-12-01)
+
+**Verified / specification:** The official [EIP-6963 specification](https://eips.ethereum.org/EIPS/eip-6963) says `ProviderInfo.uuid` uniquely distinguishes provider sessions during the lifetime of a page. It describes `rdns` as intended to remain stable between sessions, while warning that this metadata is self-attested. The DApp must register its announcement listener before dispatching `eip6963:requestProvider` and keep that listener for the page lifetime.
+
+**Confirmed defect:** OctoGate persisted `uuid`, and `findStoredWalletCandidate()` used an early UUID-only return whenever it was present. A provider re-announced after reload with the same `rdns`/brand but a new conforming UUID could never reach the source/brand fallback. The real trace's `wallet-provider-unavailable` timeout is therefore consistent with, and directly reproduced by, the implementation defect.
+
+**Implemented boundary:** Cross-page restoration uses `rdns` plus detected brand as a non-authoritative discovery hint and requires a unique match. Legacy injected providers use exact source plus brand. A hint alone never authenticates a user: OctoGate still requires the current provider's exposed account, authoritative `eth_chainId`, a valid backend session, and exact account/chain agreement. Ambiguous hints require explicit wallet selection before any provider RPC call. Current-page provider objects and UUIDs remain in memory only.
+
+**Verified regression:** `npm run test:wallet-provider` authenticates against MetaMask provider object/UUID A, inserts the legacy persisted UUID shape, reloads with provider object/UUID B, and proves restoration through stable metadata followed by `eth_accounts`, `/v1/auth/session`, and `eth_chainId` without `eth_requestAccounts` or `personal_sign`. A second case announces two same-rdns/brand candidates and proves neither is contacted until explicit selection. Sanitized diagnostics identify every candidate match or rejection without storing UUID values.
+
 ## Production restoration diagnostics and invalidation boundary (2026-12-01)
 
 **Verified / current code path:** The deployed symptom had two independent causes in the previous build. `wallet-diagnostics.js` dispatched `octogate:wallet-diagnostic` events, but the dashboard never subscribed to them, and its event array was page-memory only. The dashboard rendered its diagnostic panel before asynchronous bootstrap/restoration events were emitted, so a real reload could show “No diagnostic events yet” even when restore work had run. Separately, `restoreWalletSession()` cleared both `sessionStorage` keys on provider-discovery timeout and on an empty `eth_accounts` result, treating temporary provider unavailability as confirmed invalidation.

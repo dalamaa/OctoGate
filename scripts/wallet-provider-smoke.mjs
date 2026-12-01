@@ -23,13 +23,14 @@ async function waitForServer() {
   throw new Error('server did not start');
 }
 
-async function makeContext(browser, account, { wallets = ['okx'], failSwitch = false, eip6963 = true, eipNetVersionFailure = false, staleSession = false, staleProviderAvailable = false, signDelayMs = 0, announcementDelayMs = 0, viewport = { width: 1440, height: 900 } } = {}) {
+async function makeContext(browser, account, { wallets = ['okx'], failSwitch = false, eip6963 = true, eipNetVersionFailure = false, staleSession = false, staleProviderAvailable = false, signDelayMs = 0, announcementDelayMs = 0, rotateEip6963Identity = false, viewport = { width: 1440, height: 900 } } = {}) {
   const context = await browser.newContext({ viewport });
   await context.exposeFunction('__octogateSignMessage', message => account.signMessage({ message }));
-  await context.addInitScript(({ address, initialWallets, failSwitch: initialFailSwitch, eip6963: initialEip6963, eipNetVersionFailure: initialEipNetVersionFailure, initialStaleSession, initialStaleProviderAvailable, initialSignDelayMs, initialAnnouncementDelayMs }) => {
+  await context.addInitScript(({ address, initialWallets, failSwitch: initialFailSwitch, eip6963: initialEip6963, eipNetVersionFailure: initialEipNetVersionFailure, initialStaleSession, initialStaleProviderAvailable, initialSignDelayMs, initialAnnouncementDelayMs, initialRotateEip6963Identity }) => {
     window.__fakeChainId = '1952';
     window.__fakeFailSwitch = initialFailSwitch;
     window.__fakeRequests = [];
+    window.__fakeProviderIdentities = [];
     const listenersByProvider = new WeakMap();
     const emit = (provider, event, value) => (listenersByProvider.get(provider)?.get(event) || []).forEach(listener => listener(value));
     const makeProvider = (label, brand, failNetVersion = false) => {
@@ -60,13 +61,20 @@ async function makeContext(browser, account, { wallets = ['okx'], failSwitch = f
       };
       return provider;
     };
-    for (const brand of initialWallets) {
-      const provider = makeProvider(initialEip6963 ? `eip6963-${brand}` : brand === 'okx' ? 'native-okx' : 'legacy-metamask', brand, brand === 'okx' && initialEipNetVersionFailure);
-      if (initialEip6963) window.addEventListener('eip6963:requestProvider', () => {
-        const announce = () => window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: { info: { uuid: `00000000-0000-4000-8000-${brand === 'okx' ? '000000000001' : '000000000002'}`, name: brand === 'okx' ? 'OKX Wallet' : 'MetaMask', rdns: brand === 'okx' ? 'com.okex.wallet' : 'io.metamask' }, provider } }));
-        if (initialAnnouncementDelayMs > 0) window.setTimeout(announce, initialAnnouncementDelayMs);
-        else announce();
-      });
+    for (const [walletIndex, brand] of initialWallets.entries()) {
+      const duplicateBrand = initialWallets.filter(candidate => candidate === brand).length > 1;
+      const providerLabel = initialEip6963 ? `eip6963-${brand}${duplicateBrand ? `-${walletIndex}` : ''}` : brand === 'okx' ? 'native-okx' : 'legacy-metamask';
+      const provider = makeProvider(providerLabel, brand, brand === 'okx' && initialEipNetVersionFailure);
+      if (initialEip6963) {
+        const uuid = initialRotateEip6963Identity ? crypto.randomUUID() : `00000000-0000-4000-8000-${brand === 'okx' ? '000000000001' : '000000000002'}`;
+        const providerInstanceId = crypto.randomUUID();
+        window.__fakeProviderIdentities.push({ brand, uuid, providerInstanceId });
+        window.addEventListener('eip6963:requestProvider', () => {
+          const announce = () => window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: { info: { uuid, name: brand === 'okx' ? 'OKX Wallet' : 'MetaMask', rdns: brand === 'okx' ? 'com.okex.wallet' : 'io.metamask' }, provider } }));
+          if (initialAnnouncementDelayMs > 0) window.setTimeout(announce, initialAnnouncementDelayMs);
+          else announce();
+        });
+      }
       if (!initialEip6963 && brand === 'okx') window.okxwallet = provider;
       if (!initialEip6963 && brand === 'metamask') window.ethereum = provider;
     }
@@ -75,7 +83,7 @@ async function makeContext(browser, account, { wallets = ['okx'], failSwitch = f
       sessionStorage.setItem('octogate.session', 'stale-session-token');
       sessionStorage.setItem('octogate.provider', JSON.stringify({ source: 'eip6963:io.metamask', uuid: initialStaleProviderAvailable ? '00000000-0000-4000-8000-000000000002' : 'missing-wallet', brand: 'metamask' }));
     }
-  }, { address: account.address, initialWallets: wallets, failSwitch, eip6963, eipNetVersionFailure, initialStaleSession: staleSession, initialStaleProviderAvailable: staleProviderAvailable, initialSignDelayMs: signDelayMs, initialAnnouncementDelayMs: announcementDelayMs });
+  }, { address: account.address, initialWallets: wallets, failSwitch, eip6963, eipNetVersionFailure, initialStaleSession: staleSession, initialStaleProviderAvailable: staleProviderAvailable, initialSignDelayMs: signDelayMs, initialAnnouncementDelayMs: announcementDelayMs, initialRotateEip6963Identity: rotateEip6963Identity });
   return context;
 }
 
@@ -208,6 +216,55 @@ async function run() {
     assert(persistedDiagnostics.some(entry => entry.path === 'bootstrap-start' && entry.hasSessionToken), `Persisted diagnostics did not retain the authenticated bootstrap event: ${JSON.stringify(persistedDiagnostics)}`);
     await delayedContext.close();
 
+    const rotatingUuidContext = await makeContext(browser, account, { wallets: ['metamask'], rotateEip6963Identity: true });
+    const rotatingUuidPage = await rotatingUuidContext.newPage();
+    await rotatingUuidPage.route('**/v1/live/portfolio', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'LIVE_PORTFOLIO_NOT_FOUND', message: 'No portfolio in rotating UUID smoke.' } }) }));
+    await rotatingUuidPage.goto(`${baseUrl}/?walletDiagnostics=1`, { waitUntil: 'networkidle' });
+    await openWalletPicker(rotatingUuidPage);
+    await chooseWallet(rotatingUuidPage, 'MetaMask');
+    await rotatingUuidPage.waitForFunction(() => sessionStorage.getItem('octogate.session') !== null);
+    const firstPageIdentity = await rotatingUuidPage.evaluate(() => window.__fakeProviderIdentities.find(identity => identity.brand === 'metamask'));
+    const persistedProvider = await rotatingUuidPage.evaluate(() => JSON.parse(sessionStorage.getItem('octogate.provider') || 'null'));
+    assert(firstPageIdentity?.uuid && firstPageIdentity?.providerInstanceId, 'Rotating UUID harness did not expose the first page-scoped provider identity.');
+    assert(persistedProvider && !Object.hasOwn(persistedProvider, 'uuid'), 'OctoGate persisted a page-scoped EIP-6963 UUID after authentication.');
+    await rotatingUuidPage.evaluate(staleUuid => {
+      const metadata = JSON.parse(sessionStorage.getItem('octogate.provider') || 'null');
+      metadata.uuid = staleUuid;
+      sessionStorage.setItem('octogate.provider', JSON.stringify(metadata));
+    }, firstPageIdentity.uuid);
+    await rotatingUuidPage.reload({ waitUntil: 'networkidle' });
+    await rotatingUuidPage.waitForFunction(() => {
+      const label = document.querySelector('.wallet-address')?.textContent?.trim();
+      return Boolean(label && label.includes('…') && !label.includes('Restoring'));
+    });
+    const secondPageIdentity = await rotatingUuidPage.evaluate(() => window.__fakeProviderIdentities.find(identity => identity.brand === 'metamask'));
+    assert(secondPageIdentity?.uuid !== firstPageIdentity.uuid, 'Reloaded MetaMask provider reused the previous page UUID in the rotating UUID regression.');
+    assert(secondPageIdentity?.providerInstanceId !== firstPageIdentity.providerInstanceId, 'Reloaded MetaMask provider reused the previous page provider object identity in the rotating UUID regression.');
+    const rotatingRestoreRequests = await rotatingUuidPage.evaluate(() => window.__fakeRequests);
+    assert(rotatingRestoreRequests.some(request => request.method === 'eth_accounts') && rotatingRestoreRequests.some(request => request.method === 'eth_chainId'), 'Rotating UUID restoration did not validate the re-announced provider account and chain.');
+    assert(!rotatingRestoreRequests.some(request => request.method === 'eth_requestAccounts' || request.method === 'personal_sign'), 'Rotating UUID restoration opened an account or signature prompt.');
+    const rotatingMatchDiagnostics = await rotatingUuidPage.evaluate(() => window.OctoGateWalletDiagnostics?.snapshot?.().filter(entry => entry.path === 'provider-discovery:candidates' && entry.outcome === 'matched').slice(-1)[0] || null);
+    assert(rotatingMatchDiagnostics?.matchMethod === 'stable-rdns-brand' && rotatingMatchDiagnostics?.ignoredPersistedUuid === true, `Rotating UUID restoration did not use the stable wallet hint: ${JSON.stringify(rotatingMatchDiagnostics)}`);
+    assert(await rotatingUuidPage.evaluate(() => !Object.hasOwn(JSON.parse(sessionStorage.getItem('octogate.provider') || '{}'), 'uuid')), 'Successful restoration did not remove the legacy persisted UUID.');
+    await rotatingUuidContext.close();
+
+    const ambiguousContext = await makeContext(browser, account, { wallets: ['metamask', 'metamask'], rotateEip6963Identity: true });
+    const ambiguousPage = await ambiguousContext.newPage();
+    await ambiguousPage.route('**/v1/live/portfolio', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'LIVE_PORTFOLIO_NOT_FOUND', message: 'No portfolio in ambiguous provider smoke.' } }) }));
+    await ambiguousPage.goto(`${baseUrl}/?walletDiagnostics=1`, { waitUntil: 'networkidle' });
+    await openWalletPicker(ambiguousPage);
+    assert(await ambiguousPage.locator('[data-action="select-wallet"]').filter({ hasText: 'MetaMask' }).count() === 2, 'Ambiguous provider harness did not expose two explicit MetaMask choices.');
+    await ambiguousPage.locator('[data-action="select-wallet"]').filter({ hasText: 'MetaMask' }).first().click();
+    await ambiguousPage.waitForFunction(() => sessionStorage.getItem('octogate.session') !== null);
+    await ambiguousPage.reload({ waitUntil: 'networkidle' });
+    await ambiguousPage.getByText('Choose your wallet', { exact: true }).first().waitFor();
+    const ambiguousRestoreRequests = await ambiguousPage.evaluate(() => window.__fakeRequests);
+    assert(!ambiguousRestoreRequests.some(request => ['eth_accounts', 'eth_chainId', 'eth_requestAccounts', 'personal_sign'].includes(request.method)), 'Ambiguous restoration contacted a provider before explicit selection.');
+    assert(await ambiguousPage.evaluate(() => sessionStorage.getItem('octogate.session') !== null && sessionStorage.getItem('octogate.provider') !== null), 'Ambiguous restoration cleared the retained session before explicit selection.');
+    const ambiguousDiagnostics = await ambiguousPage.evaluate(() => window.OctoGateWalletDiagnostics?.snapshot?.().filter(entry => entry.path === 'provider-discovery:candidates' && entry.outcome === 'ambiguous').slice(-1)[0] || null);
+    assert(ambiguousDiagnostics?.candidateCount === 2 && ambiguousDiagnostics.candidates.every(candidate => candidate.matchMethod === 'stable-rdns-brand'), `Ambiguous candidate reasons were not recorded safely: ${JSON.stringify(ambiguousDiagnostics)}`);
+    await ambiguousContext.close();
+
     const metaMaskContext = await makeContext(browser, account, { wallets: ['metamask'] });
     const metaMaskPage = await metaMaskContext.newPage();
     await metaMaskPage.route('**/v1/live/portfolio', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'LIVE_PORTFOLIO_NOT_FOUND', message: 'No portfolio in provider compatibility smoke.' } }) }));
@@ -289,7 +346,7 @@ async function run() {
     console.log(JSON.stringify({
       ok: true,
       mode: 'multi-wallet-provider-compatibility-smoke',
-      passed: ['explicit no-wallet state', 'temporarily unavailable wallet session retained', 'expired session cleared after backend 401', 'native OKX selection', 'MetaMask EIP-6963 selection', 'legacy injected fallback', 'multiple-wallet explicit selection', 'one account request and one signature per auth', 'ordered connecting/signature/verifying/connected states', 'authenticated header state', 'session restoration without a prompt', 'delayed EIP-6963 restoration without clearing the session', 'persisted sanitized bootstrap diagnostics across reload', 'authenticated no-portfolio Create portfolio onboarding', 'explicit disconnect clears session state', 'EIP-6963 optional net_version failure', 'selected-provider network switching'],
+      passed: ['explicit no-wallet state', 'temporarily unavailable wallet session retained', 'expired session cleared after backend 401', 'native OKX selection', 'MetaMask EIP-6963 selection', 'legacy injected fallback', 'multiple-wallet explicit selection', 'one account request and one signature per auth', 'ordered connecting/signature/verifying/connected states', 'authenticated header state', 'session restoration without a prompt', 'delayed EIP-6963 restoration without clearing the session', 'persisted sanitized bootstrap diagnostics across reload', 'rotating EIP-6963 UUID and provider object restoration', 'legacy persisted UUID migration', 'ambiguous stable wallet hints require explicit selection', 'authenticated no-portfolio Create portfolio onboarding', 'explicit disconnect clears session state', 'EIP-6963 optional net_version failure', 'selected-provider network switching'],
       notes: ['The provider is an ephemeral EIP-1193 harness; no wallet extension or blockchain transaction was used.', 'Backend signature verification is covered separately by npm run test:wallet-auth.'],
     }, null, 2));
   } catch (error) {

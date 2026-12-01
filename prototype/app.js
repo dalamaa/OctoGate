@@ -39,6 +39,7 @@ let walletState = { provider: null, providerMeta: null, address: null, chainId: 
 let walletAuthStage = walletState.sessionToken ? 'restoring' : 'idle';
 let walletRestoreInFlight = null;
 let walletAuthError = null;
+let walletRestoreReason = null;
 let walletConnectionInFlight = null;
 let walletPickerCandidates = [];
 let walletPickerRefreshTimer = null;
@@ -119,24 +120,28 @@ function walletHeaderLabel() {
 }
 function walletAuthStatusMarkup() {
   if (walletAuthStage === 'idle' || walletAuthStage === 'connected') return '';
+  const restoreDeferredStatus = walletRestoreReason === 'wallet-provider-ambiguous'
+    ? ['Choose your wallet', 'More than one installed wallet matches the previous selection. Choose one explicitly before OctoGate validates the account and session.']
+    : ['Wallet session paused', 'The selected wallet is temporarily unavailable. Your session was retained; retry or choose a wallet explicitly.'];
   const status = {
     restoring: ['Restoring wallet session', 'Checking the selected wallet without requesting a new signature.'],
     connecting: ['Connecting wallet', 'Approve account access in the selected wallet.'],
     'awaiting-signature': ['Awaiting wallet signature', 'Sign the one-time authentication message. It does not authorize a blockchain transaction.'],
     verifying: ['Verifying wallet', 'OctoGate is checking the nonce, message, chain, and recovered signer.'],
-    'restore-deferred': ['Wallet session paused', 'The selected wallet is temporarily unavailable. Your session was retained; retry or choose a wallet explicitly.'],
+    'restore-deferred': restoreDeferredStatus,
     error: ['Wallet connection failed', walletAuthError || 'The wallet connection could not be completed. Try again.'],
   }[walletAuthStage];
   if (!status) return '';
   const isError = walletAuthStage === 'error';
   const action = walletAuthStage === 'restore-deferred'
-    ? '<button class="text-button" data-action="retry-wallet-restore">Retry restore</button><button class="text-button" data-action="connect-wallet">Choose wallet</button>'
+    ? `${walletRestoreReason === 'wallet-provider-ambiguous' ? '' : '<button class="text-button" data-action="retry-wallet-restore">Retry restore</button>'}<button class="text-button" data-action="connect-wallet">Choose wallet</button>`
     : isError ? '<button class="text-button" data-action="connect-wallet">Try again</button>' : '';
   return `<div class="mvp-status ${isError ? 'auth-error' : 'auth-status'}" role="${isError ? 'alert' : 'status'}" aria-live="polite"><span class="status-dot${isError ? '' : ' teal'}"></span><strong>${escapeHtml(status[0])}</strong><span>${escapeHtml(status[1])}</span>${action}</div>`;
 }
 function setWalletAuthStage(stage, { render = true, error = null, ...details } = {}) {
   walletAuthStage = stage;
   walletAuthError = stage === 'error' ? (error?.message || details.message || 'The wallet connection could not be completed.') : null;
+  walletRestoreReason = stage === 'restore-deferred' ? (details.reason || null) : null;
   walletDiagnostics.api('auth-stage', {
     stage,
     ...details,
@@ -577,7 +582,6 @@ function providerSelectionMeta(entry) {
   return {
     source: entry.source,
     kind: entry.source.startsWith('eip6963:') ? 'eip6963' : 'injected',
-    uuid: info.uuid || null,
     rdns: info.rdns || null,
     name: providerDisplayName(entry),
     brand: providerBrand(entry),
@@ -628,35 +632,107 @@ function activeWalletProvider() {
   return walletState.provider && typeof walletState.provider.request === 'function' ? walletState.provider : null;
 }
 
-function findStoredWalletCandidate(stored) {
-  if (!stored) return null;
-  const candidates = injectedWalletProviders();
-  if (stored.uuid) return candidates.find(candidate => candidate.info?.uuid === stored.uuid) || null;
-  return candidates.find(candidate => candidate.source === stored.source && providerBrand(candidate) === stored.brand) || null;
+function normalizedProviderHint(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
+}
+
+function storedProviderRdns(stored) {
+  const explicit = normalizedProviderHint(stored?.rdns);
+  if (explicit) return explicit;
+  const source = normalizedProviderHint(stored?.source);
+  return source.startsWith('eip6963:') ? source.slice('eip6963:'.length) : '';
+}
+
+function assessStoredWalletCandidate(stored, candidate, index) {
+  const source = candidate.source || 'unknown';
+  const kind = source.startsWith('eip6963:') ? 'eip6963' : 'injected';
+  const rdns = normalizedProviderHint(candidate.info?.rdns);
+  const brand = providerBrand(candidate);
+  const storedKind = stored?.kind || (String(stored?.source || '').startsWith('eip6963:') ? 'eip6963' : 'injected');
+  const storedRdns = storedProviderRdns(stored);
+  let matchMethod = null;
+  let rejectionReason = null;
+
+  if (storedKind === 'eip6963') {
+    if (kind !== 'eip6963') rejectionReason = 'provider-kind-mismatch';
+    else if (storedRdns && rdns !== storedRdns) rejectionReason = 'rdns-mismatch';
+    else if (!storedRdns && source !== stored.source) rejectionReason = 'source-mismatch';
+    else if (stored?.brand && brand !== stored.brand) rejectionReason = 'brand-mismatch';
+    else matchMethod = storedRdns ? 'stable-rdns-brand' : 'stable-source-brand';
+  } else if (source !== stored?.source) rejectionReason = 'source-mismatch';
+  else if (stored?.brand && brand !== stored.brand) rejectionReason = 'brand-mismatch';
+  else matchMethod = 'legacy-source-brand';
+
+  return {
+    candidate,
+    summary: {
+      index,
+      source,
+      kind,
+      rdns: rdns || null,
+      name: providerDisplayName(candidate),
+      brand,
+      hasPageUuid: Boolean(candidate.info?.uuid),
+      matchMethod,
+      rejectionReason,
+    },
+    matches: Boolean(matchMethod),
+    matchMethod,
+  };
+}
+
+function evaluateStoredWalletCandidates(stored) {
+  const assessments = walletCandidatesForSelection().map((candidate, index) => assessStoredWalletCandidate(stored, candidate, index));
+  const matches = assessments.filter(assessment => assessment.matches);
+  return {
+    status: matches.length === 1 ? 'matched' : matches.length > 1 ? 'ambiguous' : 'unavailable',
+    candidate: matches.length === 1 ? matches[0].candidate : null,
+    matchMethod: matches.length === 1 ? matches[0].matchMethod : null,
+    assessments,
+  };
+}
+
+function recordStoredWalletCandidateEvaluation(stored, evaluation, stage) {
+  walletDiagnostics.api('provider-discovery:candidates', {
+    stage,
+    outcome: evaluation.status,
+    storedSource: stored?.source || 'unknown',
+    storedRdns: storedProviderRdns(stored) || null,
+    storedBrand: stored?.brand || null,
+    ignoredPersistedUuid: Boolean(stored?.uuid),
+    candidateCount: evaluation.assessments.length,
+    candidates: evaluation.assessments.map(assessment => assessment.summary),
+    matchMethod: evaluation.matchMethod,
+  });
 }
 
 function waitForStoredWalletCandidate(stored) {
-  const immediate = findStoredWalletCandidate(stored);
-  if (immediate) return Promise.resolve(immediate);
-  walletDiagnostics.api('provider-discovery:restore', { status: 'waiting', storedSource: stored?.source || 'unknown', hasUuid: Boolean(stored?.uuid) });
+  const immediate = evaluateStoredWalletCandidates(stored);
+  recordStoredWalletCandidateEvaluation(stored, immediate, 'initial');
+  if (immediate.status !== 'unavailable') return Promise.resolve(immediate);
+  walletDiagnostics.api('provider-discovery:restore', { status: 'waiting', storedSource: stored?.source || 'unknown', ignoredPersistedUuid: Boolean(stored?.uuid) });
   return new Promise(resolve => {
     let intervalId;
     let timeoutId;
-    const finish = candidate => {
+    let settled = false;
+    const finish = (evaluation, stage) => {
+      if (settled) return;
+      settled = true;
       window.removeEventListener('eip6963:announceProvider', onAnnouncement);
       window.clearInterval(intervalId);
       window.clearTimeout(timeoutId);
-      walletDiagnostics.api('provider-discovery:restore', { status: candidate ? 'matched' : 'timeout', storedSource: stored?.source || 'unknown' });
-      resolve(candidate || null);
+      recordStoredWalletCandidateEvaluation(stored, evaluation, stage);
+      walletDiagnostics.api('provider-discovery:restore', { status: evaluation.status === 'unavailable' ? 'timeout' : evaluation.status, storedSource: stored?.source || 'unknown', matchMethod: evaluation.matchMethod });
+      resolve(evaluation);
     };
-    const check = () => {
-      const candidate = findStoredWalletCandidate(stored);
-      if (candidate) finish(candidate);
+    const check = stage => {
+      const evaluation = evaluateStoredWalletCandidates(stored);
+      if (evaluation.status !== 'unavailable') finish(evaluation, stage);
     };
-    const onAnnouncement = () => check();
+    const onAnnouncement = () => check('announcement');
     window.addEventListener('eip6963:announceProvider', onAnnouncement);
-    intervalId = window.setInterval(check, 50);
-    timeoutId = window.setTimeout(() => finish(findStoredWalletCandidate(stored)), WALLET_PROVIDER_DISCOVERY_TIMEOUT_MS);
+    intervalId = window.setInterval(() => check('poll'), 50);
+    timeoutId = window.setTimeout(() => finish(evaluateStoredWalletCandidates(stored), 'timeout'), WALLET_PROVIDER_DISCOVERY_TIMEOUT_MS);
     requestEip6963Providers();
   });
 }
@@ -778,13 +854,14 @@ window.addEventListener('eip6963:announceProvider', event => {
       if (activeModalKind === 'wallet-selection') openWalletSelectionModal({ requestAnnouncements: false });
     }, 0);
   }
-  if (walletState.sessionToken && !walletState.provider && walletAuthStage === 'restore-deferred') {
+  if (walletState.sessionToken && !walletState.provider && walletAuthStage === 'restore-deferred' && walletRestoreReason !== 'wallet-provider-ambiguous') {
     walletDiagnostics.api('provider-discovery:restore', { status: 'announcement-retry' });
     window.setTimeout(() => {
       restoreWalletSession().then(restored => { if (!restored) renderRoute(); }).catch(error => { walletDiagnostics.api('restore-error', { error: walletDiagnostics.error(error) }); renderRoute(); });
     }, 0);
   }
 });
+walletDiagnostics.api('provider-discovery:lifecycle', { status: 'listener-ready', listenerScope: 'page-lifetime' });
 requestEip6963Providers();
 
 async function connectWalletWithCandidate(candidate) {
@@ -923,13 +1000,15 @@ async function restoreWalletSessionAttempt() {
     setWalletAuthStage('restore-deferred', { render: false, reason: 'provider-metadata-unavailable' });
     return false;
   }
-  const candidate = await waitForStoredWalletCandidate(storedProvider);
-  if (!candidate) {
+  const providerMatch = await waitForStoredWalletCandidate(storedProvider);
+  if (providerMatch.status !== 'matched') {
+    const reason = providerMatch.status === 'ambiguous' ? 'wallet-provider-ambiguous' : 'wallet-provider-unavailable';
     walletState = { provider: null, providerMeta: storedProvider, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken };
-    recordWalletSessionStorage('restore-deferred', { reason: 'wallet-provider-unavailable', storedSource: storedProvider.source || 'unknown' });
-    setWalletAuthStage('restore-deferred', { render: false, reason: 'wallet-provider-unavailable' });
+    recordWalletSessionStorage('restore-deferred', { reason, storedSource: storedProvider.source || 'unknown', candidateCount: providerMatch.assessments.length });
+    setWalletAuthStage('restore-deferred', { render: false, reason });
     return false;
   }
+  const candidate = providerMatch.candidate;
   const provider = candidate.provider;
   const providerMeta = providerSelectionMeta(candidate);
   walletState = { provider, providerMeta, address: null, chainId: null, providerChainId: null, networkMismatch: false, sessionToken };
@@ -951,7 +1030,8 @@ async function restoreWalletSessionAttempt() {
       setWalletAuthStage('idle', { render: false });
       return false;
     }
-    recordWalletSessionStorage('restore-validated', { provider: providerMeta.name, chainId: providerChainId });
+    sessionStorage.setItem(WALLET_PROVIDER_KEY, JSON.stringify(providerMeta));
+    recordWalletSessionStorage('restore-validated', { provider: providerMeta.name, chainId: providerChainId, matchMethod: providerMatch.matchMethod, providerMetadataRefreshed: true });
     walletState = { provider, providerMeta, address: session.session.address, chainId: session.session.chainId, providerChainId, networkMismatch: providerChainId !== liveConfig.chain.id, sessionToken };
     setWalletAuthStage('connected', { render: false, wallet: providerMeta.name, chainId: session.session.chainId, restored: true });
     if (walletState.networkMismatch) {

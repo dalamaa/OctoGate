@@ -2,6 +2,14 @@
 
 Date: 2026-12-01
 
+## EIP-6963 page-scoped UUID restoration fix (2026-12-01)
+
+- The real MetaMask trace is explained by an exact source defect: `findStoredWalletCandidate()` returned only `candidate.info.uuid === stored.uuid` whenever old provider metadata contained a UUID. EIP-6963 scopes that UUID to the page lifetime, so a new UUID after reload made the stable fallback unreachable and restoration timed out despite a valid session and provider announcement.
+- New sessions persist stable discovery hints (`rdns`, source, brand and display name), not EIP-6963 UUIDs. Restoration ignores a legacy stored UUID, requires exactly one current-page candidate matching the stable wallet hint, and then validates `eth_accounts`, the backend session, `eth_chainId`, and account/chain agreement before showing connected state. Successful validation rewrites the metadata without the legacy UUID.
+- Candidate diagnostics now record sanitized candidate source/kind/rdns/brand, whether a page UUID exists, the match method, and each rejection reason. UUID values, provider objects, addresses, tokens and signatures are not recorded. Multiple matching candidates remain deferred with an explicit Choose wallet action and receive no RPC calls before selection.
+- The page-lifetime EIP-6963 announcement listener is installed before the request event and is never removed. The targeted Playwright regression passed with a different MetaMask UUID and provider object on every reload, legacy UUID migration, account/chain/session validation without a new prompt, and the ambiguous-candidate fail-closed path.
+- Next action: deploy the verified bundle and manually refresh one real MetaMask session. Real extension compatibility remains a manual acceptance item; no transaction or expenditure is involved.
+
 ## Persistent restoration diagnostics and invalidation fix (2026-12-01)
 
 - The latest real-browser symptom was traced to an observable implementation defect, not treated as another provider guess: dashboard diagnostics were emitted but never rendered after asynchronous restore events, and the diagnostic array was discarded on reload. The former restoration path also cleared both session keys on provider timeout or empty account discovery before the backend session had been disproved.
