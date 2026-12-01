@@ -10,6 +10,8 @@
 
 **Verified / synthetic coverage:** `npm run test:wallet-provider` passed simulated OKX-only, MetaMask-only, multiple-wallet, no-wallet, legacy fallback, unavailable-session, mismatch-switch, duplicate-prompt, and EIP-6963 `net_version` failure cases. This proves the application flow against controlled EIP-1193 objects, not real extension compatibility. Manual OKX and MetaMask extension verification is still required before claiming live wallet compatibility.
 
+**Verified / release deployment:** Commit `7d4b339` is pushed to GitHub `main` and deployed to `https://octogate.penipex.com`. The isolated VPS Compose project reports healthy API/PostgreSQL services, the API remains `broadcastEnabled: false`, and the public read-only Playwright smoke passed at desktop and mobile viewports with no horizontal overflow. The PostgreSQL smoke was not run because no local `OCTOGATE_DATABASE_URL` is configured; this wallet-only change did not alter persistence code.
+
 ## OKX EIP-6963 `net_version` failure (2026-12-01)
 
 **Verified from the supplied real trace:** The EIP-6963 candidate identified as `com.okex.wallet` returned `eth_chainId = 0x7a0`, which normalizes to the configured X Layer testnet chain `1952`. Its `net_version` request failed after approximately five seconds with code `-32603` and message `JsonRpcEngine: Response has no error or result for request`. Because the authoritative chain response is correct, this specific result is not a network mismatch.

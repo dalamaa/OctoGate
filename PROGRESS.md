@@ -10,7 +10,9 @@ Date: 2026-12-01
 - Added responsive wallet picker styles and safe empty state, plus a cache-busting app asset version. Removed the obsolete GitHub Pages workflow; other CI configuration is unchanged.
 - `npm run test:wallet-provider` passed no-wallet, stale-session, native OKX, MetaMask EIP-6963, legacy MetaMask, multiple-wallet explicit selection, one-account/one-signature duplicate protection, optional `net_version` failure, and selected-provider network switching. This is a synthetic EIP-1193 harness; real OKX and MetaMask extension prompts remain pending manual verification.
 - Local Playwright Chromium was installed through the free Playwright download after the initial browser binary was missing. No wallet credentials, private keys, mainnet transactions, or funds were used.
-- Next action: run the manual extension retest after deployment, then synchronize the verified commit and verify the public VPS bundle.
+- Verification also passed `npm run build`, `npm run typecheck`, `npm run test:wallet-auth`, `npm run test:security`, `npm run test:sandbox`, `npm run test:browser`, and the read-only `npm run test:browser:public` at 1440x900 and 390x844. `npm run test:postgres` was not runnable because this Mac has no `OCTOGATE_DATABASE_URL`; no PostgreSQL code changed in this task.
+- Deployment evidence: commit `7d4b339` is pushed to GitHub `main` and fast-forwarded on `/opt/octogate`. The correct `deploy/compose.vps.yaml` project reports healthy API/PostgreSQL containers, API health reports `broadcastEnabled: false`, and the public HTML serves `app.js?v=multi-wallet-1`. No mainnet transaction or expenditure was used.
+- Remaining action: run the manual OKX/MetaMask extension retest below. Real extension compatibility is intentionally not claimed from synthetic providers or public no-wallet smoke alone.
 
 ## OKX EIP-6963 `net_version` compatibility fix (2026-12-01)
 
