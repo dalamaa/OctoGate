@@ -1,4 +1,5 @@
 import cors from "@fastify/cors";
+import rateLimit from "@fastify/rate-limit";
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from "fastify";
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -93,8 +94,13 @@ function sendDomainError(reply: FastifyReply, error: unknown): void {
 }
 
 export function buildServer(): FastifyInstance {
-  const app = Fastify({ logger: true });
-  void app.register(cors, { origin: true });
+  const app = Fastify({ logger: true, trustProxy: process.env.OCTOGATE_TRUST_PROXY === "true" });
+  void app.register(cors, { origin: process.env.OCTOGATE_CORS_ORIGIN ?? true });
+  void app.register(rateLimit, {
+    max: Number(process.env.OCTOGATE_RATE_LIMIT_MAX ?? 120),
+    timeWindow: process.env.OCTOGATE_RATE_LIMIT_WINDOW ?? "1 minute",
+    allowList: ["127.0.0.1", "::1"],
+  });
   if (process.env.OCTOGATE_RECONCILIATION_ENABLED === "true") reconciliationWorker.start();
   app.addHook("onClose", async () => { reconciliationWorker.stop(); await liveRobots.close(); await sessions.close(); await store.close(); });
 
@@ -551,8 +557,9 @@ export function buildServer(): FastifyInstance {
 
 const server = buildServer();
 const port = Number(process.env.PORT ?? 3000);
+const host = process.env.OCTOGATE_BIND_HOST ?? "127.0.0.1";
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  server.listen({ port, host: "127.0.0.1" }).catch((error) => {
+  server.listen({ port, host }).catch((error) => {
     server.log.error(error);
     process.exit(1);
   });

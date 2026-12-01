@@ -1,0 +1,9 @@
+[Unit]
+Description=OctoGate PostgreSQL backup
+After=docker.service octogate.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/octogate
+ExecStart=/opt/octogate/deploy/backup.sh

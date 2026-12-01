@@ -1,0 +1,53 @@
+name: octogate
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - octogate-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  api:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      OCTOGATE_BIND_HOST: 0.0.0.0
+      OCTOGATE_TRUST_PROXY: "true"
+      OCTOGATE_CORS_ORIGIN: ${OCTOGATE_PUBLIC_ORIGIN}
+      OCTOGATE_DATABASE_URL: ${OCTOGATE_DATABASE_URL}
+      OCTOGATE_RECONCILIATION_ENABLED: "true"
+      OCTOGATE_CHAIN_ID: ${OCTOGATE_CHAIN_ID}
+      OCTOGATE_RPC_URL: ${OCTOGATE_RPC_URL}
+      OCTOGATE_FACTORY_ADDRESS: ${OCTOGATE_FACTORY_ADDRESS}
+      OCTOGATE_CONTROLLER_ADDRESS: ${OCTOGATE_CONTROLLER_ADDRESS}
+      OCTOGATE_SYNTHETIC_V2_ROUTER: ${OCTOGATE_SYNTHETIC_V2_ROUTER}
+      OCTOGATE_RATE_LIMIT_MAX: 120
+      OCTOGATE_RATE_LIMIT_WINDOW: 1 minute
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3017:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 20s
+
+volumes:
+  octogate-postgres:
