@@ -2,6 +2,15 @@
 
 Date: 2026-12-01
 
+## Authenticated session state fix (2026-12-01)
+
+- Root cause verified in production: `/v1/auth/nonce` returned `200`, `/v1/auth/verify` returned `200`, `/v1/auth/session` returned `200`, and the disposable authenticated `/v1/live/portfolio` read returned `403 PORTFOLIO_OWNER_MISMATCH`. The frontend then treated the missing/unauthorized portfolio read as disconnected because `setWalletHeader()` used `isLiveMode()`, which requires both a valid wallet session and a hydrated portfolio.
+- The navbar, account chip, simulation badge, and public wallet action now derive connection state from the authenticated session (`address + session token`), while live portfolio availability remains a separate state. A connected wallet therefore remains visibly connected even when it must create or discover a portfolio.
+- Added explicit `connecting`, `awaiting-signature`, `verifying`, `connected`, and actionable `error` states. The query-gated diagnostic records only sanitized auth stages, endpoint statuses, chain IDs, provider identity, and error metadata; it never records signatures, nonces, messages, tokens, or private keys.
+- Added regression coverage for one account request/one signature, ordered auth stages, authenticated navbar state, session restoration after reload without a new prompt, and explicit disconnect. `npm run test:wallet-provider`, `npm run test:wallet-auth`, `npm run test:security`, `npm run test:browser`, and `npm run test:browser:public` passed after the change. The browser tests use synthetic providers or read-only public smoke; real MetaMask/OKX extension behavior remains a manual retest.
+- Production evidence also verified `health` reports PostgreSQL-backed demo/auth state, HTTPS/CORS are correct, auth/logout requests are logged without bodies, and the disposable session was revoked with a subsequent `401`. No existing user data, private key, mainnet transaction, or funds were used.
+- Next action: commit, deploy the targeted frontend build to the VPS, run the same disposable PostgreSQL-backed auth/session-restart check, and manually retest MetaMask once with the public URL.
+
 ## Explicit multi-wallet connection (2026-12-01)
 
 - Replaced automatic OKX preference with an explicit wallet picker. The browser now retains all announced EIP-6963 providers, discovers legacy `window.okxwallet`, `window.ethereum.providers`, and `window.ethereum` providers, labels OKX, MetaMask, and other compatible EVM wallets, and never silently substitutes a different provider.

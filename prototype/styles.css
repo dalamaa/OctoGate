@@ -55,6 +55,7 @@ body { margin: 0; min-width: 320px; color: var(--text); background: var(--ink); 
 .mvp-status strong { color:var(--text); font-size:11px; letter-spacing:.08em; text-transform:uppercase; }
 .mvp-status .text-button { margin-left:auto; font-size:12px; }
 .mvp-status.live-status { border-color: rgba(45, 212, 191, .28); background: var(--teal-soft); }
+.mvp-status.auth-error { border-color: rgba(248, 113, 113, .34); background: var(--coral-soft); }
 @media (max-width: 720px) { .mvp-status .text-button { margin-left:0; } }
 button, input, select, textarea { font: inherit; }
 button { color: inherit; touch-action: manipulation; }

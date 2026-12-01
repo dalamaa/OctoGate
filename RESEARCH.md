@@ -1,5 +1,15 @@
 # OctoGate research and validation log
 
+## Authenticated session versus portfolio hydration (2026-12-01)
+
+**Verified / production root cause:** A disposable wallet against `https://octogate.penipex.com` received a `200` nonce challenge, a `200` verified session, and a `200` authenticated session restoration response. Its subsequent `/v1/live/portfolio` call returned `403 PORTFOLIO_OWNER_MISMATCH`, because the generated address did not own the VPS-configured controller. The API logs show the same nonce → verify → session → portfolio → logout sequence with no request bodies.
+
+**Frontend defect:** The wallet header used `isLiveMode()` for its label. That predicate intentionally requires a hydrated live portfolio in addition to a valid session, so a genuinely authenticated owner with no discovered portfolio was displayed as `Connect wallet`. This was a state derivation defect, not a nonce, signature, chain, cookie, CORS, or reverse-proxy failure.
+
+**Implemented boundary:** Authentication now has explicit `connecting`, `awaiting-signature`, `verifying`, `connected`, and visible error states. Global wallet chrome uses the authenticated session as its source of truth; portfolio hydration remains an independent live-data state. Session restoration still validates the selected provider account, `/v1/auth/session`, and `eth_chainId`, and disconnect still revokes the server session and clears both browser keys.
+
+**Verification:** The expanded Playwright provider regression proves one account request and one signature, ordered auth stages, an authenticated navbar when live portfolio hydration returns a controlled 404, reload restoration without `eth_requestAccounts` or `personal_sign`, and explicit disconnect. `npm run test:wallet-auth` separately proves canonical chain IDs, signer recovery, nonce replay rejection, persistence, and logout. These are synthetic/local tests; real MetaMask extension retesting remains required.
+
 ## Multi-wallet provider selection (2026-12-01)
 
 **Verified / implementation boundary:** EIP-6963 announcements now remain candidates instead of being reduced to an OKX preference. The picker coalesces repeated references to the same provider object, while distinct native/EIP-6963 objects remain explicitly selectable and are labeled by interface. Legacy injected providers remain available when no EIP-6963 announcement exists.
