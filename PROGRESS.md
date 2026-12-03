@@ -8,10 +8,11 @@ Date: 2026-12-03
 - The historical real trace remains classified precisely: OKX's EIP-6963 adapter returned correct `eth_chainId` but failed optional `net_version` with `-32603`. Authentication does not depend on `net_version`, and the existing selected-provider binding, strict chain validation, `[message,address]` signing order, nonce validation and backend signer recovery remain unchanged.
 - Fixed the current diagnostic defect where `/wallet-diagnostics` still hard-coded testnet `1952`. It now loads the deployed `/v1/config`, displays mainnet chain `196`, uses the configured switch parameters, and fails closed if configuration is unavailable.
 - Verification passed: `npm run typecheck`, `npm run build`, `npm run test:wallet-provider` (including mainnet-configured diagnostics), and `npm run test:wallet-auth`. The provider tests are synthetic; real OKX extension compatibility remains a manual acceptance item.
+- Deployment passed: commit `f5d3b32` is synchronized to GitHub and `/opt/octogate`; the API and PostgreSQL containers are healthy, public HTTPS returns `200`, public `/v1/config` reports chain `196`, and `/wallet-diagnostics` serves the versioned dynamic-config assets. `serverBroadcastEnabled` remains `false`.
 
 ### Next action
 
-Deploy this non-financial diagnostic fix, run the precise OKX manual retest, and classify any remaining warning. Do not broadcast or sign a blockchain transaction.
+Run the precise OKX manual retest and classify any remaining warning. Do not broadcast or sign a blockchain transaction.
 
 ## Authorized bounded mainnet demonstration — completed (2026-12-03)
 

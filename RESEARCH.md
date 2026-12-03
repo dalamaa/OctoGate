@@ -10,6 +10,8 @@
 
 **Verified / regression:** `npm run test:wallet-provider` passes explicit OKX/MetaMask selection, native and EIP-6963 provider binding, one account request and one signature, optional `net_version` failure, delayed/rotating-provider restoration, network switching, and a mainnet-configured diagnostics case. `npm run test:wallet-auth` passes canonical chain normalization, signer recovery, nonce replay rejection, persistence, expiry and logout. These are controlled EIP-1193 tests; they do not constitute real OKX extension acceptance.
 
+**Verified / deployment:** Commit `f5d3b32` is synchronized to GitHub and the existing VPS. The API and PostgreSQL containers are healthy, public HTTPS returns `200`, public `/v1/config` reports chain `196`, `serverBroadcastEnabled` remains `false`, and the public diagnostics page serves the versioned dynamic-config assets.
+
 **Remaining external verification:** a real OKX extension must be tested against `https://octogate.penipex.com` on X Layer mainnet. The result must be classified from the sanitized trace rather than from the wallet’s display label alone. No mainnet transaction, wallet funding, credential access or paid service is needed.
 
 ## Authorized mainnet pre-broadcast refresh (2026-12-03)
