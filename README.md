@@ -1,8 +1,8 @@
 # OctoGate
 
-**Your robots. Your capital. Your rules.**
+**More strategies. More freedom. One platform.**
 
-OctoGate is robot-agnostic authorization, capital-management and financial-control infrastructure for independent trading strategies on X Layer. Bring compatible robots from different developers into one portfolio, give each one isolated capital and explicit boundaries, and retain ownership, visibility, pause authority and withdrawals.
+OctoGate is a unified operating platform for independent automated trading strategies on X Layer. Bring compatible robots from different developers into one portfolio, experiment with different approaches, coordinate how they operate, and manage their independent capital and activity in one place.
 
 **Bring your robots. Let them do their thing. You stay in control.**
 
@@ -27,19 +27,16 @@ Then open `http://127.0.0.1:3000`. Without a browser wallet, the page stays in c
 
 By default, local state uses atomic JSON snapshots under `backend/data/`. For a free local PostgreSQL 16 instance, set `OCTOGATE_DATABASE_URL`; demo state, wallet-session hashes, live robot registrations, prepared orders, idempotency keys, and reconciliation statuses then use durable PostgreSQL snapshots and survive API restarts. `npm run test:postgres` verifies this path against an isolated local cluster. Set `OCTOGATE_CHAIN_ID`, `OCTOGATE_RPC_URL`, `OCTOGATE_FACTORY_ADDRESS` and/or `OCTOGATE_CONTROLLER_ADDRESS`, plus the configured router/token addresses, before enabling wallet mode. The server does not store wallet private keys, seed phrases, or raw live robot credentials.
 
-To run the contract proof locally with the disposable Foundry installation used for this investigation:
+To run the contract proof with Foundry and the release compiler configuration in `foundry.toml`:
 
 ```bash
-/private/tmp/octogate-foundry/bin/forge test \
-  --use /private/tmp/octogate-foundry/bin/solar \
-  --match-path contracts/test/PortfolioController.t.sol
+forge test --match-path contracts/test/PortfolioController.t.sol
 ```
 
 The X Layer fork proof is read-only against the official RPC and runs only in a local fork:
 
 ```bash
-/private/tmp/octogate-foundry/bin/forge test \
-  --use /private/tmp/octogate-foundry/bin/solar \
+forge test \
   --match-path contracts/test/fork/XLayerFork.t.sol \
   --fork-url https://rpc.xlayer.tech
 ```
@@ -49,8 +46,7 @@ The testnet-only deployment script is explicit and synthetic; it requires a fund
 ```bash
 ETH_PASSWORD='your-keystore-password' \
 DEPLOYER_ADDRESS='0x...' \
-/private/tmp/octogate-foundry/bin/forge script contracts/script/DeployTestnet.s.sol:DeployTestnet \
-  --use /private/tmp/octogate-foundry/bin/solar \
+forge script contracts/script/DeployTestnet.s.sol:DeployTestnet \
   --rpc-url https://testrpc.xlayer.tech/terigon \
   --keystore /path/to/testnet-only-keystore --password-file /path/to/password \
   --broadcast --non-interactive

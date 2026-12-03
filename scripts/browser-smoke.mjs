@@ -90,6 +90,7 @@ async function run() {
       assert(landing.publicRoute, "Landing page did not enter public route mode.");
       assert(landing.sidebar === "none" && landing.topbar === "none", "Public landing page still exposes application chrome.");
       assert(await page.locator(".public-header").count() === 1, "Public navigation header is missing.");
+      assert((await page.locator(".hero h1").innerText()).replace(/\s+/g, " ") === "More strategies. More freedom. One platform.", "Customer-first product promise is missing.");
       assert(await page.locator('#wallet-diagnostic-root, .wallet-diagnostic-panel').count() === 0, 'Wallet diagnostics leaked into the public application.');
       assert(await page.evaluate(() => localStorage.getItem('octogate.walletDiagnostics.enabled')) === null, 'Legacy diagnostic preference was not cleared on a normal route.');
 
@@ -99,6 +100,7 @@ async function run() {
       assert(/simulated operations only/i.test(sandboxText) && /blockchain transaction/i.test(sandboxText), "Sandbox banner does not clearly distinguish simulated operations.");
       const bodyText = await page.locator("body").innerText();
       assert(!/MVP API|production PostgreSQL|No fabricated chart/i.test(bodyText), "Engineering or fabricated-chart language leaked into the user interface.");
+      assert(!(await page.locator("#app-view").innerText()).includes("Operating"), "Entry permission is presented as process operation.");
       assert(await page.locator('#wallet-diagnostic-root, .wallet-diagnostic-panel').count() === 0, 'Wallet diagnostics leaked into the sandbox.');
 
       await page.locator('[data-action="register-sandbox-robot"]').first().click();

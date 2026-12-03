@@ -2,7 +2,13 @@
 
 ## Vision
 
-Give traders one understandable control plane for multiple independent trading robots, while giving robot developers a simple execution API that carries their strategies to X Layer without requiring them to build custody, account management, permissions, reconciliation, and policy enforcement themselves.
+Give traders the freedom to explore more automated strategies without multiplying accounts, wallets and administrative work. Give robot developers a simple execution API that carries their strategies to X Layer without requiring them to rebuild custody, account management, permissions, reconciliation and policy enforcement.
+
+**More strategies. More freedom. One platform.**
+
+Supporting message: **Bring your robots. Let them do their thing. You stay in control.**
+
+UX philosophy: **Sophisticated control. Simple experience.**
 
 ## Target customers
 
@@ -13,7 +19,9 @@ Give traders one understandable control plane for multiple independent trading r
 
 ## Positioning
 
-OctoGate is the infrastructure layer around trading robots, not another robot. Robots decide what they want to trade. OctoGate checks whether the request is valid and permitted, executes it when authorized, and reports the result.
+OctoGate is a unified operating platform around independent trading robots, not another robot. Robots decide what they want to trade. OctoGate helps the owner bring them together, allocate capital independently, coordinate their operation and follow their activity; its authorization infrastructure makes that freedom manageable.
+
+The competition story follows Alex, a fictional trader experimenting with Atlas (momentum), Nova (mean reversion) and Orion (periodic buying). These are standalone reference integrations, not claimed customers or commercial third-party products. The story leads with Alex's relief from fragmented operations; contracts, TapeOut and X Layer provide the evidence underneath it.
 
 ## Selling points
 
@@ -39,8 +47,8 @@ OctoGate is the infrastructure layer around trading robots, not another robot. R
 - Eight-page responsive web experience: landing, portfolio, robots, robot details, controls, funds, activity, and developers.
 - Visual prototype with representative data clearly marked as simulated.
 - Three independent robot accounts in the demo model.
-- At least two verified robot connection methods before claiming compatibility.
-- Scoped API credentials, account reads, order submission, order status, webhooks, idempotency, and revocation.
+- Three standalone reference robot processes using the documented API; no claim of commercial third-party integrations.
+- Scoped API credentials, account reads, order preparation, hash attachment, order status, idempotency, and revocation. Webhooks are not implemented.
 - Individual controls, one cross-robot rule, and portfolio emergency pause.
 - Persistent snapshots, orders, controls, and policy events in the zero-dependency demo; PostgreSQL/Drizzle remains the production repository target.
 - Local or forked proofs for capital isolation and policy enforcement.

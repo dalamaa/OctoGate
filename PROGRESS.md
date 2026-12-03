@@ -1,6 +1,19 @@
 # OctoGate progress
 
-Date: 2026-12-01
+Date: 2026-12-03
+
+## Final customer experience and mainnet demonstration preparation (2026-12-03)
+
+- Repositioned the public product around “More strategies. More freedom. One platform.” while preserving the approved visual system and capability boundaries. Added the supporting message, simple-control UX philosophy and the existing developer promise consistently across the application and product/commercial/submission documentation.
+- Added a customer-readable live strategy-coordination evidence view. It shows the configured target/source condition, circuit ID, processor, chain/block boundary and exact evidence limits. It never labels configuration as an evaluation, treats preflight rejection separately, and requires a confirmed receipt or reverted trace before claiming a genuine TapeOut outcome.
+- Replaced misleading “Operating”/“healthy connection” wording with entry-permission, registration and heartbeat-neutral states. Three standalone reference processes remain verified in prepare-only mode; genuine mainnet execution remains authorization-gated.
+- Refreshed read-only chain-196 evidence at blocks `77,512,520–77,512,523`: main wallet `0x414d…9c29` held `0.00257346906261812 OKB`, dedicated wallet `0xdfCD…7AEd` held `0 OKB`, gas was `20,000,001 wei`, pool liquidity was `63,975,798,063,438,910`, and the `0.0001 WOKB` quote was `8,460` USDT0 base units. The direct processor/beacon pins and Breaker vectors matched; the factory remained unsealed and its implementation still differed from TAP-21; no OctoGate mainnet factory exists. No transaction was broadcast.
+- Corrected the cost model to the release Solc `0.8.24` configuration and added executor funding, three revocations and the initial funding transfer. The five-test mainnet-fork suite passed. Exact modeled funding is `0.000587451659872581 OKB`, comprising a 30%-buffered gas ceiling of `0.000437451659872581 OKB` and `0.00015 OKB` proof principal. If the dedicated wallet is used, the authorized transfer would be exactly `0.000586905659845281 OKB`; the main wallet separately pays the estimated simple-transfer fee. No funding is authorized.
+- Added [CUSTOMER_DEMO_SCRIPT.md](CUSTOMER_DEMO_SCRIPT.md), a precise 2:55 Alex-led script with screen actions, evidence gates and an honest fork-only fallback. Added a clearly hypothetical X Layer activity model; gross fees are not presented as network profit or OctoGate revenue.
+
+### Next action
+
+Run the complete regression and browser suite, deploy the non-financial release to the VPS without replacing PostgreSQL state, synchronize GitHub, and complete the public verification. Genuine mainnet execution still requires explicit acceptance of the bounded trust risk and explicit funding/broadcast authorization.
 
 ## Final competition product completion (2026-12-01)
 

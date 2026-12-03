@@ -19,17 +19,19 @@ contract XLayerForkTest is TestBase {
     ITapeOutProcessor internal constant ORDER_GUARD =
         ITapeOutProcessor(address(bytes20(hex"57f319cf056f72f48cf1dbb670f2a3db007aa355")));
     bytes32 internal constant ATLAS = keccak256("atlas");
-    bytes32 internal constant KESTREL = keccak256("kestrel");
+    bytes32 internal constant NOVA = keccak256("nova");
     uint256 internal constant TRADE = 1 ether;
     address internal constant UNISWAP_V3_ROUTER = 0x4f0C28f5926AFDA16bf2506D5D9e57Ea190f9bcA;
     address internal constant WOKB = 0xe538905cf8410324e03A5A23C1c177a474D59b2b;
     address internal constant USDT0 = 0x779Ded0c9e1022225f8E0630b35a9b54bE713736;
     address internal constant WOKB_USDT0_POOL_500 = 0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082;
     address internal constant ATLAS_EXECUTOR = address(0xA71A5);
-    address internal constant KESTREL_EXECUTOR = address(0xCE57);
-    address internal constant MERIDIAN_EXECUTOR = address(0xD1A1D1);
-    bytes32 internal constant MERIDIAN = keccak256("meridian");
-    uint256 internal constant FORK_TRADE = 100_000_000_000_000;
+    address internal constant NOVA_EXECUTOR = address(0xCE57);
+    address internal constant ORION_EXECUTOR = address(0xD1A1D1);
+    bytes32 internal constant ORION = keccak256("orion");
+    // Proof-size only: 0.00005 WOKB per vault keeps the complete three-robot
+    // demonstration inside the documented 0.0006 OKB funding ceiling.
+    uint256 internal constant FORK_TRADE = 50_000_000_000_000;
 
     function testLiveBreakerVectors() public view {
         (uint32 inputs, uint32 outputs, uint32 stateBytes, uint32 gates) = ORDER_GUARD.circuitInfo(17);
@@ -72,15 +74,15 @@ contract XLayerForkTest is TestBase {
     function testLiveBreakerGatesVaultExecutionOnFork() public {
         PortfolioController controller = new PortfolioController(address(this), ORDER_GUARD, 17);
         controller.createVault(ATLAS);
-        controller.createVault(KESTREL);
-        controller.setExecutor(KESTREL, address(this));
-        controller.setConflict(KESTREL, ATLAS);
+        controller.createVault(NOVA);
+        controller.setExecutor(NOVA, address(this));
+        controller.setConflict(NOVA, ATLAS);
         controller.setRobotActive(ATLAS, true);
 
         MockERC20 tokenIn = new MockERC20("Input", "IN");
         MockERC20 tokenOut = new MockERC20("Output", "OUT");
         MockRouter router = new MockRouter(tokenOut);
-        RobotVault vault = RobotVault(payable(controller.vaultOf(KESTREL)));
+        RobotVault vault = RobotVault(payable(controller.vaultOf(NOVA)));
         vault.setTokenPermission(address(tokenIn), true);
         vault.setTokenPermission(address(tokenOut), true);
         vault.setRouterPermission(address(router), true);
@@ -89,7 +91,7 @@ contract XLayerForkTest is TestBase {
 
         vm.expectRevert(RobotVault.PolicyDenied.selector);
         controller.executeSwap(
-            KESTREL,
+            NOVA,
             address(router),
             address(tokenIn),
             address(tokenOut),
@@ -103,7 +105,7 @@ contract XLayerForkTest is TestBase {
 
         controller.setRobotActive(ATLAS, false);
         uint256 amountOut = controller.executeSwap(
-            KESTREL,
+            NOVA,
             address(router),
             address(tokenIn),
             address(tokenOut),
@@ -165,34 +167,34 @@ contract XLayerForkTest is TestBase {
 
         gasStart = gasleft();
         controller.createVault(ATLAS);
-        controller.createVault(KESTREL);
-        controller.createVault(MERIDIAN);
+        controller.createVault(NOVA);
+        controller.createVault(ORION);
         emit GasMetric("gas_create_three_vaults", gasStart - gasleft());
 
         gasStart = gasleft();
         controller.setExecutor(ATLAS, ATLAS_EXECUTOR);
-        controller.setExecutor(KESTREL, KESTREL_EXECUTOR);
-        controller.setExecutor(MERIDIAN, MERIDIAN_EXECUTOR);
+        controller.setExecutor(NOVA, NOVA_EXECUTOR);
+        controller.setExecutor(ORION, ORION_EXECUTOR);
         emit GasMetric("gas_configure_three_executors", gasStart - gasleft());
 
         RobotVault atlasVault = RobotVault(payable(controller.vaultOf(ATLAS)));
-        RobotVault kestrelVault = RobotVault(payable(controller.vaultOf(KESTREL)));
-        RobotVault meridianVault = RobotVault(payable(controller.vaultOf(MERIDIAN)));
+        RobotVault novaVault = RobotVault(payable(controller.vaultOf(NOVA)));
+        RobotVault orionVault = RobotVault(payable(controller.vaultOf(ORION)));
         gasStart = gasleft();
         _configureRealVault(atlasVault);
-        _configureRealVault(kestrelVault);
-        _configureRealVault(meridianVault);
+        _configureRealVault(novaVault);
+        _configureRealVault(orionVault);
         emit GasMetric("gas_configure_three_vaults", gasStart - gasleft());
 
         vm.deal(address(this), FORK_TRADE * 3);
         gasStart = gasleft();
         _depositAndWrap(atlasVault);
-        _depositAndWrap(kestrelVault);
-        _depositAndWrap(meridianVault);
+        _depositAndWrap(novaVault);
+        _depositAndWrap(orionVault);
         emit GasMetric("gas_three_native_capital_deposits_and_wraps", gasStart - gasleft());
 
         gasStart = gasleft();
-        controller.setConflict(KESTREL, ATLAS);
+        controller.setConflict(NOVA, ATLAS);
         controller.setRobotActive(ATLAS, true);
         emit GasMetric("gas_configure_cross_robot_rule", gasStart - gasleft());
 
@@ -207,42 +209,48 @@ contract XLayerForkTest is TestBase {
 
         gasStart = gasleft();
         vm.expectRevert(RobotVault.PolicyDenied.selector);
-        vm.prank(KESTREL_EXECUTOR);
+        vm.prank(NOVA_EXECUTOR);
         controller.executeSwapV3(
-            KESTREL, UNISWAP_V3_ROUTER, WOKB, USDT0, 500, FORK_TRADE, 1, deadline, keccak256("kestrel-denied"), false
+            NOVA, UNISWAP_V3_ROUTER, WOKB, USDT0, 500, FORK_TRADE, 1, deadline, keccak256("nova-denied"), false
         );
         emit GasMetric("gas_rejected_conflicting_swap", gasStart - gasleft());
 
         gasStart = gasleft();
-        vm.prank(MERIDIAN_EXECUTOR);
-        uint256 meridianOut = controller.executeSwapV3(
-            MERIDIAN, UNISWAP_V3_ROUTER, WOKB, USDT0, 500, FORK_TRADE, 1, deadline, keccak256("meridian-real"), false
+        vm.prank(ORION_EXECUTOR);
+        uint256 orionOut = controller.executeSwapV3(
+            ORION, UNISWAP_V3_ROUTER, WOKB, USDT0, 500, FORK_TRADE, 1, deadline, keccak256("orion-real"), false
         );
-        emit GasMetric("gas_authorized_meridian_swap", gasStart - gasleft());
-        emit GasMetric("meridian_usdt0_out", meridianOut);
+        emit GasMetric("gas_authorized_orion_swap", gasStart - gasleft());
+        emit GasMetric("orion_usdt0_out", orionOut);
 
         gasStart = gasleft();
         controller.setRobotActive(ATLAS, false);
-        vm.prank(KESTREL_EXECUTOR);
-        uint256 kestrelOut = controller.executeSwapV3(
-            KESTREL, UNISWAP_V3_ROUTER, WOKB, USDT0, 500, FORK_TRADE, 1, deadline, keccak256("kestrel-real"), false
+        vm.prank(NOVA_EXECUTOR);
+        uint256 novaOut = controller.executeSwapV3(
+            NOVA, UNISWAP_V3_ROUTER, WOKB, USDT0, 500, FORK_TRADE, 1, deadline, keccak256("nova-real"), false
         );
-        emit GasMetric("gas_authorized_kestrel_swap_after_clear", gasStart - gasleft());
-        emit GasMetric("kestrel_usdt0_out", kestrelOut);
+        emit GasMetric("gas_authorized_nova_swap_after_clear", gasStart - gasleft());
+        emit GasMetric("nova_usdt0_out", novaOut);
+
+        gasStart = gasleft();
+        controller.revokeExecutor(ATLAS);
+        controller.revokeExecutor(NOVA);
+        controller.revokeExecutor(ORION);
+        emit GasMetric("gas_revoke_three_executors", gasStart - gasleft());
 
         gasStart = gasleft();
         atlasVault.withdrawToken(USDT0, IERC20(USDT0).balanceOf(address(atlasVault)), address(this));
-        kestrelVault.withdrawToken(USDT0, IERC20(USDT0).balanceOf(address(kestrelVault)), address(this));
-        meridianVault.withdrawToken(USDT0, IERC20(USDT0).balanceOf(address(meridianVault)), address(this));
+        novaVault.withdrawToken(USDT0, IERC20(USDT0).balanceOf(address(novaVault)), address(this));
+        orionVault.withdrawToken(USDT0, IERC20(USDT0).balanceOf(address(orionVault)), address(this));
         emit GasMetric("gas_three_owner_withdrawals", gasStart - gasleft());
 
-        assertTrue(atlasOut > 1 && kestrelOut > 1 && meridianOut > 1);
+        assertTrue(atlasOut > 1 && novaOut > 1 && orionOut > 1);
         assertTrue(IERC20(WOKB).balanceOf(address(atlasVault)) == 0);
-        assertTrue(IERC20(WOKB).balanceOf(address(kestrelVault)) == 0);
-        assertTrue(IERC20(WOKB).balanceOf(address(meridianVault)) == 0);
+        assertTrue(IERC20(WOKB).balanceOf(address(novaVault)) == 0);
+        assertTrue(IERC20(WOKB).balanceOf(address(orionVault)) == 0);
         assertTrue(IERC20(USDT0).balanceOf(address(atlasVault)) == 0);
-        assertTrue(IERC20(USDT0).balanceOf(address(kestrelVault)) == 0);
-        assertTrue(IERC20(USDT0).balanceOf(address(meridianVault)) == 0);
+        assertTrue(IERC20(USDT0).balanceOf(address(novaVault)) == 0);
+        assertTrue(IERC20(USDT0).balanceOf(address(orionVault)) == 0);
     }
 
     function _configureRealVault(RobotVault vault) internal {

@@ -1,14 +1,14 @@
 # OctoGate commercial readiness
 
-Date: 2026-12-01
+Date: 2026-12-03
 
 ## Positioning
 
-OctoGate is robot-agnostic authorization, capital-management and financial-control infrastructure for independent trading strategies on X Layer.
+OctoGate is a unified operating platform for independent automated trading strategies on X Layer.
 
-**Your robots. Your capital. Your rules.**
+**More strategies. More freedom. One platform.**
 
-Bring compatible robots from different developers into one portfolio. Give each one isolated capital and clear operating boundaries while retaining ownership, visibility, pause authority and withdrawal rights.
+Bring compatible robots from different developers into one portfolio, explore different strategies, coordinate their operation and manage capital and activity from one place. Financial controls enable this freedom; they are not the entire product identity.
 
 OctoGate is not a trading strategy, AI agent platform or strategy marketplace. A robot may use AI, deterministic rules or any other strategy. It keeps its own strategy logic and signer.
 
@@ -67,3 +67,15 @@ The proposed growth cycle is: more compatible developers create more strategy ch
 Potential expansion includes additional execution adapters, more reviewed TapeOut circuits, integration helpers, advanced policy composition, organization controls and a directory of compatible third-party robots. A directory must not become an unverified strategy marketplace. Additional chains should be considered only after customer demand and security requirements justify them.
 
 No customer, revenue, adoption or financial projection is claimed.
+
+## Illustrative X Layer activity model
+
+This is a planning model, not actual adoption or network profit. Assume one new portfolio uses 1 creation transaction, 3 vault registrations, 3 executor assignments, 12 permission writes, 6 deposit/wrap operations, 2 coordination updates, 4 order attempts, 3 executor revocations and 3 withdrawals: 37 owner/robot transactions, excluding initial wallet funding and off-chain API calls.
+
+| Illustrative active portfolios | Lifecycle transactions | Gross network fee formula |
+| ---: | ---: | --- |
+| 100 | 3,700 | `sum(gas used × gas price)` |
+| 1,000 | 37,000 | `sum(gas used × gas price)` |
+| 10,000 | 370,000 | `sum(gas used × gas price)` |
+
+Gross fees are not network profit and are not OctoGate revenue. Actual activity depends on user behavior, strategy frequency, batching and gas prices. OctoGate should encourage legitimate portfolio operations and trades, never artificial volume.

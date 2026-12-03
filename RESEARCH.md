@@ -1,5 +1,11 @@
 # OctoGate research and validation log
 
+## Release evidence refresh (2026-12-03)
+
+- Read-only chain-196 evidence at blocks `77,512,520–77,512,523`: main wallet `0x414d…9c29` held `0.00257346906261812 OKB`, dedicated wallet `0xdfCD…7AEd` held `0 OKB`, gas was `20,000,001 wei`, selected-pool liquidity was `63,975,798,063,438,910`, and QuoterV2 returned `8,460` USDT0 base units for `0.0001 WOKB` with quoted gas `88,721`.
+- Processor proxy/beacon hashes, beacon address `0xf70d…991C`, implementation `0x977f…29B2`, zero beacon owner, processor registration and Breaker #17 vectors matched. The factory remained unsealed and its `0x336e…ae2a` implementation still differed from TAP-21 `0x7495…d17b`; no OctoGate mainnet factory was configured. Preflight therefore failed closed.
+- The Solc `0.8.24` fork suite passed 5/5 after adding three executor revocations and reducing proof capital to `0.00005 WOKB` per vault. The exact 43-transaction model is `15,922,063` execution gas, `16,825,063` total modeled gas, `0.000437451659872581 OKB` buffered gas and `0.00015 OKB` proof principal: `0.000587451659872581 OKB` total. No mainnet transaction was broadcast.
+
 ## Competition and current release evidence refresh (2026-12-01)
 
 - The official X Layer TapeOut Accelerate page currently lists the event window as October 16 through December 7, 2026 at 23:59 UTC and calls the deadline provisional. It requires use of TapeOut circuits, contracts or on-chain data on X Layer (or X Layer DeWEB), an access link, an explanation of TapeOut usage and substantial new development for an existing project. Existing processors/circuits/tools may be reused; every feature does not need to be a circuit. Judging emphasizes user value/commercial potential, innovation, ecosystem integration and product readiness/UX; the recommended video is no more than three minutes. Source: <https://web3.okx.com/xlayer/build-x-series>.

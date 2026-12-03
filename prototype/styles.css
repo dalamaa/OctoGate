@@ -435,6 +435,12 @@ h3 { margin-bottom: 4px; font-size: 16px; }
 .activity-row span { color: var(--muted); font-size: 12px; }
 .activity-row .tag { flex: 0 0 auto; }
 .decision-order .policy-flow { flex-wrap: wrap; row-gap: 7px; }
+.policy-evidence { margin-bottom: 20px; }
+.evidence-details { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.evidence-details summary { color: var(--amber); cursor: pointer; font-size: 13px; font-weight: 600; }
+.evidence-details .metric-stack { margin-top: 14px; }
+.evidence-details .mini-stat { align-items: flex-start; }
+.evidence-details .mini-stat strong { max-width: 68%; overflow-wrap: anywhere; text-align: right; }
 
 .public-route .sidebar, .public-route .topbar, .public-route .mobile-nav { display: none; }
 .public-route .content-wrap { width: 100%; margin-left: 0; }

@@ -1,6 +1,6 @@
 # TapeOut trust decision
 
-Date: 2026-12-01
+Date: 2026-12-03
 
 ## Recommendation
 
@@ -14,7 +14,7 @@ Proceeding still requires explicit owner approval of this trust interpretation, 
 
 ## Fresh read-only evidence
 
-At X Layer block `77,363,883`:
+At X Layer block `77,512,523`:
 
 | Item | Observed value | Interpretation |
 |---|---|---|
@@ -31,7 +31,7 @@ At X Layer block `77,363,883`:
 | Breaker circuit | ID `17`, owner `0x1e91…379d`, 4 inputs, 1 output, 1 state byte, 11 gates | Existing circuit; NFT ownership does not grant OctoGate custody rights |
 | Breaker vectors | `0x04` allows; `0x0c` denies | All 32 input/prior-state combinations passed on the refreshed fork |
 
-The same refresh observed selected-pool liquidity `63,890,281,034,594,530` and a QuoterV2 result of `8,677` USDT0 base units for `0.0001 WOKB`; both are volatile. The fixed circuit implementation selector surface includes append-only `tapeout`, read-only `netlist`, `circuitInfo`, `eval` and `step`, and no existing-circuit setter was identified. The official TAP specification also describes stored circuits as having no setter. X Layer’s implementation source has not been independently audited by OctoGate, so this is bytecode/specification evidence rather than an audit.
+The same refresh observed selected-pool liquidity `63,975,798,063,438,910` and a QuoterV2 result of `8,460` USDT0 base units for `0.0001 WOKB`; both are volatile. The processor remained registered, CPU count was `478`, `deployFee()` was `10,000,000 wei`, and `protocolFee()` was `1,000,000 wei`. Direct `step` evaluation showed no separate per-evaluation fee in OctoGate's path. The fixed circuit implementation selector surface includes append-only `tapeout`, read-only `netlist`, `circuitInfo`, `eval` and `step`, and no existing-circuit setter was identified. The official TAP specification also describes stored circuits as having no setter. X Layer’s implementation source has not been independently audited by OctoGate, so this is bytecode/specification evidence rather than an audit.
 
 ## What can change between preflight and execution?
 
@@ -74,7 +74,7 @@ The owner must explicitly decide whether to accept all of the following for one 
 Recommended conditions if approved:
 
 - hard funding target `0.0006 OKB`, with an absolute abort ceiling set by the owner before signing;
-- `0.0001 WOKB` maximum proof allocation per vault;
+- `0.00005 WOKB` maximum proof allocation per vault;
 - fresh preflight immediately before deployment and before first execution;
 - stop on any processor, beacon, circuit, factory, router, pool, quote or gas discrepancy;
 - unique executors, minimal balances and immediate executor revocation after evidence collection;

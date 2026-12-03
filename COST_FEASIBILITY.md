@@ -1,13 +1,13 @@
 # X Layer mainnet demonstration cost feasibility
 
-Date: 2026-11-30
+Date: 2026-12-03
 Scope: read-only mainnet investigation/disposable fork plus the explicitly authorized X Layer testnet deployment. No mainnet transaction, purchase, approval, deposit, swap, or withdrawal was broadcast.
 
-## Read-only refresh — 2026-12-01
+## Read-only refresh — 2026-12-03
 
-The latest release preflight at block `77,363,883` observed chain 196 gas at `20,000,001 wei/gas`, pool liquidity `63,890,281,034,594,530`, and a QuoterV2 result of `8,677` USDT0 base units for `0.0001 WOKB`. The latest disposable fork lifecycle test reported `9,297,189` gas. Updating the existing 36-transaction model with 21,000 intrinsic gas per transaction gives `10,053,189` gas before buffer, `0.000201063790053189 OKB`; a 30% reserve is `0.000261382927069145 OKB`. Three `0.0001 WOKB` proof-size deposits remain potentially recoverable principal, so the refreshed combined target is `0.000561382927069145 OKB`, rounded operationally to `0.0006 OKB`.
+The latest release preflight at block `77,512,523` observed chain 196 gas at `20,000,001 wei/gas`, pool liquidity `63,975,798,063,438,910`, and a QuoterV2 result of `8,460` USDT0 base units for `0.0001 WOKB`. The release-compiler fork ledger measured `15,922,063` execution gas. Forty-two demonstration transactions plus the initial funding transfer give `16,825,063` modeled gas, `0.000336501276825063 OKB`; a 30% reserve is `0.000437451659872581 OKB`. Three `0.00005 WOKB` proof-size deposits remain potentially recoverable as swap output, so the exact refreshed requirement is `0.000587451659872581 OKB`, below the hard `0.0006 OKB` ceiling.
 
-The official OKX price page reported approximately `$87.35/OKB` during this refresh. At that volatile reference, buffered gas is approximately `$0.022834`, principal is `$0.026205`, the measured combined requirement is approximately `$0.049039`, and the rounded `0.0006 OKB` operational target is `$0.052410`. Price, gas, quote and wallet balance must all be refreshed before authorization.
+USD conversion is intentionally omitted from the canonical refreshed budget because price is volatile; the OKB amounts above are authoritative. Record a current official-market price only when the owner makes the authorization decision.
 
 These are read-only/fork observations, not mainnet execution evidence. The direct Breaker processor/beacon path matches the current TAP-21 pins and the beacon owner is zero. The trust gate remains failed closed because the live factory implementation differs from TAP-21 and no OctoGate mainnet factory is configured. No mainnet transaction or spend was made.
 
@@ -189,11 +189,11 @@ The genuine direct-router DEX portion is proven for one WOKB/USDT0 pool and trad
 
 | Bucket | Estimated amount | What it means |
 |---|---:|---|
-| Buffered full-lifecycle gas ceiling | `0.000261382927069145 OKB / approximately $0.022834` | Conservative 36-transaction model with 30% buffer; final mainnet gas can differ. No TapeOut protocol fee is added. |
+| Buffered full-lifecycle gas ceiling | `0.000437451659872581 OKB` | Release-compiler 43-transaction model with 30% buffer; final mainnet gas can differ. No TapeOut protocol fee is added. |
 | Reused TapeOut circuit access | `0 OKB / $0` protocol fee | Existing Breaker circuit 17 is called directly; no transistor, BEM, tapeout, or container purchase. |
 | Optional new TapeOut circuit | `0.0013 OKB / $0.111345` plus gas | Non-refundable and excluded by the zero-budget path. |
 | Optional TapeOut container open | `0.08 OKB / $6.852` plus gas | Non-refundable and disqualifying under the $1 ceiling. |
-| Trading principal | `0.0003 OKB` in the tested three-vault plan | Potentially recoverable, but market loss, slippage, token behavior and DEX fees can reduce what is withdrawn. The tested `0.0001 WOKB` route is not a universal minimum. |
+| Trading principal | `0.00015 OKB` in the tested three-vault plan | Potentially recoverable as swap output, but market loss, slippage, token behavior and DEX fees can reduce what is withdrawn. The tested `0.00005 WOKB` proof route is not a universal practical minimum. |
 | OKX aggregator fee/liquidity/minimum | Not verified | Requires authenticated OKX quote/swap credentials. |
 | Direct Uniswap V3 fork route | Verified for one pool/size | Nonzero pool liquidity, a `0.0001 WOKB` quote, and a successful real-router fork swap are proven; this is not a mainnet broadcast. |
 
@@ -201,7 +201,7 @@ Under the strict zero-additional-expenditure policy:
 
 1. Do not open a TapeOut container. It exceeds the $1 ceiling by itself.
 2. Do not purchase transistors or create a new processor.
-3. The current full lifecycle model is `0.000261382927069145 OKB` buffered gas plus `0.0003 OKB` proof principal, or `0.000561382927069145 OKB`, rounded to a hard planning target of `0.0006 OKB`. This is not a guaranteed receipt cost.
+3. The current full lifecycle model is `0.000437451659872581 OKB` buffered gas plus `0.00015 OKB` proof principal, or `0.000587451659872581 OKB`, under a hard `0.0006 OKB` ceiling. This is not a guaranteed receipt cost.
 4. The reusable contract/policy and genuine direct-router fork proof is functional. A public mainnet demonstration remains unauthorized. Direct Uniswap does not require OKX API credentials; the OKX aggregator is an optional, separately unverified adapter. Audit, normalized accounting/reorg hardening and explicit TapeOut provenance-risk acceptance remain open.
 
 ### Actual authorized testnet receipt (separate ledger)

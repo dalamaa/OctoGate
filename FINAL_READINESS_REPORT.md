@@ -1,6 +1,6 @@
 # OctoGate final readiness report
 
-Date: 2026-12-01
+Date: 2026-12-03
 
 ## 1. Executive summary
 
@@ -10,7 +10,7 @@ It is not yet a completed genuine-mainnet demonstration. Mainnet deployment, fun
 
 ## 2. Completed work
 
-- Customer-first landing, README and submission language aligned to “Your robots. Your capital. Your rules.”
+- Customer-first landing, README and submission language aligned to “More strategies. More freedom. One platform.”
 - Capability, commercial-readiness and competition-compliance matrices.
 - Live API credential rotation/revocation and separate on-chain executor revocation in the owner UI.
 - Frontend, backend and controller rejection of self-referencing conflict rules.
@@ -20,7 +20,7 @@ It is not yet a completed genuine-mainnet demonstration. Mainnet deployment, fun
 
 ## 3. Mainnet security assessment
 
-OctoGate executes against processor `0x57F3…A355`, not through the TapeOut factory. At block `77,363,883`, the processor proxy hash, its ERC-1967 beacon slot, beacon code hash and implementation matched TAP-21; beacon ownership was renounced. No normal processor/beacon upgrade route was identified. Breaker #17 remained registered and its expected allow/deny vectors passed.
+OctoGate executes against processor `0x57F3…A355`, not through the TapeOut factory. At block `77,512,523`, the processor proxy hash, its ERC-1967 beacon slot, beacon code hash and implementation matched TAP-21; beacon ownership was renounced. No normal processor/beacon upgrade route was identified. Breaker #17 remained registered and its expected allow/deny vectors passed.
 
 The unsealed factory is controlled by `0xB3D8…3138`, and its live implementation `0x336e…ae2a` differs from TAP-21's listed `0x7495…d17b`. It can change registry behavior, fees and future processor creation. It does not appear able to redirect the observed existing processor through the inspected path. This is meaningful provenance risk and unaudited-third-party risk, not evidence that the factory can seize OctoGate vaults.
 
@@ -32,17 +32,17 @@ The owner must decide whether one proof-size competition demonstration may rely 
 
 ## 5. Recommended safeguards
 
-Use a hard `0.0006 OKB` total funding target; no more than `0.0001 WOKB` per vault; unique minimally funded executors; fresh preflight before deployment and first execution; fresh quote and bounded slippage; abort on any pin/vector/router/pool/gas discrepancy; collect receipts and readbacks after every transaction; revoke executors after evidence collection; and withdraw remaining assets immediately. Publish the factory mismatch and evidence boundaries.
+Use a hard `0.0006 OKB` total funding ceiling; no more than `0.00005 WOKB` per vault; unique minimally funded executors; fresh preflight before deployment and first execution; fresh quote and bounded slippage; abort on any pin/vector/router/pool/gas discrepancy; collect receipts and readbacks after every transaction; revoke executors after evidence collection; and withdraw remaining assets immediately. Publish the factory mismatch and evidence boundaries.
 
 ## 6. Refreshed mainnet funding requirement
 
-The final fork lifecycle measured `9,297,189` gas. Adding intrinsic gas for 36 separately submitted transactions gives `10,053,189` gas. At `20,000,001 wei/gas`, estimated gas is `0.000201063790053189 OKB`; a 30% ceiling is `0.000261382927069145 OKB`. Three proof allocations total `0.0003 OKB`, making the measured total `0.000561382927069145 OKB`, rounded to `0.0006 OKB` (`$0.052410` at `$87.35/OKB`).
+The release-compiler fork ledger measured `15,922,063` execution gas. Forty-two demonstration transactions plus the initial funding transfer produce `16,825,063` modeled gas. At `20,000,001 wei/gas`, estimated gas is `0.000336501276825063 OKB`; the 30%-buffered gas ceiling is `0.000437451659872581 OKB`. Three proof allocations total `0.00015 OKB`, making the exact modeled requirement `0.000587451659872581 OKB`.
 
-Gas actually consumed is non-refundable. The `0.0003 OKB` principal is potentially recoverable but exposed to pool fees, slippage and price movement. Reusing Breaker #17 has no observed per-evaluation TapeOut protocol fee. No container or new circuit is required. The estimated `0.02 OKB` user balance is unverified; if confirmed, no additional funding is needed.
+Gas actually consumed is non-refundable. The `0.00015 OKB` principal is potentially recoverable as swap output but exposed to pool fees, slippage and price movement. Reusing Breaker #17 has no observed per-evaluation TapeOut protocol fee. No container or new circuit is required. The verified main wallet balance was `0.00257346906261812 OKB`; the dedicated wallet balance was `0 OKB`.
 
 ## 7. Exact deployment and execution sequence
 
-Follow [MAINNET_RELEASE_RUNBOOK.md](MAINNET_RELEASE_RUNBOOK.md): record release commit/artifact hashes; run and save preflight; confirm balance and owner-approved ceiling; deploy the latest factory; create one portfolio; create three vaults; configure unique executors, tokens, router and limits; set conflict state; wrap/deposit exactly `0.0001 WOKB` per vault; prepare scoped orders; let each external executor independently sign and broadcast; attach hashes; reconcile receipts and balances; demonstrate conflict, pause, exit and unauthorized-call rejection; revoke credentials/executors; withdraw to owner; save explorer evidence.
+Follow [MAINNET_RELEASE_RUNBOOK.md](MAINNET_RELEASE_RUNBOOK.md): record release commit/artifact hashes; run and save preflight; confirm balance and owner-approved ceiling; deploy the latest factory; create one portfolio; create three vaults; configure unique executors, tokens, router and limits; set conflict state; wrap/deposit exactly `0.00005 WOKB` per vault; prepare scoped orders; let each external executor independently sign and broadcast; attach hashes; reconcile receipts and balances; demonstrate conflict, pause, exit and unauthorized-call rejection; revoke credentials/executors; withdraw to owner; save explorer evidence.
 
 ## 8. Verified product capability matrix
 
@@ -74,7 +74,7 @@ OctoGate can create legitimate X Layer gas use, DEX volume and developer/user on
 
 ## 15. Demonstration video readiness
 
-The submission package includes a timed 2:55 narration and screen-action script. Its genuine-mainnet segment must not be recorded as written unless explorer-confirmed mainnet receipts exist. Otherwise it must use the supplied honest fork-evidence replacement. The video has not been recorded or uploaded.
+[CUSTOMER_DEMO_SCRIPT.md](CUSTOMER_DEMO_SCRIPT.md) contains exact timed narration, screen actions, recording rules and evidence gates for fictional trader Alex. Its genuine-mainnet lines must not be recorded unless explorer-confirmed receipts and the Nova denial trace exist. The video has not been recorded or uploaded.
 
 ## 16. Test and verification evidence
 

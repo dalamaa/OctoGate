@@ -1,12 +1,12 @@
 # OctoGate submission package
 
-Prepared: 2026-12-01. This package is not submitted; final submission remains an owner action.
+Prepared: 2026-12-03. This package is not submitted; final submission remains an owner action.
 
 ## Project
 
-**OctoGate — Your robots. Your capital. Your rules.**
+**OctoGate — More strategies. More freedom. One platform.**
 
-OctoGate is an execution and trade-management layer for independent trading robots on X Layer. A portfolio owner keeps custody, allocates isolated capital, configures plain-language financial controls, and reviews the resulting activity. A robot developer keeps the strategy and signing responsibility while using a scoped API instead of rebuilding portfolio custody, permissions, transaction preparation, and reconciliation.
+OctoGate is a unified operating platform for independent automated trading strategies on X Layer. A portfolio owner can bring compatible robots together, experiment with different approaches, coordinate their operation and manage independent capital and activity from one place. A robot developer keeps the strategy and signing responsibility while using a scoped API instead of rebuilding portfolio custody, permissions, transaction preparation and reconciliation.
 
 ### Problem and solution
 
@@ -33,6 +33,7 @@ Starter is proposed as a free tier for essential controls, a unified dashboard, 
 - Acceptance matrix: [JUDGE_ACCEPTANCE.md](JUDGE_ACCEPTANCE.md)
 - Trust decision: [TAPEOUT_TRUST_DECISION.md](TAPEOUT_TRUST_DECISION.md)
 - Mainnet runbook: [MAINNET_RELEASE_RUNBOOK.md](MAINNET_RELEASE_RUNBOOK.md)
+- Customer-led 2:55 script: [CUSTOMER_DEMO_SCRIPT.md](CUSTOMER_DEMO_SCRIPT.md)
 
 ## TapeOut and X Layer evidence
 
@@ -60,7 +61,7 @@ The chain-1952 public deployment is intentionally synthetic. Its OctoGate factor
 - Fork suite: `npm run test:fork`, 5 passed, including live Breaker #17 vectors, genuine Uniswap V3 execution and conflict rejection.
 - Application security, sandbox, wallet-auth and PostgreSQL persistence smokes passed. PostgreSQL coverage includes owner-scoped activity isolation, concurrent updates, restart recovery, durable receipt/fill metadata and post-receipt balances.
 - Known synthetic testnet receipt: `0x869ffe9ce0ce2c3a0acc771a5b77f521bc6aafe4e77fcb58cefadd012cfb5540`, confirmed on chain 1952 for an owner-offline executor flow. It is synthetic policy/router evidence, not genuine TapeOut trading.
-- No mainnet transaction hash is claimed. At block `77,363,883`, the direct Breaker processor/beacon pins matched TAP-21 and the beacon owner was zero, but the current factory implementation differed from TAP-21 and no OctoGate mainnet factory was configured. The preflight therefore failed closed.
+- No mainnet transaction hash is claimed. At block `77,512,523`, the direct Breaker processor/beacon pins matched TAP-21 and the beacon owner was zero, but the current factory implementation differed from TAP-21 and no OctoGate mainnet factory was configured. The preflight therefore failed closed.
 
 ## Security and limitations disclosure
 
@@ -94,18 +95,7 @@ Legal identity, eligibility, contact details, team biography, social handles, fi
 
 ## 2:55 demonstration script
 
-| Time | Screen action | Narration |
-|---|---|---|
-| 0:00–0:20 | Open the public landing page; briefly show three disconnected robot products/accounts as a simple visual if available. | “Trying a new trading robot should be exciting. Instead, every new strategy often means another account, wallet, balance, permission set and dashboard—and another way to make an expensive mistake.” |
-| 0:20–0:40 | Return to OctoGate hero and product promise. | “OctoGate gives independent robots one owner-controlled portfolio on X Layer. Your robots. Your capital. Your rules. The strategy stays with the developer; ownership and operating boundaries stay with you.” |
-| 0:40–1:10 | Show Atlas, Nova and Orion; open Funds and assign separate proof allocations. | “Atlas follows momentum, Nova mean reversion, and Orion periodic buying. Each has its own vault, executor identity, API credential and activity. I can fund one without exposing another—and capital left unallocated is outside every robot’s authority.” |
-| 1:10–1:40 | Show genuine explorer receipts once authorized; otherwise replace this segment with a clearly titled rehearsal card and do not record it as live. Show owner wallet absent while robot processes execute. | “After one owner setup, each robot makes its own strategy decision and its own executor signs. OctoGate prepares and reconciles the transaction; it never stores the executor key or broadcasts for the robot. These explorer receipts are genuine X Layer mainnet evidence.” |
-| 1:40–2:00 | Configure the Nova/Atlas conflict, show rejection, then show Orion unaffected. Open amount/asset restrictions. | “This is more than a combined dashboard. Nova cannot enter while Atlas is active. The order is rejected before the router, while Orion continues. Asset, venue, amount, pause, deadline and duplicate controls remain enforced onchain—even if a robot bypasses the API.” |
-| 2:00–2:20 | Show Breaker #17 address/vector evidence and Uniswap route, then the trust disclosure. | “Genuine TapeOut Breaker #17 makes the conflict authorization decision, and genuine Uniswap V3 performs permitted swaps. OctoGate also enforces the conflict independently, so TapeOut cannot override owner custody or the other financial limits.” |
-| 2:20–2:40 | Pause one robot, revoke its credential/executor, and show owner-only withdrawal/balance recovery. | “The owner can pause or revoke one robot without stopping the rest. Executors cannot withdraw. If a dependency fails, entries stop, but the owner’s recovery path remains independent.” |
-| 2:40–2:55 | Return to hero; briefly show Developers. | “A free starter tier can drive developer-led adoption, with future subscriptions for scale and operational tools—never for safety or withdrawals. Bring your robots. Let them do their thing. You stay in control.” |
-
-If mainnet evidence is not authorized and recorded, replace the 1:10–1:40 narration with an honest mainnet-fork explanation and accept that the submission has no genuine live-trade claim. Never show a prepared request, synthetic testnet receipt or fork trace under the live-mainnet narration.
+The canonical exact narration, screen actions and evidence requirements are in [CUSTOMER_DEMO_SCRIPT.md](CUSTOMER_DEMO_SCRIPT.md). It follows fictional trader Alex through Atlas, Nova and Orion; makes the Nova/Atlas TapeOut condition central; and contains an honest fork-only fallback if genuine receipts are not authorized and completed.
 
 ## Recording checklist
 

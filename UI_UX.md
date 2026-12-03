@@ -31,7 +31,7 @@ Desktop uses a compact left rail with Portfolio, Robots, Controls, Funds, Activi
 
 ### Landing
 
-Explains “Your robots. Your capital. Your rules.” for traders and “Build the strategy. We'll handle the infrastructure.” for developers. It includes Launch app, Developer docs, an ownership/isolation/rules operating model, and a clearly separated sandbox entry. It does not display fictional performance numbers or seeded robot identities as product proof.
+Explains “More strategies. More freedom. One platform.” for traders and “Build the strategy. We'll handle the infrastructure.” for developers. It includes Launch app, Developer docs, an ownership/isolation/rules operating model, and a clearly separated sandbox entry. It does not display fictional performance numbers or seeded robot identities as product proof.
 
 ### Portfolio
 

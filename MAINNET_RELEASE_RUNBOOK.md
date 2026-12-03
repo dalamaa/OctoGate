@@ -28,20 +28,22 @@ The current read-only addresses are:
 | USDT0 | `0x779Ded0c9e1022225f8E0630b35a9b54bE713736` | Output asset in the measured route |
 | WOKB/USDT0 500 pool | `0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082` | Selected pool; refresh liquidity and quote |
 
-The latest 2026-12-01 read-only refresh at block `77,363,883` observed `20,000,001 wei/gas`, pool liquidity `63,890,281,034,594,530`, and a quote of `8,677` USDT0 base units for `0.0001 WOKB` (quoted gas `88,707`). These are volatile observations, not release constants. The processor proxy hash, processor beacon slot, beacon hash, beacon implementation and renounced beacon ownership matched the TAP-21 pins. The preflight remained fail-closed because the live factory implementation `0x336e…ae2a` differs from TAP-21's listed `0x7495…d17b`, and no OctoGate mainnet factory is configured.
+The latest 2026-12-03 read-only refresh at block `77,512,523` observed `20,000,001 wei/gas`, pool liquidity `63,975,798,063,438,910`, and a quote of `8,460` USDT0 base units for `0.0001 WOKB` (quoted gas `88,721`). These are volatile observations, not release constants. The processor proxy hash, processor beacon slot, beacon hash, beacon implementation and renounced beacon ownership matched the TAP-21 pins. The factory remained unsealed, its live implementation `0x336e…ae2a` still differed from TAP-21's listed `0x7495…d17b`, and no OctoGate mainnet factory was configured, so preflight correctly failed closed.
 
 ## Funding model
 
-The latest fork lifecycle test measured `9,297,189` gas. Applying the conservative model of 36 separately submitted transactions plus 21,000 intrinsic gas each gives `10,053,189` gas before buffer.
+The release-compiler fork lifecycle now uses Solc `0.8.24` with the repository optimizer settings and measures all setup, three genuine proof swaps, one genuine circuit denial, three executor revocations and three withdrawals. The summed execution gas is `15,922,063`. Forty-two demonstration transactions—including three executor-funding transfers—add `882,000` intrinsic gas. The initial main-wallet-to-development-wallet funding transfer adds one more `21,000`-gas transaction. Total modeled gas is therefore `16,825,063`.
 
 | Bucket | Amount | Treatment |
 | --- | ---: | --- |
-| Gas before buffer at the refreshed price | `0.000201063790053189 OKB` | Non-refundable if spent |
-| Buffered gas ceiling (30%) | `0.000261382927069145 OKB` | Non-refundable only to the extent used |
-| Three proof-size deposits | `0.0003 OKB` | Recoverable trading principal, subject to price/pool movement |
-| Practical combined funding target | `0.0006 OKB` | Keep gas split between owner/setup and executor wallets |
+| Gas before buffer at the refreshed price | `0.000336501276825063 OKB` | Non-refundable if spent |
+| Buffered gas ceiling, including initial transfer (30%) | `0.000437451659872581 OKB` | Non-refundable only to the extent used |
+| Three proof-size deposits (`0.00005` each) | `0.00015 OKB` | Potentially recoverable as swap output, subject to pool fees, slippage and price movement |
+| Exact modeled requirement | `0.000587451659872581 OKB` | Below the hard `0.0006 OKB` ceiling by `0.000012548340127419 OKB` |
 
-At the current reference of `$87.35/OKB` from the official OKX price page, buffered gas is about `$0.022834`, recoverable principal about `$0.026205`, the measured combined need about `$0.049039`, and the rounded `0.0006 OKB` target about `$0.052410`. If the user's estimated `0.02 OKB` mainnet balance is confirmed, no additional funding is required and approximately `0.0194 OKB` remains outside the demonstration ceiling. The gas price, OKB price, quote and wallet balance must be recorded again before a real run. No executor receives withdrawal or arbitrary-call authority.
+At block `77,512,520`, the main wallet `0x414d…9c29` held `0.00257346906261812 OKB`; the dedicated wallet `0xdfCD…7AEd` held `0 OKB`. If the dedicated wallet is used as owner, transfer exactly `0.000586905659845281 OKB` to it after authorization. The main wallet separately pays the simple transfer fee, estimated at `0.000000420000021 OKB`; the 30% buffered total including that fee is the `0.000587451659872581 OKB` requirement above. If the main wallet is used directly, no initial transfer is required, but the dedicated-wallet isolation is recommended. The gas price, quote and both balances must be recorded again before a real run. No executor receives withdrawal or arbitrary-call authority.
+
+Suggested maximum native executor funding, included in the gas bucket, is `0.0000086 OKB` for Atlas, `0.0000132 OKB` for Nova (one denied and one allowed call), and `0.0000086 OKB` for Orion. Generate fresh local executor addresses, verify them against the configured controller, and fund only after approval. Return any executor residual after revocation where practical.
 
 ## Preflight gates
 
@@ -65,7 +67,7 @@ The wallet owner signs each transaction in the wallet UI or an approved isolated
 3. For three distinct robot IDs, call `createVault(robotId)`. After each receipt, read `vaultOf(robotId)` and `user()`; assert all vault addresses are distinct and owner-controlled through the controller.
 4. For each vault, set exactly one executor, token permissions for WOKB and USDT0, the approved Uniswap router, and the robot-specific max trade amount. Verify every receipt with a readback. Executors must not be owners and must not receive withdrawal permissions.
 5. Configure the cross-robot rule through the controller. Verify source and target robot IDs differ. Read back the rule and active/paused state.
-6. Approve the exact WOKB amount from the owner and deposit `0.0001 WOKB` to each vault. If the owner starts with native OKB, wrap the exact principal first. Record token balances before and after each receipt.
+6. Deposit and wrap exactly `0.00005 WOKB` in each vault. Record native and token balances before and after each receipt. Do not raise this proof amount without a new budget decision.
 7. Re-run the quote and set a deadline no more than one day ahead. Keep the quote, slippage calculation, calldata hash, and intended executor address in the evidence bundle.
 
 ## Owner-offline executor sequence
@@ -83,7 +85,7 @@ For each robot, run its independent process from `examples/robots/`. The owner w
 
 Collect these as separate, labeled tests:
 
-- With Atlas active and a Kestrel conflict configured, submit Kestrel's normal entry. Expect the controller/vault policy denial, no router swap event, unchanged vault balances, and a rejected/failed order record.
+- With Atlas active and Nova's conflict configured, submit Nova's normal entry. Expect the controller/vault policy denial, no router swap event, unchanged vault balances, and a failed order record whose reverted trace identifies the circuit path.
 - Try the same direct controller call from a non-executor account. Expect a revert and no balance change.
 - Set one robot paused and repeat an entry. Expect rejection; submit a risk-reducing exit and verify it remains permitted.
 - Attempt a cross-robot self-reference. Expect frontend rejection and backend/contract rejection.
