@@ -10,7 +10,7 @@ The current public release runs on the existing OVH VPS at [https://octogate.pen
 - A systemd timer creates daily PostgreSQL custom-format dumps under `/var/backups/octogate`, with checksum files and 14-day local retention.
 - The complete update, rollback, backup, and recovery procedure is in [VPS_DEPLOYMENT.md](deploy/VPS_DEPLOYMENT.md).
 
-The public deployment is configured for X Layer testnet chain 1952 and the explicitly synthetic policy/router deployment. It must not be described as genuine TapeOut enforcement or mainnet activity. No private key, keystore, seed phrase, or executor signer is installed on the VPS.
+The current public deployment is configured for the completed X Layer mainnet evidence environment, chain `196`, with the confirmed factory, controller, Uniswap V3 router, WOKB and USDT0 addresses. The server remains read-only for live transactions: `serverBroadcastEnabled=false`; owner and robot signers remain local and no private key, keystore, seed phrase or executor signer is installed on the VPS. The separate local/testnet configuration on chain `1952` uses explicitly synthetic policy/router components and must not be described as genuine TapeOut enforcement or mainnet activity.
 
 ## Static and local alternatives
 

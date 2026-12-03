@@ -1,14 +1,14 @@
 # OctoGate X Layer mainnet release runbook
 
-## Authorized pre-broadcast refresh — 2026-12-03
+## Completed bounded demonstration — 2026-12-03
 
-The bounded competition demonstration is authorized up to `0.0006 OKB`, subject to every gate in this document. No mainnet transaction has yet been signed or broadcast. The latest read-only refresh confirmed the direct Breaker and Uniswap dependencies, and the current-state fork suite passed 5/5 using the permanent public executor addresses.
+The owner-authorized bounded competition demonstration completed on X Layer mainnet under the `0.0006 OKB` ceiling. The complete transaction ledger, receipts, replay evidence, final balances and exact cost are recorded in [MAINNET_DEMONSTRATION_EVIDENCE.md](MAINNET_DEMONSTRATION_EVIDENCE.md). Do not rerun or extend the lifecycle without new explicit authorization. The final read-only refresh confirmed the direct Breaker and Uniswap dependencies, and the current-state fork suite passed 5/5 using the permanent public executor addresses.
 
 For the current `20,000,001 wei` gas price, the conservative refreshed model uses `15,925,933` lifecycle gas plus `903,000` intrinsic gas. The 30%-buffered gas amount is `0.000437552279877613 OKB`; proof principal is `0.00015 OKB`; total requirement is `0.000587552279877613 OKB`. The conditional owner transfer amount is `0.000587006279850313 OKB`, while the source wallet separately pays the initial transfer fee already included in the total model.
 
-Do not execute that transfer until the owner manually verifies chain `196`, recipient `0x4C5eF5484B2128206b0525F07574fAaBC403cD72`, the exact amount, and a wallet fee no greater than `0.000000546000027300 OKB`. The expected fee at the refreshed gas price is `0.000000420000021 OKB`. Stop on any mismatch.
+Those pre-broadcast instructions are retained as historical guardrails. The transfer was subsequently verified at `0x2c2c1b7db1c97ecdfb7442675a9029b105ad208c0a561d12bb82bbd5964c8987`; no further funding or mainnet transaction is authorized by this runbook.
 
-This is the repeatable runbook for the authorized bounded demonstration. It does not expand the authorization beyond the enumerated lifecycle or `0.0006 OKB` ceiling. The current release branch has not deployed OctoGate contracts or traded on X Layer mainnet.
+This is the repeatable runbook and post-run record for the authorized bounded demonstration. It does not expand the authorization beyond the enumerated lifecycle or `0.0006 OKB` ceiling. The OctoGate factory, portfolio and three vaults were deployed, the bounded trades and denial were reconciled, and cleanup was completed. Future use is read-only unless separately authorized.
 
 The intended path reuses genuine TapeOut OrderGuard Breaker #17 and the deployed X Layer Uniswap V3 contracts. It does not create a TapeOut container, register a circuit, buy a transistor, use a mock router, or use the OKX API.
 
@@ -36,7 +36,7 @@ The current read-only addresses are:
 | USDT0 | `0x779Ded0c9e1022225f8E0630b35a9b54bE713736` | Output asset in the measured route |
 | WOKB/USDT0 500 pool | `0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082` | Selected pool; refresh liquidity and quote |
 
-The latest 2026-12-03 read-only refresh at block `77,516,795` observed `20,000,001 wei/gas`, pool liquidity `63,966,387,684,087,333`, and a quote of `8,366` USDT0 base units for `0.0001 WOKB` (quoted gas `88,759`). A separate exact proof-size quote returned `4,191` base units for `0.00005 WOKB` (quoted gas `87,775`). These are volatile observations, not release constants. The processor proxy hash, processor beacon slot, beacon hash, beacon implementation and renounced beacon ownership matched the TAP-21 pins. With the accepted current factory implementation explicitly pinned, preflight's sole failure was the expected absence of the not-yet-deployed OctoGate factory; the unsealed-factory warning remains.
+The 2026-12-03 pre-run refresh at block `77,516,795` observed `20,000,001 wei/gas`, pool liquidity `63,966,387,684,087,333`, and a quote of `8,366` USDT0 base units for `0.0001 WOKB` (quoted gas `88,759`). A separate exact proof-size quote returned `4,191` base units for `0.00005 WOKB` (quoted gas `87,775`). These are historical volatile observations, not release constants. The final preflight at block `77,525,175` passed the owner-accepted trust gate; the unsealed-factory warning remains disclosed. The processor proxy hash, processor beacon slot, beacon hash, beacon implementation and renounced beacon ownership matched the accepted pins.
 
 ## Permanent signer custody and recovery
 
@@ -144,4 +144,4 @@ Explorer links are evidence aids, not substitutes for receipt and bytecode verif
 
 ## Current release boundary
 
-This runbook is complete and repeatable, and the bounded transaction set is authorized up to `0.0006 OKB`. Permanent owner/executor signers are verified. Execution is intentionally paused for the owner's manual funding transfer; no mainnet OctoGate factory has been deployed. The strongest completed claim remains genuine Breaker #17 plus genuine Uniswap V3 behavior on a disposable mainnet fork, with the 1952 testnet deployment explicitly synthetic.
+This runbook is complete and repeatable, and the bounded transaction set was authorized up to `0.0006 OKB`. Permanent owner/executor signers were verified. The genuine mainnet result includes one deployed factory, one portfolio, three isolated vaults, three successful robot fills, one genuine Breaker #17 denial, revocations, withdrawals and residual recovery. The 1952 testnet deployment remains explicitly synthetic and is not part of the mainnet evidence. No additional mainnet transaction is authorized by this release.
