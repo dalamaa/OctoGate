@@ -13,7 +13,7 @@ Date: 2026-12-03
 
 ### Next action
 
-Run the complete regression and browser suite, deploy the non-financial release to the VPS without replacing PostgreSQL state, synchronize GitHub, and complete the public verification. Genuine mainnet execution still requires explicit acceptance of the bounded trust risk and explicit funding/broadcast authorization.
+Completed regression: typecheck/build, 18/18 controller tests, 5/5 mainnet-fork tests, security, sandbox, wallet authentication/provider restoration, three standalone robots and local Playwright all passed. Commit `f4ad9b9` was pushed and deployed after a fresh database backup; API/PostgreSQL health passed, broadcasting remained disabled and dashboard snapshot hash `deabb91691be94afed07edf3f4a6ea98340dc3c30995cec8e72dc8762cbc225d` was preserved. Public Playwright passed at 1440×900 and 390×844 without horizontal overflow. Genuine mainnet execution still requires explicit acceptance of the bounded trust risk and explicit funding/broadcast authorization.
 
 ## Final competition product completion (2026-12-01)
 

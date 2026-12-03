@@ -78,10 +78,10 @@ OctoGate can create legitimate X Layer gas use, DEX volume and developer/user on
 
 ## 16. Test and verification evidence
 
-- TypeScript typecheck/build: passed.
+- TypeScript typecheck/build and JavaScript syntax/diff checks: passed.
 - Controller contracts: 18/18 passed.
-- X Layer mainnet fork: 5/5 passed; genuine Breaker vectors, policy gating, Uniswap path and lifecycle.
-- Security, sandbox, wallet-auth, multi-wallet/session restoration, standalone robots and local Playwright desktop/mobile: passed.
+- X Layer mainnet fork: 5/5 passed with Solc `0.8.24`; genuine Breaker vectors, policy gating, Uniswap path, three proof swaps, revocation and withdrawals.
+- Security, sandbox, wallet-auth, multi-wallet/session restoration, standalone Atlas/Nova/Orion processes and local Playwright desktop/mobile: passed.
 - PostgreSQL smoke: not rerun on this Mac because no database URL is configured and Docker is not running; the persistence code was unchanged and prior isolated/local and VPS evidence remains documented.
 - Read-only preflight: completed and correctly failed on factory reference mismatch plus absent OctoGate mainnet factory.
 
@@ -89,7 +89,7 @@ Automated wallet harnesses are not real extension acceptance. The public MetaMas
 
 ## 17. Public deployment and revision
 
-Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/dalamaa/OctoGate`. Implementation release commit `db189e0` is pushed to GitHub `main` and deployed on the VPS. The public HTTPS response was HTTP 200, the API and private PostgreSQL containers were healthy, server broadcasting was false, and a controlled API restart preserved dashboard snapshot hash `deabb91691be94afed07edf3f4a6ea98340dc3c30995cec8e72dc8762cbc225d`. Public Playwright passed at 1440×900 and 390×844 with exact viewport-width scroll dimensions.
+Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/dalamaa/OctoGate`. Customer-experience implementation commit `f4ad9b9` was pushed to GitHub `main` and deployed on the VPS after a checksum-backed PostgreSQL backup. The API and private PostgreSQL containers were healthy, server broadcasting was false, the PostgreSQL container/volume was not recreated, and the API rebuild preserved dashboard snapshot hash `deabb91691be94afed07edf3f4a6ea98340dc3c30995cec8e72dc8762cbc225d`. Public Playwright passed at 1440×900 and 390×844 with exact viewport-width scroll dimensions. A final cache-busting/documentation commit follows this implementation revision.
 
 ## 18. Remaining blockers
 
