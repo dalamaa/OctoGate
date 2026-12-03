@@ -10,7 +10,7 @@ The earlier blocker treated the unsealed TapeOut factory as if it could necessar
 
 The unresolved issue is provenance and administration, not direct custody. The live factory implementation already differs from the implementation currently listed by the official TAP-21 specification. The factory owner can change registry behavior, fees and future processor creation. It cannot, through the observed processor/beacon path, upgrade the renounced beacon used by Breaker #17.
 
-Proceeding still requires explicit owner approval of this trust interpretation, the unaudited OctoGate contract risk, the exact funding ceiling and the mainnet broadcasts.
+The owner accepted this trust interpretation and unaudited-contract risk for one bounded competition demonstration and authorized the enumerated mainnet lifecycle under a hard `0.0006 OKB` ceiling. This is not production authorization. Each broadcast remains conditional on the fresh fail-closed checks in the release runbook.
 
 ## Fresh read-only evidence
 
@@ -62,16 +62,16 @@ TapeOut does **not** decide ownership, withdrawals, executor identity, token/rou
 | Factory registry changes | Identity/provenance check may fail | Existing controller calls the pinned processor directly; stop future deployment and disclose the mismatch |
 | DEX/token failure | Swap may revert or receive bounded output | Fresh quote, explicit `amountOutMinimum`, approved two-token route and proof-size capital only |
 
-## Exact approval decision
+## Accepted bounded decision
 
-The owner must explicitly decide whether to accept all of the following for one competition demonstration:
+On 2026-12-03, the owner explicitly accepted all of the following for one competition demonstration:
 
 1. rely on the directly pinned, renounced-beacon Breaker #17 processor despite the official factory implementation mismatch;
 2. accept unaudited OctoGate, TapeOut and DEX contract risk for proof-size capital only;
 3. authorize deployment and the enumerated X Layer mainnet transactions with a hard total funding ceiling;
 4. accept that the demonstration proves a bounded technical workflow, not production safety or protection from trading loss.
 
-Recommended conditions if approved:
+Binding conditions:
 
 - hard funding target `0.0006 OKB`, with an absolute abort ceiling set by the owner before signing;
 - `0.00005 WOKB` maximum proof allocation per vault;
@@ -81,4 +81,4 @@ Recommended conditions if approved:
 - owner withdrawal of remaining assets after the demonstration;
 - public disclosure of the factory implementation mismatch and all evidence boundaries.
 
-Without that explicit decision, the correct state remains no mainnet broadcast.
+That bounded decision was explicitly accepted on 2026-12-03. No mainnet transaction has yet been broadcast; execution remains paused for manual owner funding and the final pre-transaction refresh.

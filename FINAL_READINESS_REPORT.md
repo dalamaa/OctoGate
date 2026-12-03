@@ -6,7 +6,7 @@ Date: 2026-12-03
 
 OctoGate is a publicly accessible, zero-budget MVP for owner-controlled execution by independent trading robots on X Layer. It has credible product, developer and commercial narratives; scoped robot credentials and executors; isolated vaults; enforceable on-chain controls; durable activity/reconciliation; three standalone reference robots; and genuine TapeOut Breaker #17 plus Uniswap V3 evidence on a disposable mainnet fork.
 
-It is not yet a completed genuine-mainnet demonstration. Mainnet deployment, funding, signing and registration submission remain explicitly unauthorized. The current TapeOut factory implementation also differs from the official TAP-21 reference, even though the already deployed Breaker processor's proxy/beacon path matches the published pins and the beacon owner is zero. A bounded competition demonstration is recommended only after the exact trust and `0.0006 OKB` financial ceiling are accepted.
+It is not yet a completed genuine-mainnet demonstration. The owner has accepted the documented TapeOut provenance/unaudited-contract risk and authorized the enumerated lifecycle under a hard `0.0006 OKB` ceiling, but no mainnet transaction has been broadcast. A permanent owner and three independent executor signers are locally verified; execution is paused for manual funding. The current TapeOut factory implementation still differs from the official TAP-21 reference, while the already deployed Breaker processor's proxy/beacon path matches the published pins and the beacon owner is zero.
 
 ## 2. Completed work
 
@@ -20,15 +20,15 @@ It is not yet a completed genuine-mainnet demonstration. Mainnet deployment, fun
 
 ## 3. Mainnet security assessment
 
-OctoGate executes against processor `0x57F3…A355`, not through the TapeOut factory. At block `77,512,523`, the processor proxy hash, its ERC-1967 beacon slot, beacon code hash and implementation matched TAP-21; beacon ownership was renounced. No normal processor/beacon upgrade route was identified. Breaker #17 remained registered and its expected allow/deny vectors passed.
+OctoGate executes against processor `0x57F3…A355`, not through the TapeOut factory. At block `77,516,795`, the processor proxy hash, its ERC-1967 beacon slot, beacon code hash and implementation matched TAP-21; beacon ownership was renounced. No normal processor/beacon upgrade route was identified. Breaker #17 remained registered and its expected allow/deny vectors passed.
 
 The unsealed factory is controlled by `0xB3D8…3138`, and its live implementation `0x336e…ae2a` differs from TAP-21's listed `0x7495…d17b`. It can change registry behavior, fees and future processor creation. It does not appear able to redirect the observed existing processor through the inspected path. This is meaningful provenance risk and unaudited-third-party risk, not evidence that the factory can seize OctoGate vaults.
 
 TapeOut decides the Breaker entry/conflict signal. OctoGate independently enforces owner-only withdrawals, isolated vaults, executor identity, asset/router allowlists, token-unit amount limits, deadlines, duplicate request IDs, pause/exit state and the known active-conflict condition. TapeOut failure stops entries but is not called by owner withdrawal.
 
-## 4. Exact remaining security decision
+## 4. Accepted bounded security decision
 
-The owner must decide whether one proof-size competition demonstration may rely on the directly pinned Breaker #17 processor despite the factory/TAP-21 implementation mismatch and the absence of independent audits of OctoGate, TapeOut and DEX contracts. This is acceptance of a limited third-party trust assumption, not acceptance of production safety.
+The owner accepted one proof-size competition demonstration relying on the directly pinned Breaker #17 processor despite the factory/TAP-21 implementation mismatch and the absence of independent audits of OctoGate, TapeOut and DEX contracts. This is acceptance of a limited third-party trust assumption, not acceptance of production safety. Any pin, vector, liquidity, quote, gas or budget drift still stops execution.
 
 ## 5. Recommended safeguards
 
@@ -36,7 +36,7 @@ Use a hard `0.0006 OKB` total funding ceiling; no more than `0.00005 WOKB` per v
 
 ## 6. Refreshed mainnet funding requirement
 
-The release-compiler fork ledger measured `15,922,063` execution gas. Forty-two demonstration transactions plus the initial funding transfer produce `16,825,063` modeled gas. At `20,000,001 wei/gas`, estimated gas is `0.000336501276825063 OKB`; the 30%-buffered gas ceiling is `0.000437451659872581 OKB`. Three proof allocations total `0.00015 OKB`, making the exact modeled requirement `0.000587451659872581 OKB`.
+The release-compiler fork ledger measured `15,925,933` execution gas with the permanent executor addresses. Forty-two demonstration transactions plus the initial funding transfer produce `16,828,933` modeled gas. At `20,000,001 wei/gas`, estimated gas is `0.000336578676828933 OKB`; the 30%-buffered gas ceiling is `0.000437552279877613 OKB`. Three proof allocations total `0.00015 OKB`, making the exact modeled requirement `0.000587552279877613 OKB`.
 
 Gas actually consumed is non-refundable. The `0.00015 OKB` principal is potentially recoverable as swap output but exposed to pool fees, slippage and price movement. Reusing Breaker #17 has no observed per-evaluation TapeOut protocol fee. No container or new circuit is required. The verified main wallet balance was `0.00257346906261812 OKB`; the dedicated wallet balance was `0 OKB`.
 
@@ -50,7 +50,7 @@ Follow [MAINNET_RELEASE_RUNBOOK.md](MAINNET_RELEASE_RUNBOOK.md): record release 
 
 ## 9. Independent robot demonstration readiness
 
-Atlas momentum, Nova mean-reversion and Orion periodic-buy are separate processes under `examples/robots/`. Each makes its own deterministic strategy decision and uses its own credential. The no-broadcast API integration smoke passed for all three. Genuine executor signing, mainnet receipts and isolated live balances remain authorization-gated.
+Atlas momentum, Nova mean-reversion and Orion periodic-buy are separate processes under `examples/robots/`. Each makes its own deterministic strategy decision and uses its own credential. The no-broadcast API integration smoke passed for all three. Genuine executor signing, mainnet receipts and isolated live balances remain funding- and preflight-gated.
 
 ## 10. User experience improvements
 
@@ -95,17 +95,16 @@ Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/dala
 
 ## 18. Remaining blockers
 
-- Explicit acceptance of the TapeOut provenance/unaudited-contract risk.
-- Explicit approval of mainnet deployment, transfers and `0.0006 OKB` ceiling.
-- Owner wallet signatures and locally held executor signers; no keys should be shared with OctoGate or the VPS.
+- Manual transfer of the exact bounded funding amount to the verified permanent owner address; no transaction has occurred yet.
+- Off-device retention of the encrypted backup copies; passwords remain in macOS Keychain and no keys may be shared with OctoGate or the VPS.
 - Genuine mainnet receipts and one final real-browser owner workflow.
 - Entrant identity/eligibility/team/social/offline details, video recording/upload and submission approval.
 - Production hardening beyond the hackathon: audit, normalized ledger/migrations, reorg handling, monitoring and disaster-recovery drill.
 
 ## 19. Exact user actions required
 
-After reviewing the trust decision, explicitly approve or decline the bounded risk and funding ceiling. If approved, confirm the owner wallet's chain-196 balance in the wallet, approve each enumerated transaction through the wallet UI, and keep executor keys local. After deployment, run the manual owner checklist, record the video, supply personal form fields, review the final claims and explicitly authorize form submission.
+Before funding, retain an encrypted off-device copy of the verified backup directory. Then confirm chain `196`, recipient `0x4C5eF5484B2128206b0525F07574fAaBC403cD72`, transfer `0.000587006279850313 OKB`, and stop if the wallet fee exceeds `0.000000546000027300 OKB`. After deployment, run the manual owner checklist, record the video, supply personal form fields, review the final claims and explicitly authorize form submission.
 
 ## 20. Decisions requiring explicit approval
 
-No mainnet action is authorized yet. Required approvals are: (1) accept the factory provenance mismatch and unaudited-contract risk for one bounded demonstration; (2) authorize X Layer mainnet deployment/trades/withdrawals with a hard maximum of `0.0006 OKB`; and later (3) approve the final competition form submission. A preference for mainnet architecture is not any of these approvals.
+The bounded factory-provenance risk and enumerated X Layer mainnet lifecycle are authorized up to `0.0006 OKB`; no broader production activity is authorized. The immediate gate is manual funding confirmation, followed by a final pre-transaction refresh. Competition form submission still requires separate explicit approval.

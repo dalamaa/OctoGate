@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "network": "X Layer mainnet",
+  "chainId": 196,
+  "owner": "0x4C5eF5484B2128206b0525F07574fAaBC403cD72",
+  "executors": {
+    "atlas": "0x4988654aaa1F072B23976B7D0772b274d5A5a35E",
+    "nova": "0x653573607E66Cb652831839080fA996AE4626F6A",
+    "orion": "0xE7a9ca782Ad819A612155Df1F44319E5994e75be"
+  },
+  "portfolioFactory": null,
+  "portfolioController": null,
+  "policyProcessor": "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
+  "policyCircuitId": 17,
+  "fundingCeilingWei": "600000000000000",
+  "proofPrincipalPerRobotWei": "50000000000000",
+  "notes": "Public addresses only. No private key, password, API credential or recovery material belongs in this file. Factory and controller remain null until confirmed mainnet receipts exist."
+}

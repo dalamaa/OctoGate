@@ -21,6 +21,12 @@ backend/data/
 *.mnemonic
 *.seed
 keystore/
+keystores/
+wallets/
+encrypted-backups/
+*.keystore
+*.keystore.json
+wallet-password*
 
 # OS/editor/runtime noise
 .DS_Store

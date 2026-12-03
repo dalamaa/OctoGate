@@ -25,9 +25,11 @@ contract XLayerForkTest is TestBase {
     address internal constant WOKB = 0xe538905cf8410324e03A5A23C1c177a474D59b2b;
     address internal constant USDT0 = 0x779Ded0c9e1022225f8E0630b35a9b54bE713736;
     address internal constant WOKB_USDT0_POOL_500 = 0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082;
-    address internal constant ATLAS_EXECUTOR = address(0xA71A5);
-    address internal constant NOVA_EXECUTOR = address(0xCE57);
-    address internal constant ORION_EXECUTOR = address(0xD1A1D1);
+    // Permanent public signer addresses for the bounded competition demonstration.
+    // Their encrypted keystores and recovery material remain outside this repository.
+    address internal constant ATLAS_EXECUTOR = 0x4988654aaa1F072B23976B7D0772b274d5A5a35E;
+    address internal constant NOVA_EXECUTOR = 0x653573607E66Cb652831839080fA996AE4626F6A;
+    address internal constant ORION_EXECUTOR = 0xE7a9ca782Ad819A612155Df1F44319E5994e75be;
     bytes32 internal constant ORION = keccak256("orion");
     // Proof-size only: 0.00005 WOKB per vault keeps the complete three-robot
     // demonstration inside the documented 0.0006 OKB funding ceiling.

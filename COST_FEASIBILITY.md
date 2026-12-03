@@ -5,7 +5,7 @@ Scope: read-only mainnet investigation/disposable fork plus the explicitly autho
 
 ## Read-only refresh — 2026-12-03
 
-The latest release preflight at block `77,512,523` observed chain 196 gas at `20,000,001 wei/gas`, pool liquidity `63,975,798,063,438,910`, and a QuoterV2 result of `8,460` USDT0 base units for `0.0001 WOKB`. The release-compiler fork ledger measured `15,922,063` execution gas. Forty-two demonstration transactions plus the initial funding transfer give `16,825,063` modeled gas, `0.000336501276825063 OKB`; a 30% reserve is `0.000437451659872581 OKB`. Three `0.00005 WOKB` proof-size deposits remain potentially recoverable as swap output, so the exact refreshed requirement is `0.000587451659872581 OKB`, below the hard `0.0006 OKB` ceiling.
+The latest release preflight at block `77,516,795` observed chain 196 gas at `20,000,001 wei/gas`, pool liquidity `63,966,387,684,087,333`, and a QuoterV2 result of `8,366` USDT0 base units for `0.0001 WOKB`; the exact `0.00005 WOKB` proof quote was `4,191` base units. The release-compiler fork ledger measured `15,925,933` execution gas using the permanent public executor addresses. Forty-two demonstration transactions plus the initial funding transfer give `16,828,933` modeled gas, `0.000336578676828933 OKB`; a 30% reserve is `0.000437552279877613 OKB`. Three `0.00005 WOKB` proof-size deposits remain potentially recoverable as swap output, so the exact refreshed requirement is `0.000587552279877613 OKB`, below the hard `0.0006 OKB` ceiling.
 
 USD conversion is intentionally omitted from the canonical refreshed budget because price is volatile; the OKB amounts above are authoritative. Record a current official-market price only when the owner makes the authorization decision.
 
