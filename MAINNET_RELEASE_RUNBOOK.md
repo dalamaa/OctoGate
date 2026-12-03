@@ -46,6 +46,16 @@ Encrypted keystores live outside the repository under `~/Library/Application Sup
 
 Before funding, copy `encrypted-backups` and `SHA256SUMS` to an encrypted off-device backup. Keep that encrypted backup separate from Keychain recovery. After any restore, derive the public address and perform an offline sign/verify before accepting funds. Never use a temporary directory for a funded signer, never upload these keystores to the VPS, and never delete or replace a funded keystore without a verified recovery copy.
 
+Recovery procedure, without exposing plaintext secrets:
+
+1. Restore the encrypted role keystore from the permanent primary directory or encrypted off-device backup. Confirm its file mode is `0600` and its containing directory is `0700`.
+2. In macOS Keychain Access, search for `com.octogate.mainnet-demo-20261203.<role>` with account `owner`, `atlas`, `nova`, or `orion`. Reveal the password only through the local Keychain UI when needed; never paste it into chat, a document, an environment file or a remote shell.
+3. Use Foundry's interactive keystore password prompt to derive the address from the restored encrypted keystore. It must exactly equal the corresponding address in `deploy/mainnet-demo-addresses.json`.
+4. Sign a fixed local verification message and verify the signature against that public address without broadcasting. A derived address alone is not a sufficient recovery test.
+5. Verify the encrypted backup checksum against `SHA256SUMS`. If any address, signature or checksum differs, do not fund or transact from that wallet.
+
+Conversation history, temporary execution records and the VPS are not recovery mechanisms. The owner should retain an encrypted off-device copy; that copy is a manual custody action and must not be uploaded by automation without permission.
+
 ## Funding model
 
 The release-compiler fork lifecycle uses Solc `0.8.24` with the repository optimizer settings and measures all setup, three genuine proof swaps, one genuine circuit denial, three executor revocations and three withdrawals. The latest conservative complete-lifecycle test gas is `15,925,933`. Forty-two demonstration transactions—including three executor-funding transfers—add `882,000` intrinsic gas. The initial main-wallet-to-owner-wallet funding transfer adds one more `21,000`-gas transaction. Total modeled gas is therefore `16,828,933`.

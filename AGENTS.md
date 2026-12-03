@@ -39,6 +39,13 @@ Treat live integrations as unverified until a read-only probe, fork test, or tra
 ## Security requirements
 
 - Never expose secrets or private keys.
+- Never store critical credentials or funded-wallet keystores exclusively in `/tmp`, `/private/tmp`, or another temporary directory.
+- Store owner and executor keystores in permanent, access-restricted local storage and keep their recovery credentials in macOS Keychain where appropriate.
+- Maintain encrypted backups and verify that each backup derives the expected public address and can sign locally before its wallet is funded.
+- Never commit keystores, passwords, private keys, seed phrases, recovery material, or live credentials to GitHub.
+- Never expose secrets in terminal output, application logs, documentation, evidence bundles, or conversation history.
+- Never upload owner or executor private keys, keystores, passwords, or seed phrases to the VPS.
+- Document wallet recovery procedures using public addresses, storage locations, Keychain item names, permissions, and verification steps only; never record plaintext secrets.
 - Never execute a live financial transaction without explicit user authorization.
 - Never give an executor unrestricted withdrawal or arbitrary-call rights.
 - Reject unauthorized transfers, unsafe approvals, policy bypasses, prohibited assets, expired signals, and duplicate orders.

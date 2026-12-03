@@ -8,11 +8,16 @@
     "nova": "0x653573607E66Cb652831839080fA996AE4626F6A",
     "orion": "0xE7a9ca782Ad819A612155Df1F44319E5994e75be"
   },
-  "portfolioFactory": null,
-  "portfolioController": null,
+  "portfolioFactory": "0xCC103a1e5B4Efc392f5a703abe9B4aCB32Ee080c",
+  "portfolioController": "0x02F6498885FEd94c67e0507841D2d2e2AA387958",
+  "vaults": {
+    "atlas": "0x69301cFfbD0162644281483f2ea529C454B0E697",
+    "nova": "0x7Fc65B7540068c6e68fAB5Eed7dF55A1A3B2d048",
+    "orion": "0x2139f736b0F029f140f32Db2D83DCC1EA422436D"
+  },
   "policyProcessor": "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
   "policyCircuitId": 17,
   "fundingCeilingWei": "600000000000000",
   "proofPrincipalPerRobotWei": "50000000000000",
-  "notes": "Public addresses only. No private key, password, API credential or recovery material belongs in this file. Factory and controller remain null until confirmed mainnet receipts exist."
+  "notes": "Public addresses only. No private key, password, API credential or recovery material belongs in this file. Deployed addresses are backed by confirmed X Layer mainnet receipts."
 }
