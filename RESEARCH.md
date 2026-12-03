@@ -1,5 +1,13 @@
 # OctoGate research and validation log
 
+## Authorized mainnet pre-broadcast refresh (2026-12-03)
+
+**Verified / read-only:** At blocks `77,515,743–77,515,987`, X Layer reported chain `196`, `20,000,001 wei/gas`, WOKB/USDT0 pool liquidity `63,966,387,684,087,333`, and a `0.00005 WOKB` quote of `4,184` USDT0 base units with `88,813` quoted gas. The Breaker processor proxy hash, beacon slot/hash, implementation, zero beacon owner, registration, circuit shape and allow/deny vectors matched the accepted direct-processor path. The factory remained unsealed and its live implementation remained different from TAP-21, as explicitly accepted for this bounded demonstration.
+
+**Verified / current fork:** Five mainnet-fork tests passed at current state. The conservative complete-lifecycle test gas was `15,925,255`. Including modeled intrinsic gas, a 30% buffer and `0.00015 OKB` proof principal gives `0.000587534651876731 OKB`, below the authorized `0.0006 OKB` ceiling.
+
+**Blocked / signer custody:** The encrypted keystore formerly held in `/private/tmp` has been removed by external temporary-directory cleanup, and no recoverable copy or recorded private-key candidate was found. The public address still has zero mainnet balance. It must not be funded unless the exact signer is restored, or the owner explicitly approves a newly generated dedicated address.
+
 ## Release evidence refresh (2026-12-03)
 
 - Read-only chain-196 evidence at blocks `77,512,520–77,512,523`: main wallet `0x414d…9c29` held `0.00257346906261812 OKB`, dedicated wallet `0xdfCD…7AEd` held `0 OKB`, gas was `20,000,001 wei`, selected-pool liquidity was `63,975,798,063,438,910`, and QuoterV2 returned `8,460` USDT0 base units for `0.0001 WOKB` with quoted gas `88,721`.

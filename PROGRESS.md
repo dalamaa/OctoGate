@@ -2,6 +2,18 @@
 
 Date: 2026-12-03
 
+## Authorized bounded mainnet demonstration — pre-broadcast gate (2026-12-03)
+
+- The owner explicitly accepted the documented TapeOut factory provenance/unaudited-contract risk and authorized only the enumerated competition demonstration with a hard `0.0006 OKB` total ceiling. No transaction has been signed or broadcast under that authorization yet.
+- Read-only preflight at block `77,515,743` confirmed chain `196`, gas `20,000,001 wei`, nonzero pool liquidity `63,966,387,684,087,333`, registered Breaker #17 shape `4/1/1/11`, allow vector `0x00/0x01`, deny vector `0x01/0x00`, and the pinned processor/beacon/implementation path with renounced beacon ownership. The explicitly accepted live factory mismatch remains `0x336e…ae2a` versus TAP-21 `0x7495…d17b`; no OctoGate mainnet factory exists before deployment.
+- A proof-size `0.00005 WOKB` quote at block `77,515,987` returned `4,184` USDT0 base units with quoted gas `88,813`. Main wallet `0x414d…9c29` still held `0.00257346906261812 OKB`; intended owner `0xdfCD…7AEd` held zero.
+- The current-state five-test fork suite passed. Using the conservative complete-lifecycle test gas `15,925,255`, all `903,000` modeled intrinsic gas, current gas price and a 30% gas buffer gives `0.000437534651876731 OKB` gas plus `0.00015 OKB` proof principal, or `0.000587534651876731 OKB` total. This leaves `0.000012465348123269 OKB` below the authorized ceiling.
+- The previously verified encrypted owner keystore at `/private/tmp/octogate-dev-keystore/octogate-dev` is no longer present. Filesystem, Spotlight, Trash and local-snapshot searches found no copy. Candidate 32-byte values in the original session and Codex SQLite records were derived in memory; none maps to `0xdfCD…7AEd`. Password recovery alone cannot recreate the missing random private key.
+
+### Blocker and next action
+
+Do not fund `0xdfCD…7AEd` while its signer is unavailable. If that exact keystore is restored and derives to the intended address, the refreshed conditional transfer is `0.000586988651849431 OKB`; the source wallet separately pays the initial transfer fee included in the buffered total. Otherwise, replacing the dedicated owner wallet is a material address change requiring explicit approval before fresh owner/executor keystores are created and any transfer instructions are issued.
+
 ## Interrupted release completion and dependency remediation (2026-12-03)
 
 - Completed the interrupted production dependency review. `npm audit --omit=dev` identified the single underlying advisory `GHSA-37g9-w4hg-h9qr` twice in the dependency summary: directly against transitive production package `ws@8.21.0` and through direct production dependency `viem@2.58.8`. The path was `OctoGate -> viem -> ws`.

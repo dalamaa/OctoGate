@@ -1,5 +1,13 @@
 # OctoGate X Layer mainnet release runbook
 
+## Authorized pre-broadcast refresh — 2026-12-03
+
+The bounded competition demonstration is authorized up to `0.0006 OKB`, subject to every gate in this document. No transaction has yet been signed or broadcast. The latest read-only refresh confirmed the direct Breaker and Uniswap dependencies, and the current-state fork suite passed 5/5.
+
+For the current `20,000,001 wei` gas price, the conservative refreshed model uses `15,925,255` lifecycle gas plus `903,000` intrinsic gas. The 30%-buffered gas amount is `0.000437534651876731 OKB`; proof principal is `0.00015 OKB`; total requirement is `0.000587534651876731 OKB`. If the intended dedicated owner signer is recovered, the conditional transfer amount is `0.000586988651849431 OKB`, while the source wallet separately pays the initial transfer fee already included in the total model.
+
+Do not execute that transfer yet: the encrypted keystore for `0xdfCDDe2B33197cC92dE187630d9F3a2F7F1e7AEd` was stored under `/private/tmp` and is no longer present. Funding that address without restoring and verifying its signer could strand funds. A replacement owner address requires explicit approval and a fresh complete preflight.
+
 This is a repeatable, authorization-gated runbook for a future genuine demonstration. It does not authorize a broadcast. The current release branch has not deployed OctoGate contracts or traded on X Layer mainnet.
 
 The intended path reuses genuine TapeOut OrderGuard Breaker #17 and the deployed X Layer Uniswap V3 contracts. It does not create a TapeOut container, register a circuit, buy a transistor, use a mock router, or use the OKX API.
@@ -32,16 +40,16 @@ The latest 2026-12-03 read-only refresh at block `77,512,523` observed `20,000,0
 
 ## Funding model
 
-The release-compiler fork lifecycle now uses Solc `0.8.24` with the repository optimizer settings and measures all setup, three genuine proof swaps, one genuine circuit denial, three executor revocations and three withdrawals. The summed execution gas is `15,922,063`. Forty-two demonstration transactions—including three executor-funding transfers—add `882,000` intrinsic gas. The initial main-wallet-to-development-wallet funding transfer adds one more `21,000`-gas transaction. Total modeled gas is therefore `16,825,063`.
+The release-compiler fork lifecycle uses Solc `0.8.24` with the repository optimizer settings and measures all setup, three genuine proof swaps, one genuine circuit denial, three executor revocations and three withdrawals. The latest conservative complete-lifecycle test gas is `15,925,255`. Forty-two demonstration transactions—including three executor-funding transfers—add `882,000` intrinsic gas. The initial main-wallet-to-development-wallet funding transfer adds one more `21,000`-gas transaction. Total modeled gas is therefore `16,828,255`.
 
 | Bucket | Amount | Treatment |
 | --- | ---: | --- |
-| Gas before buffer at the refreshed price | `0.000336501276825063 OKB` | Non-refundable if spent |
-| Buffered gas ceiling, including initial transfer (30%) | `0.000437451659872581 OKB` | Non-refundable only to the extent used |
+| Gas before buffer at the refreshed price | `0.000336565116828255 OKB` | Non-refundable if spent |
+| Buffered gas ceiling, including initial transfer (30%) | `0.000437534651876731 OKB` | Non-refundable only to the extent used |
 | Three proof-size deposits (`0.00005` each) | `0.00015 OKB` | Potentially recoverable as swap output, subject to pool fees, slippage and price movement |
-| Exact modeled requirement | `0.000587451659872581 OKB` | Below the hard `0.0006 OKB` ceiling by `0.000012548340127419 OKB` |
+| Exact modeled requirement | `0.000587534651876731 OKB` | Below the hard `0.0006 OKB` ceiling by `0.000012465348123269 OKB` |
 
-At block `77,512,520`, the main wallet `0x414d…9c29` held `0.00257346906261812 OKB`; the dedicated wallet `0xdfCD…7AEd` held `0 OKB`. If the dedicated wallet is used as owner, transfer exactly `0.000586905659845281 OKB` to it after authorization. The main wallet separately pays the simple transfer fee, estimated at `0.000000420000021 OKB`; the 30% buffered total including that fee is the `0.000587451659872581 OKB` requirement above. If the main wallet is used directly, no initial transfer is required, but the dedicated-wallet isolation is recommended. The gas price, quote and both balances must be recorded again before a real run. No executor receives withdrawal or arbitrary-call authority.
+At block `77,515,987`, the main wallet `0x414d…9c29` held `0.00257346906261812 OKB`; the dedicated wallet `0xdfCD…7AEd` held `0 OKB`. If and only if that dedicated signer is restored and verified, transfer exactly `0.000586988651849431 OKB` to it after manual confirmation. The main wallet separately pays the simple transfer fee, estimated at `0.000000420000021 OKB`; the 30% buffered total including that fee is the `0.000587534651876731 OKB` requirement above. Do not fund an address whose signer is unavailable. No executor receives withdrawal or arbitrary-call authority.
 
 Suggested maximum native executor funding, included in the gas bucket, is `0.0000086 OKB` for Atlas, `0.0000132 OKB` for Nova (one denied and one allowed call), and `0.0000086 OKB` for Orion. Generate fresh local executor addresses, verify them against the configured controller, and fund only after approval. Return any executor residual after revocation where practical.
 
@@ -118,4 +126,4 @@ Explorer links are evidence aids, not substitutes for receipt and bytecode verif
 
 ## Current release boundary
 
-This runbook is complete and repeatable, but execution remains intentionally gated. No mainnet OctoGate factory address exists in this repository's current evidence, the TapeOut factory is unsealed, and no owner authorization for a mainnet broadcast has been supplied. The strongest completed claim remains genuine Breaker #17 plus genuine Uniswap V3 behavior on a disposable mainnet fork, with the 1952 testnet deployment explicitly synthetic.
+This runbook is complete and repeatable, and the bounded transaction set is authorized up to `0.0006 OKB`. Execution remains blocked before funding because the intended dedicated owner signer is unavailable; no mainnet OctoGate factory has been deployed. The strongest completed claim remains genuine Breaker #17 plus genuine Uniswap V3 behavior on a disposable mainnet fork, with the 1952 testnet deployment explicitly synthetic.
