@@ -2,6 +2,17 @@
 
 Date: 2026-12-03
 
+## Final OKX compatibility review — targeted fix (2026-12-03)
+
+- Official OKX X Layer documentation confirms mainnet chain `196` / `0xC4` and testnet chain `1952` / `0x7A0`. The public VPS `/v1/config` reports chain `196`; no financial or wallet state was changed in this review.
+- The historical real trace remains classified precisely: OKX's EIP-6963 adapter returned correct `eth_chainId` but failed optional `net_version` with `-32603`. Authentication does not depend on `net_version`, and the existing selected-provider binding, strict chain validation, `[message,address]` signing order, nonce validation and backend signer recovery remain unchanged.
+- Fixed the current diagnostic defect where `/wallet-diagnostics` still hard-coded testnet `1952`. It now loads the deployed `/v1/config`, displays mainnet chain `196`, uses the configured switch parameters, and fails closed if configuration is unavailable.
+- Verification passed: `npm run typecheck`, `npm run build`, `npm run test:wallet-provider` (including mainnet-configured diagnostics), and `npm run test:wallet-auth`. The provider tests are synthetic; real OKX extension compatibility remains a manual acceptance item.
+
+### Next action
+
+Deploy this non-financial diagnostic fix, run the precise OKX manual retest, and classify any remaining warning. Do not broadcast or sign a blockchain transaction.
+
 ## Authorized bounded mainnet demonstration — completed (2026-12-03)
 
 - Funding transaction `0x2c2c1b7db1c97ecdfb7442675a9029b105ad208c0a561d12bb82bbd5964c8987` was confirmed successfully on X Layer mainnet chain `196`. It transferred exactly `0.000587006279850313 OKB` from `0x414d…9c29` to the permanent owner `0x4C5e…cD72`; gas was `21,000` at `20,000,001 wei`, exactly `0.000000420000021 OKB`. The confirmed owner balance matched the transferred amount before any demonstration broadcast.

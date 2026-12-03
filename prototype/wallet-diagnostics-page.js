@@ -1,13 +1,52 @@
 (function installWalletDiagnosticsPage() {
   const diagnostics = window.OctoGateWalletDiagnostics;
-  const expectedChainId = 1952;
-  const expectedChainHex = '0x7a0';
-  const expectedRpc = 'https://testrpc.xlayer.tech/terigon';
+  let expectedChainId = null;
+  let expectedChainHex = null;
+  let expectedChainName = null;
+  let expectedRpc = null;
+  let expectedExplorer = null;
   const providers = [];
   const bound = new WeakSet();
   let selected;
   let accounts = [];
   const optionalDiagnosticTimeoutMs = 2000;
+
+  function renderExpectedNetwork() {
+    const text = expectedChainId === null
+      ? 'Expected network: unavailable until the application configuration loads.'
+      : `Expected network: ${expectedChainName} · chain ${expectedChainId} · ${expectedChainHex}`;
+    const node = document.querySelector('#diagnostic-network');
+    if (node) node.textContent = text;
+    const switchButton = document.querySelector('[data-diagnostic-action="switch"]');
+    if (switchButton) switchButton.textContent = expectedChainName ? `Switch to ${expectedChainName}` : 'Switch network';
+  }
+
+  async function loadApplicationNetwork() {
+    try {
+      const response = await fetch('/v1/config', { headers: { Accept: 'application/json' } });
+      if (!response.ok) throw new Error(`Configuration request returned ${response.status}.`);
+      const config = await response.json();
+      const chain = config?.chain;
+      if (!chain || !Number.isSafeInteger(Number(chain.id)) || Number(chain.id) < 0 || typeof chain.name !== 'string' || typeof chain.rpcUrl !== 'string') {
+        throw new Error('The application returned an invalid wallet network configuration.');
+      }
+      expectedChainId = Number(chain.id);
+      expectedChainHex = `0x${expectedChainId.toString(16)}`;
+      expectedChainName = chain.name;
+      expectedRpc = chain.rpcUrl;
+      expectedExplorer = typeof chain.explorerUrl === 'string' ? chain.explorerUrl : expectedExplorer;
+      diagnostics?.api('diagnostic-config', { status: 'loaded', chainId: expectedChainId, chainName: expectedChainName });
+    } catch (error) {
+      diagnostics?.api('diagnostic-config', { status: 'unavailable', error: diagnostics?.error(error) });
+    }
+    renderExpectedNetwork();
+  }
+
+  function requireApplicationNetwork() {
+    if (expectedChainId === null || !expectedChainHex || !expectedChainName || !expectedRpc) {
+      throw new Error('OctoGate network configuration is unavailable. Refresh and try again.');
+    }
+  }
 
   function escapeHtml(value) {
     return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
@@ -121,33 +160,41 @@
   }
 
   async function probe(candidate = candidateFor('selected')) {
+    await applicationNetworkReady;
+    requireApplicationNetwork();
     if (!candidate) { setStatus('No provider found'); return; }
     const chainId = await request(candidate, { method: 'eth_chainId' });
     const networkVersion = await optionalNetVersion(candidate);
     accounts = await request(candidate, { method: 'eth_accounts' });
     const chain = normalizeChainId(chainId);
     const networkText = networkVersion.error ? `unavailable (${networkVersion.error.code || 'error'}; optional)` : String(networkVersion.raw);
-    setStatus(chain === expectedChainId ? 'Provider reports X Layer testnet' : 'Provider reports a chain mismatch', `${providerKind(candidate)} · eth_chainId=${String(chainId)} (authoritative) · net_version=${networkText} · accounts=${accounts.length}`);
+    setStatus(chain === expectedChainId ? `Provider reports ${expectedChainName}` : 'Provider reports a chain mismatch', `${providerKind(candidate)} · eth_chainId=${String(chainId)} (authoritative) · net_version=${networkText} · accounts=${accounts.length}`);
   }
 
   async function requestAccounts(candidate = candidateFor('selected')) {
+    await applicationNetworkReady;
+    requireApplicationNetwork();
     if (!candidate) { setStatus('No provider found'); return; }
     accounts = await request(candidate, { method: 'eth_requestAccounts' });
     setStatus('Account request completed', `${providerKind(candidate)} · accounts=${accounts.length}; no signature requested`);
   }
 
   async function switchNetwork(candidate = candidateFor('selected')) {
+    await applicationNetworkReady;
+    requireApplicationNetwork();
     if (!candidate) { setStatus('No provider found'); return; }
     try {
       await request(candidate, { method: 'wallet_switchEthereumChain', params: [{ chainId: expectedChainHex }] });
     } catch (error) {
       if (error?.code !== 4902) throw error;
-      await request(candidate, { method: 'wallet_addEthereumChain', params: [{ chainId: expectedChainHex, chainName: 'X Layer testnet', nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 }, rpcUrls: [expectedRpc], blockExplorerUrls: ['https://www.okx.com/web3/explorer/xlayer-test'] }] });
+          await request(candidate, { method: 'wallet_addEthereumChain', params: [{ chainId: expectedChainHex, chainName: expectedChainName, nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 }, rpcUrls: [expectedRpc], blockExplorerUrls: [expectedExplorer] }] });
     }
     await probe(candidate);
   }
 
   async function signInProbe(candidate = candidateFor('selected')) {
+    await applicationNetworkReady;
+    requireApplicationNetwork();
     if (!candidate) { setStatus('No provider found'); return; }
     const identity = diagnostics.describeProvider(candidate.provider, candidate);
     diagnostics.api('sign-in-provider', { providerId: identity.providerId, source: identity.source, interface: providerKind(candidate), note: 'All sign-in RPC calls below use this exact provider object.' });
@@ -188,6 +235,8 @@
   });
   window.dispatchEvent(new Event('eip6963:requestProvider'));
   discover();
+  const applicationNetworkReady = loadApplicationNetwork();
+  renderExpectedNetwork();
   window.addEventListener('octogate:wallet-diagnostic', renderTrace);
   renderTrace();
 

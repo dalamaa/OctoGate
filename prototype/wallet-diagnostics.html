@@ -34,7 +34,7 @@
           <button class="button secondary" data-diagnostic-action="probe-eip6963">Probe EIP-6963 provider</button>
           <button class="button secondary" data-diagnostic-action="probe-native">Probe native OKX provider</button>
           <button class="button secondary" data-diagnostic-action="request-accounts">Request accounts</button>
-          <button class="button secondary" data-diagnostic-action="switch">Switch to X Layer testnet</button>
+          <button class="button secondary" data-diagnostic-action="switch">Switch network</button>
           <button class="button secondary" data-diagnostic-action="sign-in">Run explicit sign-in probe</button>
           <button class="button secondary" data-diagnostic-action="sign-in-eip6963">Sign in with EIP-6963</button>
           <button class="button secondary" data-diagnostic-action="sign-in-native">Sign in with native OKX</button>
@@ -46,7 +46,7 @@
         <article class="diagnostic-panel">
           <h2>Current result</h2>
           <p id="diagnostic-status" class="diagnostic-status">No provider request has been made.</p>
-          <p class="diagnostic-note">Expected network: X Layer testnet · chain 1952 · 0x7a0</p>
+          <p id="diagnostic-network" class="diagnostic-note">Expected network: loading application configuration…</p>
         </article>
         <article class="diagnostic-panel">
           <h2>Provider selection</h2>
@@ -59,7 +59,7 @@
         <pre id="diagnostic-trace" class="diagnostic-trace">No diagnostic events yet.</pre>
       </section>
     </main>
-    <script src="/prototype/wallet-diagnostics.js?diagnostic=4"></script>
-    <script src="/prototype/wallet-diagnostics-page.js?diagnostic=3"></script>
+    <script src="/prototype/wallet-diagnostics.js?diagnostic=5"></script>
+    <script src="/prototype/wallet-diagnostics-page.js?diagnostic=4"></script>
   </body>
 </html>

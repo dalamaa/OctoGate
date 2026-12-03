@@ -2,12 +2,12 @@
 
 This deployment targets the existing OVH VPS and keeps the API, PostgreSQL, and reconciliation worker inside one isolated Docker Compose project. Nginx is the only public entry point. PostgreSQL is never published to the host or Internet.
 
-The public instance is configured for X Layer testnet chain 1952 and the documented synthetic policy/router deployment. It must not be described as genuine TapeOut or mainnet activity. Mainnet deployment remains a separate, explicitly authorized operation covered by `MAINNET_RELEASE_RUNBOOK.md`.
+The current public instance is configured for the completed X Layer mainnet evidence environment, chain `196`, with genuine Breaker #17 and Uniswap V3 addresses. The API remains read-only for live transactions (`serverBroadcastEnabled=false`); no private key, keystore or executor signer is installed on the VPS. The local/testnet template in `deploy/.env.example` is explicitly synthetic and must not be copied into the production VPS environment.
 
 ## First deployment
 
 1. Install the repository at `/opt/octogate` from the verified `main` commit.
-2. Copy `deploy/.env.example` to `deploy/.env`, generate a long random alphanumeric `POSTGRES_PASSWORD`, and set `OCTOGATE_DATABASE_URL` to the same value. Keep the file mode `600`.
+2. Create `deploy/.env` from the owner-controlled production configuration, generate a long random alphanumeric `POSTGRES_PASSWORD`, and set `OCTOGATE_DATABASE_URL` to the same value. Use chain `196`, `https://rpc.xlayer.tech`, the confirmed mainnet factory/controller/router/WOKB/USDT0 addresses, and `OCTOGATE_SYNTHETIC_V2_ROUTER=false`. Do not copy the synthetic testnet values from `deploy/.env.example` into production. Keep the file mode `600`.
 3. Start and verify the isolated project:
 
    ```sh

@@ -111,14 +111,14 @@ The canonical exact narration, screen actions and evidence requirements are in [
 
 Perform this as one consolidated wallet session so every wallet prompt is intentional:
 
-1. Open `https://octogate.penipex.com` in the MetaMask profile, select MetaMask explicitly, authenticate once on X Layer testnet, and verify the navbar address.
+1. Open `https://octogate.penipex.com` in the MetaMask profile, select MetaMask explicitly, authenticate once on X Layer mainnet (chain `196`), and verify the navbar address.
 2. Reload and navigate between Portfolio, Robots, Controls, Activity and Developers. Verify the session restores without an account or signature prompt and no diagnostic overlay appears.
 3. If the wallet has no portfolio, choose Create portfolio and approve that single factory transaction. Verify the controller is rediscovered after confirmation and reload; never use another owner's controller or sample live data.
 4. Register three robots with distinct IDs, executors and names. Store each one-time credential outside screenshots and source control. Verify three distinct vault addresses.
 5. Fund only with faucet testnet assets, configure separate limits/assets, add a non-self-referencing conflict, and verify readbacks. Exercise pause/resume and confirm withdrawals remain available.
 6. Run Atlas, Nova and Orion with separate credentials. Verify permitted preparation, conflict/limit/asset rejection, unaffected-robot continuation and owner-scoped Activity updates. Any chain-1952 execution is synthetic policy/router evidence.
 7. Show the already revoked credentials/executors, retained historical activity, owner withdrawal receipts and zero final vault balances. Do not send another mainnet transaction without new explicit approval.
-8. Repeat OKX separately only to classify its warning. Do not suppress the warning or treat a displayed chain name as proof; record `eth_chainId`, provider identity and outcome through `/wallet-diagnostics` if needed.
+8. Repeat OKX separately on X Layer mainnet only to classify its warning. Do not suppress the warning or treat a displayed chain name as proof; record `eth_chainId=0xc4`/`196`, provider identity and outcome through `/wallet-diagnostics` if needed. The diagnostics page reads the deployed `/v1/config`; it must not be used to claim compatibility until the real extension flow succeeds.
 
 ## Submission decision
 
