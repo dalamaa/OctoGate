@@ -91,7 +91,7 @@ Automated wallet harnesses are not real extension acceptance. The public MetaMas
 
 ## 17. Public deployment and revision
 
-Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/dalamaa/OctoGate`. Customer-experience implementation commit `f4ad9b9` was pushed to GitHub `main` and deployed on the VPS after a checksum-backed PostgreSQL backup. The API and private PostgreSQL containers were healthy, server broadcasting was false, the PostgreSQL container/volume was not recreated, and the API rebuild preserved dashboard snapshot hash `deabb91691be94afed07edf3f4a6ea98340dc3c30995cec8e72dc8762cbc225d`. Public Playwright passed at 1440×900 and 390×844 with exact viewport-width scroll dimensions. A final cache-busting/documentation commit follows this implementation revision.
+Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/dalamaa/OctoGate`. Customer-experience commit `f4ad9b9` and dependency/runtime release commit `c04fc06` were pushed to GitHub `main` and deployed on the VPS after the existing checksum-backed PostgreSQL backup. The API is healthy on Node `v22.23.5`; private PostgreSQL remained healthy and was not recreated; server broadcasting is false; and the persisted sandbox snapshot hash remained `d83bad0dd769f56ccc33c0a179944241a7e829a848527c9365a0aae0a31861d4`. Public Playwright passed at 1440×900 and 390×844 with exact viewport-width scroll dimensions, the finalized customer copy and the correct public developer API origin.
 
 ## 18. Remaining blockers
 

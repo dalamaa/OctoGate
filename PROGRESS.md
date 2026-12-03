@@ -13,7 +13,7 @@ Date: 2026-12-03
 
 ### Next action
 
-Deploy this non-financial dependency/copy release, confirm the public revision and production health, and preserve the existing database snapshot. Mainnet deployment, funding, swaps and submission remain authorization-gated.
+Release deployed: production application image commit `c04fc06` is healthy on Node `v22.23.5`; the container build reported zero known npm vulnerabilities. PostgreSQL remained healthy and was not recreated, broadcasting remained disabled, and the persisted sandbox snapshot hash stayed `d83bad0dd769f56ccc33c0a179944241a7e829a848527c9365a0aae0a31861d4`. Public desktop/mobile Playwright passed with no horizontal overflow. Mainnet deployment, funding, swaps and submission remain authorization-gated.
 
 ## Final customer experience and mainnet demonstration preparation (2026-12-03)
 
