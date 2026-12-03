@@ -85,6 +85,7 @@ OctoGate can create legitimate X Layer gas use, DEX volume and developer/user on
 - PostgreSQL smoke: not rerun on this Mac because no database URL is configured and Docker is not running; the persistence code was unchanged and prior isolated/local and VPS evidence remains documented.
 - Read-only preflight: completed and correctly failed on factory reference mismatch plus absent OctoGate mainnet factory.
 - Interrupted dependency investigation completed: `viem@2.58.8` brought production transitive `ws@8.21.0`, affected by `GHSA-37g9-w4hg-h9qr` (memory-exhaustion denial of service through queued WebSocket pong frames). OctoGate uses Viem HTTP transports and does not expose a `ws` server, so that path was not reachable in the deployed configuration, but the vulnerable package was still shipped. A compatible override now resolves `ws@8.23.1`; the installed graph and lockfile agree and `npm audit --omit=dev` reports zero known advisories. This does not establish that OctoGate is vulnerability-free.
+- The production image now uses Node 22, matching the resolved cookie dependency's declared engine instead of retaining the previous Node 20 engine warning.
 
 Automated wallet harnesses are not real extension acceptance. The public MetaMask flow and owner actions still require one final manual pass.
 
