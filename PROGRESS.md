@@ -2,6 +2,18 @@
 
 Date: 2026-12-03
 
+## Interrupted release completion and dependency remediation (2026-12-03)
+
+- Completed the interrupted production dependency review. `npm audit --omit=dev` identified the single underlying advisory `GHSA-37g9-w4hg-h9qr` twice in the dependency summary: directly against transitive production package `ws@8.21.0` and through direct production dependency `viem@2.58.8`. The path was `OctoGate -> viem -> ws`.
+- The advisory concerns memory exhaustion from automatically queued WebSocket pong frames. OctoGate's application-created Viem clients use the HTTP transport and the deployed Fastify service does not expose a `ws` WebSocket server, so the vulnerable path was not reachable through the current production configuration. The package was nevertheless present in the production runtime.
+- Added a narrow npm override to `ws@8.23.1`, the patched compatible 8.x release. The lockfile and installed graph now resolve `ws@8.23.1`; a fresh production-only audit reports zero known advisories. No force fix, Viem downgrade or major dependency change was used.
+- Re-ran the affected regression boundary against the patched package: typecheck, build, security, wallet authentication, multi-wallet/session restoration, three standalone robot integrations and desktop/mobile Playwright passed. These tests do not prove the application is vulnerability-free.
+- Aligned the supporting customer promise to “Explore freely. Automate confidently. Stay in control.” in the product source, public application and repository instructions, with a browser regression assertion. The approved visual identity and product scope were unchanged.
+
+### Next action
+
+Deploy this non-financial dependency/copy release, confirm the public revision and production health, and preserve the existing database snapshot. Mainnet deployment, funding, swaps and submission remain authorization-gated.
+
 ## Final customer experience and mainnet demonstration preparation (2026-12-03)
 
 - Repositioned the public product around “More strategies. More freedom. One platform.” while preserving the approved visual system and capability boundaries. Added the supporting message, simple-control UX philosophy and the existing developer promise consistently across the application and product/commercial/submission documentation.

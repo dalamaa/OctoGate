@@ -4,7 +4,7 @@
 
 OctoGate is a unified operating platform for independent automated trading strategies on X Layer. Bring compatible robots from different developers into one portfolio, experiment with different approaches, coordinate how they operate, and manage their independent capital and activity in one place.
 
-**Bring your robots. Let them do their thing. You stay in control.**
+**Explore freely. Automate confidently. Stay in control.**
 
 For robot developers: **Build the strategy. We'll handle the infrastructure.** Your process keeps its strategy logic and signer. OctoGate provides scoped authorization, isolated custody, transaction preparation and reconciliation. It is not a trading bot, AI agent platform or strategy marketplace, and robots do not need to be AI-powered.
 

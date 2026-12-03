@@ -5,7 +5,7 @@
 OctoGate is execution and trade-management infrastructure for independent trading robots on X Layer.
 
 - Product promise: **More strategies. More freedom. One platform.**
-- Supporting message: **Bring your robots. Let them do their thing. You stay in control.**
+- Supporting message: **Explore freely. Automate confidently. Stay in control.**
 - UX philosophy: **Sophisticated control. Simple experience.**
 - Developer promise: **Build the strategy. We'll handle the infrastructure.**
 - OctoGate is not an AI trading robot, strategy generator, market-prediction product, or strategy marketplace.

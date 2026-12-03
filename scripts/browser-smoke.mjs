@@ -91,6 +91,7 @@ async function run() {
       assert(landing.sidebar === "none" && landing.topbar === "none", "Public landing page still exposes application chrome.");
       assert(await page.locator(".public-header").count() === 1, "Public navigation header is missing.");
       assert((await page.locator(".hero h1").innerText()).replace(/\s+/g, " ") === "More strategies. More freedom. One platform.", "Customer-first product promise is missing.");
+      assert((await page.locator(".landing-footnote strong").innerText()) === "Explore freely. Automate confidently. Stay in control.", "Supporting customer promise is missing.");
       assert(await page.locator('#wallet-diagnostic-root, .wallet-diagnostic-panel').count() === 0, 'Wallet diagnostics leaked into the public application.');
       assert(await page.evaluate(() => localStorage.getItem('octogate.walletDiagnostics.enabled')) === null, 'Legacy diagnostic preference was not cleared on a normal route.');
 

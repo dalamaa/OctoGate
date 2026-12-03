@@ -26,6 +26,7 @@ async function inspectViewport(browser, viewport) {
     assert(landing.sidebar === "none" && landing.topbar === "none", "Public landing exposes application chrome.");
     assert(landing.publicHeader === 1, "Public navigation header is missing.");
     assert(landing.bodyText.includes("More strategies.\nMore freedom.\nOne platform."), "Customer-first product promise is missing.");
+    assert(landing.bodyText.includes("Explore freely. Automate confidently. Stay in control."), "Supporting customer promise is missing.");
     assert(!/MVP API|production PostgreSQL|No fabricated chart/i.test(landing.bodyText), "Engineering copy leaked into landing UI.");
 
     const developerNav = page.locator('.public-header [data-route="developers"]');

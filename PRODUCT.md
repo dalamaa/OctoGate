@@ -6,7 +6,7 @@ Give traders the freedom to explore more automated strategies without multiplyin
 
 **More strategies. More freedom. One platform.**
 
-Supporting message: **Bring your robots. Let them do their thing. You stay in control.**
+Supporting message: **Explore freely. Automate confidently. Stay in control.**
 
 UX philosophy: **Sophisticated control. Simple experience.**
 
