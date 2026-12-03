@@ -37,15 +37,15 @@ Starter is proposed as a free tier for essential controls, a unified dashboard, 
 
 ## TapeOut and X Layer evidence
 
-OctoGate reuses genuine existing TapeOut OrderGuard Breaker #17 in the disposable X Layer mainnet fork. `RobotVault` calls the processor's `step` method; the result gates the narrow Uniswap V3 swap path. OctoGate independently enforces custody and financial restrictions. No new container or circuit registration is required for direct circuit evaluation, and none was purchased.
+OctoGate reuses genuine existing TapeOut OrderGuard Breaker #17 on X Layer mainnet. `RobotVault` calls the processor's `step` method; the result gates the narrow Uniswap V3 swap path. Three allowed swaps and one denied conflict receipt are recorded in [MAINNET_DEMONSTRATION_EVIDENCE.md](MAINNET_DEMONSTRATION_EVIDENCE.md). OctoGate independently enforces custody and financial restrictions. No new container or circuit registration was required or purchased.
 
 | Dependency | Address / identifier | Evidence boundary |
 |---|---|---|
 | TapeOut factory | `0x1f09DAeFA827f02CBb40967cc91b259763760761` | Existing X Layer mainnet deployment; currently unsealed and disclosed in [TAPEOUT_TRUST_DECISION.md](TAPEOUT_TRUST_DECISION.md). |
-| Breaker processor | `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355` | Genuine processor used by the disposable fork. |
-| Breaker circuit | `17` | All 32 input/state vectors exercised by the fork suite. |
-| Uniswap V3 factory | `0x4B2ab38DBF28D31D467aA8993f6c2585981D6804` | Genuine X Layer mainnet infrastructure used in the fork. |
-| Uniswap SwapRouter02 | `0x4f0C28f5926AFDA16bf2506D5D9e57Ea190f9bcA` | Genuine router used in the fork. |
+| Breaker processor | `0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355` | Genuine processor used by the live vaults and denial trace. |
+| Breaker circuit | `17` | All vectors pass; live allow and conflict-deny paths are evidenced. |
+| Uniswap V3 factory | `0x4B2ab38DBF28D31D467aA8993f6c2585981D6804` | Genuine X Layer mainnet infrastructure. |
+| Uniswap SwapRouter02 | `0x4f0C28f5926AFDA16bf2506D5D9e57Ea190f9bcA` | Genuine router used by three confirmed proof swaps. |
 | WOKB / USDT0 pool | `0xe3BE6A0137f1b0602Fc1a4841686f43B340a5082` | Genuine pool dependency; quote and liquidity must be refreshed before any future approval. |
 
 The chain-1952 public deployment is intentionally synthetic. Its OctoGate factory is `0xdD11F20FB64eeC92A8dEE743eB375Ff46376C177`, controller `0x1ed8143163e55DF322265C53d0b77f29F39FCD18`, and three vaults are `0x62002210aab032CBB7ffdd9BA55c6d37AC32F77F`, `0x1fed775F5f9a04209Df7461690DcEc76fb55266E`, and `0x0640C6FE6eF4B58dAb553FbFB9C502DA2219D95E`. The policy/router there are test doubles and must not be presented as Breaker #17 or genuine Uniswap.
@@ -56,24 +56,24 @@ The chain-1952 public deployment is intentionally synthetic. Its OctoGate factor
 - Normal application routes contain no floating wallet diagnostic overlay, even with a legacy diagnostic preference or query string. The isolated troubleshooting surface is `/wallet-diagnostics`.
 - Public Playwright smoke: `npm run test:browser:public`, passed at 1440×900 and 390×844; no wallet or blockchain write.
 - Local browser smoke: `npm run test:browser`, passed landing, sandbox registration/funding/order/activity, controls, modal focus/Escape and responsive overflow.
-- Standalone robot integration: `npm run test:robots`, passed Atlas momentum, Nova mean-reversion and Orion periodic-buy through three independent API credentials in prepare-only mode; no keys or chain writes.
+- Standalone robot integration: `npm run test:robots` passed; Atlas momentum, Nova mean-reversion and Orion periodic-buy also ran independently against production with separate credentials, signers, hashes and receipts.
 - Contract suite: `npm run test:contracts`, 18 passed, including direct-call self-conflict rejection.
 - Fork suite: `npm run test:fork`, 5 passed, including live Breaker #17 vectors, genuine Uniswap V3 execution and conflict rejection.
 - Application security, sandbox, wallet-auth and PostgreSQL persistence smokes passed. PostgreSQL coverage includes owner-scoped activity isolation, concurrent updates, restart recovery, durable receipt/fill metadata and post-receipt balances.
 - Known synthetic testnet receipt: `0x869ffe9ce0ce2c3a0acc771a5b77f521bc6aafe4e77fcb58cefadd012cfb5540`, confirmed on chain 1952 for an owner-offline executor flow. It is synthetic policy/router evidence, not genuine TapeOut trading.
-- No mainnet transaction hash is claimed. At block `77,512,523`, the direct Breaker processor/beacon pins matched TAP-21 and the beacon owner was zero, but the current factory implementation differed from TAP-21 and no OctoGate mainnet factory was configured. The preflight therefore failed closed.
+- Mainnet evidence includes factory/controller/vault deployment, three confirmed fills, Nova's genuine reverted conflict, revocations and withdrawals. Final preflight at block `77,525,175` passed the owner-accepted trust gate with the unsealed-factory warning; the factory implementation still differs from TAP-21 and remains explicitly disclosed.
 
 ## Security and limitations disclosure
 
-The server does not store owner keys, robot executor keys, seed phrases or raw live credentials, and it never broadcasts. Robot credentials are scoped and hash-persisted. Owner-only withdrawal, executor scope, allowlists, limits, deadlines, slippage, duplicate protection, pause/exit behavior and the independent conflict guard are implemented and tested. The product is not audited or production-grade. MetaMask authentication was manually observed, but owner-signed portfolio and funding transactions still require explicit user approval; OKX's persistent network warning remains unresolved.
+The server does not store owner keys, robot executor keys, seed phrases or raw live credentials, and it never broadcasts. Robot credentials are scoped and hash-persisted. Owner-only withdrawal, executor scope, allowlists, limits, deadlines, slippage, duplicate protection, pause/exit behavior and the independent conflict guard are implemented and tested. The product is not audited or production-grade. MetaMask authentication was manually observed; any new owner transaction still requires explicit approval, and OKX's persistent network warning remains unresolved.
 
 ## Current three-robot evidence
 
 | Robot | Reference strategy | Credential/executor boundary | Evidence |
 |---|---|---|---|
-| Atlas | Momentum | Independent credential and configured executor | Prepare-only standalone process passed; isolated vault behavior is covered by contract/fork tests. |
-| Nova | Mean reversion | Independent credential and configured executor | Prepare-only standalone process passed; conflict rejection is covered by policy and independent controller checks. |
-| Orion | Periodic buy | Independent credential and configured executor | Prepare-only standalone process passed; pause/exit and unaffected-robot behavior are covered by contract tests. |
+| Atlas | Momentum | Independent credential and configured executor | Confirmed mainnet fill `0x783d…99e9`; credential/executor later revoked. |
+| Nova | Mean reversion | Independent credential and configured executor | Conflict receipt `0xedaf…55f0`; later confirmed fill `0x2a78…d4da`; credential/executor later revoked. |
+| Orion | Periodic buy | Independent credential and configured executor | Confirmed mainnet fill `0x73d8…72e8`; credential/executor later revoked. |
 
 The historical chain-1952 owner-offline receipt used the earlier development labels Northstar/Kestrel/Meridian. It proves executor broadcast and reconciliation against synthetic policy/router components; it must not be relabelled as a genuine TapeOut or Uniswap trade.
 
@@ -87,7 +87,7 @@ The historical chain-1952 owner-offline receipt used the earlier development lab
 - **X Layer value:** The product can bring legitimate automated execution, recurring gas use, DEX activity and robot developers to X Layer without creating artificial volume.
 - **Business model:** Proposed freemium subscriptions around scale and operational convenience. Core safety and recovery remain free. No customers, revenue or final price are claimed.
 - **Acquisition and retention:** Open-source robot examples and accurate developer documentation enable developer-led distribution. Owners return to monitor several robots, change allocations and controls, review activity and try new compatible strategies.
-- **Current evidence:** Public HTTPS application, three standalone robot examples, wallet authentication, persistent PostgreSQL lifecycle records, synthetic chain-1952 owner-offline receipt, and genuine TapeOut/Uniswap mainnet-fork proof. Genuine mainnet receipts are pending explicit security and funding authorization.
+- **Current evidence:** Public HTTPS application, three standalone robot processes, wallet authentication, persistent PostgreSQL lifecycle records, genuine TapeOut/Uniswap mainnet receipts, a genuine circuit denial, owner revocations and withdrawals. Synthetic chain-1952 evidence remains separately labelled.
 - **Repository:** `https://github.com/dalamaa/OctoGate`
 - **Application:** `https://octogate.penipex.com`
 
@@ -117,7 +117,7 @@ Perform this as one consolidated wallet session so every wallet prompt is intent
 4. Register three robots with distinct IDs, executors and names. Store each one-time credential outside screenshots and source control. Verify three distinct vault addresses.
 5. Fund only with faucet testnet assets, configure separate limits/assets, add a non-self-referencing conflict, and verify readbacks. Exercise pause/resume and confirm withdrawals remain available.
 6. Run Atlas, Nova and Orion with separate credentials. Verify permitted preparation, conflict/limit/asset rejection, unaffected-robot continuation and owner-scoped Activity updates. Any chain-1952 execution is synthetic policy/router evidence.
-7. Revoke one credential, restart/reload, verify it is rejected, then perform owner-authorized withdrawals and compare receipts/balances. Do not approve a mainnet switch or transaction.
+7. Show the already revoked credentials/executors, retained historical activity, owner withdrawal receipts and zero final vault balances. Do not send another mainnet transaction without new explicit approval.
 8. Repeat OKX separately only to classify its warning. Do not suppress the warning or treat a displayed chain name as proof; record `eth_chainId`, provider identity and outcome through `/wallet-diagnostics` if needed.
 
 ## Submission decision

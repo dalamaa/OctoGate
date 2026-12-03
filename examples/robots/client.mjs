@@ -1,4 +1,4 @@
-import { createWalletClient, http } from "viem";
+import { createPublicClient, createWalletClient, http } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 
 function required(name) {
@@ -60,11 +60,13 @@ export async function runRobot({ name, strategy = "reference", decision = null, 
     data: transaction.data,
     value: BigInt(transaction.value),
   });
+  const publicClient = createPublicClient({ chain, transport: http(config.chain.rpcUrl) });
+  const receipt = await publicClient.waitForTransactionReceipt({ hash, confirmations: 1, timeout: 120_000 });
   const attached = await request(`/v1/live/orders/${prepared.id}/transaction`, {
     method: "POST",
     headers: { Authorization: `Bearer ${credential}`, "Content-Type": "application/json" },
     body: JSON.stringify({ hash }),
   });
-  console.log(JSON.stringify({ name, strategy, decision, mode: "broadcast", simulated: false, broadcasted: true, orderId: prepared.id, transactionHash: hash, status: attached.status }, null, 2));
+  console.log(JSON.stringify({ name, strategy, decision, mode: "broadcast", simulated: false, broadcasted: true, orderId: prepared.id, transactionHash: hash, receiptStatus: receipt.status, status: attached.status }, null, 2));
   return attached;
 }

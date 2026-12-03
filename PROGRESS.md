@@ -2,7 +2,7 @@
 
 Date: 2026-12-03
 
-## Authorized bounded mainnet demonstration — execution in progress (2026-12-03)
+## Authorized bounded mainnet demonstration — completed (2026-12-03)
 
 - Funding transaction `0x2c2c1b7db1c97ecdfb7442675a9029b105ad208c0a561d12bb82bbd5964c8987` was confirmed successfully on X Layer mainnet chain `196`. It transferred exactly `0.000587006279850313 OKB` from `0x414d…9c29` to the permanent owner `0x4C5e…cD72`; gas was `21,000` at `20,000,001 wei`, exactly `0.000000420000021 OKB`. The confirmed owner balance matched the transferred amount before any demonstration broadcast.
 - Immediately after funding, all four macOS Keychain entries, permanent primary keystores and encrypted backup keystores remained accessible. Every primary and backup derived its recorded public address and passed a fresh offline sign/verify. Directories remained `0700` and files `0600`. No credential was emitted or committed.
@@ -20,10 +20,16 @@ Date: 2026-12-03
 - Fresh preflight at block `77,522,718` passed every required chain, processor, beacon, implementation, Breaker-vector, DEX-liquidity, quote and deployed-OctoGate check. The only warning is the explicitly accepted unsealed TapeOut factory. The five-test current-block fork suite passed again with lifecycle gas `15,925,933`.
 - All four Keychain items, permanent primary keystores and encrypted backup keystores were re-opened. Every primary and backup derived the expected address and passed offline sign/verify; backup checksums and restrictive permissions passed. No secret was printed, committed or uploaded.
 - A fresh PostgreSQL backup `/var/backups/octogate/octogate-postgres-20261203T101047Z.dump` was created on the VPS and its SHA-256 checksum passed before the public network switch. PostgreSQL remains private and server broadcasting remains disabled.
+- The public application was switched to chain `196` at commit `e06e263`. Its factory, controller, router, WOKB and USDT0 configuration exactly match the confirmed deployment; the synthetic V2 route is off; server broadcasting is false; PostgreSQL was preserved; public desktop/mobile Playwright passed.
+- Three separate external robot processes completed the proof while no owner browser was involved. Atlas succeeded in transaction `0x783d16ac749354863d1c4629109d03e62c65717fd83dff96d9ca5ffe5f4499e9` for `4,040` USDT0 base units. Orion independently succeeded in `0x73d88e0163f66da5dd2a9ddae19aebae5f3b412e35adf8f2d3e098e4209a72e8` for `4,044`. After the owner made Atlas inactive in `0xb51909d4e6a76af6d7cb7d7fc48198c2c3f546fa742fab9d69e1ee22feb10b94`, Nova succeeded in `0x2a78e2ac2dd0088cdc11fd32b5aef2a8466b65cd9de1381cc381dc55fab8d4da` for `4,046`.
+- Nova's active-conflict transaction `0xedafd8c929370c91b0db83aa628d86ed3f616a4dc28f34efc9c024f21b2e55f0` genuinely reverted on mainnet with gas `121,507`, no fill and unchanged balances. Previous-block replay of that exact hash shows the real processor call `step(17, 0x00, 0x0c)`, the pinned beacon implementation, returned state/output `0x01/0x00`, `PolicyDenied()`, and no router call. This is TapeOut evidence, not an API rejection.
+- Production reconciliation retained four owner-scoped activity records: three confirmed fills and one failed receipt. A discovered robot-client race was fixed by waiting for the receipt before attaching a hash; the standalone robot regression passed.
+- Cleanup is complete. All three on-chain executors and all three scoped API credentials are revoked. The owner withdrew `12,130` USDT0 base units total. Every vault is empty, every executor wallet is empty, and residual executor OKB was returned to the owner. The final owner balance is `0.000120805604040280 OKB`, `0 WOKB` and `12,130` USDT0 base units.
+- Exact non-refundable gas, including the manual funding-transfer fee, was `0.000316620675831033 OKB`. The complete funded footprint including that fee was `0.000587426279871313 OKB`, leaving `0.000012573720128687 OKB` below the hard ceiling. Full hashes, explorer links, costs and evidence boundaries are in [MAINNET_DEMONSTRATION_EVIDENCE.md](MAINNET_DEMONSTRATION_EVIDENCE.md).
 
 ### Blocker and next action
 
-Finish the verified Compose address plumbing, switch the preserved public deployment to chain `196`, verify wallet/authentication and portfolio hydration, then create scoped API credentials and execute the already authorized Atlas/Nova/Orion proof sequence. Recheck quotes, pending nonces and remaining cleanup reserves before every write. Do not repeat setup transactions or exceed the fixed funded amount. An encrypted off-device keystore copy still requires the owner's manual custody action.
+The authorized blockchain lifecycle is complete; do not send another mainnet transaction without new explicit approval. Finish the evidence commit/deployment, restart-persistence check and final customer-led browser acceptance. An encrypted off-device keystore copy still requires the owner's manual custody action. Video recording, entrant fields and competition submission remain manual and separately approval-gated.
 
 ## Interrupted release completion and dependency remediation (2026-12-03)
 
