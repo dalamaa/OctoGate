@@ -110,6 +110,16 @@ async function run() {
       await page.locator("#sandbox-robot-form input[name=initialCapital]").fill("0");
       await page.getByRole("button", { name: "Register robot", exact: true }).last().click();
       await page.locator("#sandbox-robot-form").waitFor({ state: "detached" });
+      await page.locator('.robot-card', { hasText: 'Browser Robot' }).locator('[data-action="edit-robot-identity"]').click();
+      await page.locator('#identity-name').fill('My browser strategy');
+      await page.locator('#identity-description').fill('Customer-defined strategy');
+      await page.locator('#identity-tags').fill('experimental, spot');
+      await page.locator('#identity-avatar').selectOption('3');
+      await page.locator('[data-action="save-robot-identity"]').click();
+      assert((await page.locator('.robot-card', { hasText: 'My browser strategy' }).count()) === 1, 'Robot display identity was not applied.');
+      await page.reload({ waitUntil: 'networkidle' });
+      await openSandbox(page);
+      assert((await page.locator('.robot-card', { hasText: 'My browser strategy' }).count()) === 1, 'Robot display identity did not persist in this browser after reload.');
 
       await page.locator('[data-action="deposit-funds"]').first().click();
       await page.locator("#sandbox-funds-form").waitFor();
@@ -169,7 +179,7 @@ async function run() {
       const publicDemoWrites = [];
       publicDemo.on('request', request => { if (request.method() !== 'GET' && request.method() !== 'HEAD') publicDemoWrites.push(`${request.method()} ${request.url()}`); });
       await publicDemo.goto(`${baseUrl}/demo`, { waitUntil: 'networkidle' });
-      await publicDemo.getByRole('heading', { name: 'Alex’s illustrative portfolio' }).waitFor();
+      await publicDemo.getByRole('heading', { name: 'Explore freely' }).waitFor();
       assert((await publicDemo.locator('#demo-robots .showcase-card').count()) === 3, 'Shareable demo did not load three independent robots.');
       await assertNoHorizontalOverflow(publicDemo, 'interactive demo desktop');
       await publicDemo.locator('#order-form button[type="submit"]').click();
@@ -183,8 +193,23 @@ async function run() {
       await publicDemo.getByText('Nova allowed in this simulated decision.').waitFor();
       await publicDemo.locator('#capital-form button[value="allocate"]').click();
       assert((await publicDemo.locator('#demo-activity li').count()) >= 4, 'Demo capital and order decisions were not recorded together.');
+      await publicDemo.locator('#lab-preset').selectOption('0');
+      await publicDemo.locator('#add-preset').click();
+      await publicDemo.locator('#conditions-form [name="day"]').selectOption('Monday');
+      await publicDemo.locator('#conditions-form button[type="submit"]').click();
+      assert((await publicDemo.locator('#lab-outcomes').innerText()).includes('Calendar control'), 'Monday rule did not affect Atlas.');
+      await publicDemo.locator('#lab-rule-form [name="name"]').fill('Self reference');
+      await publicDemo.locator('#lab-targets').selectOption('atlas');
+      await publicDemo.locator('.condition-type').first().selectOption('active');
+      await publicDemo.locator('.condition-value').first().selectOption('atlas');
+      await publicDemo.locator('#lab-rule-form button[type="submit"]').click();
+      assert((await publicDemo.locator('#demo-message').innerText()).includes('cannot depend on its own active state'), 'Self-referencing browser rule was not rejected.');
+      await publicDemo.locator('#add-robot-form [name="name"]').fill('Fourth strategy');
+      await publicDemo.locator('#add-robot-form button[type="submit"]').click();
+      assert((await publicDemo.locator('#demo-robots .showcase-card').count()) === 4, 'Customer-defined robot was not created.');
       await publicDemo.reload({ waitUntil: 'networkidle' });
       assert((await publicDemo.locator('#demo-activity li').count()) >= 4, 'Visitor-local demo state did not persist through reload.');
+      assert((await publicDemo.locator('#demo-robots .showcase-card').count()) === 4, 'Customer-defined robot identity did not persist through reload.');
       const otherVisitor = await browser.newContext({ viewport: { width: 390, height: 844 } });
       const otherVisitorPage = await otherVisitor.newPage();
       await otherVisitorPage.goto(`${baseUrl}/demo`, { waitUntil: 'networkidle' });
@@ -193,6 +218,7 @@ async function run() {
       await otherVisitor.close();
       await publicDemo.locator('#reset-demo').click();
       assert((await publicDemo.locator('#demo-activity li').count()) === 1, 'Reset did not clear visitor-local demo activity.');
+      assert((await publicDemo.locator('#demo-robots .showcase-card').count()) === 3, 'Reset did not restore Alex’s three starting robots.');
       assert(publicDemoWrites.length === 0, `Public interactive demo made a write request: ${publicDemoWrites.join(', ')}`);
       await publicDemo.goto(`${baseUrl}/evidence`, { waitUntil: 'networkidle' });
       await publicDemo.getByRole('heading', { name: 'What happened on mainnet' }).waitFor();
@@ -230,7 +256,7 @@ async function run() {
       assert(mobileDialog.modals === 1, "Mobile control modal did not open.");
       await mobilePage.keyboard.press("Escape");
       await mobilePage.goto(`${baseUrl}/demo`, { waitUntil: 'networkidle' });
-      await mobilePage.getByRole('heading', { name: 'Three independent robots' }).waitFor();
+      await mobilePage.locator('#demo-robots-title').waitFor();
       await assertNoHorizontalOverflow(mobilePage, 'interactive demo mobile');
       await mobilePage.goto(`${baseUrl}/evidence`, { waitUntil: 'networkidle' });
       await mobilePage.getByRole('heading', { name: 'What happened on mainnet' }).waitFor();

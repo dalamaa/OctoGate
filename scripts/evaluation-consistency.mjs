@@ -13,7 +13,7 @@ assert.equal(data.mainnetProof.tapeOutCircuitId, 17);
 assert.equal(data.competition.submitted, false);
 assert.equal(data.architecture.serverBroadcastsTransactions, false);
 assert.equal(data.verification.evidenceBaselineRevision, "ce440a4");
-assert.equal(data.verification.releaseRevision, "evaluation-2026-12-05");
+assert.equal(data.verification.releaseRevision, "product-controls-2026-12-05");
 for (const [name, address] of Object.entries(data.mainnetProof.contracts)) {
   assert.match(address, /^0x[0-9a-fA-F]{40}$/, `${name} address malformed`);
   assert(ledger.toLowerCase().includes(address.toLowerCase()), `${name} missing from evidence ledger`);

@@ -27,6 +27,40 @@
 .showcase-form .inline-check { display: flex; align-items: center; gap: 10px; }
 .showcase-form .inline-check input { width: 18px; min-height: 18px; }
 .showcase-form .button-row { margin-top: 4px; }
+.showcase-form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; align-items: start; }
+.showcase-form-row > * { min-width: 0; }
+.showcase-form select[multiple] { min-height: 110px; }
+.showcase-steps { display: grid; gap: 8px; margin-top: 12px; }
+.showcase-step { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+.showcase-step h3 { margin: 0; font-size: 16px; }
+.showcase-step p { margin: 3px 0 0; color: var(--muted); }
+.step-number { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); font-weight: 700; }
+.showcase-identity { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.showcase-identity p { margin: 0; }
+.showcase-avatar { flex: 0 0 auto; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: #e4e8ee; color: #344054; font-weight: 700; letter-spacing: .03em; }
+.showcase-avatar.avatar-2 { background: #ede7f7; color: #614995; }
+.showcase-avatar.avatar-3 { background: #ddf1ec; color: #20685e; }
+.showcase-avatar.avatar-4 { background: #fff0d8; color: #805c1a; }
+.showcase-avatar.avatar-5 { background: #ffe8e4; color: #9b493e; }
+.showcase-rule-list { display: grid; gap: 8px; margin: 10px 0; }
+.showcase-rule { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.showcase-rule p { margin: 4px 0 0; }
+.showcase-condition-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 8px; align-items: end; }
+.showcase-condition-row > * { min-width: 0; }
+.showcase-lab-robot { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.showcase-lab-robot legend { font-weight: 650; }
+.showcase-lab-robot label + label { margin-top: 8px; }
+#rule-lab > .showcase-columns { display: flex; flex-direction: column-reverse; gap: 14px; }
+#rule-lab > .showcase-columns > div > .showcase-form { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; }
+#rule-lab > .showcase-columns > div > .showcase-form label { flex: 1 1 260px; }
+#rule-lab > .showcase-columns > div > .showcase-form button { flex: 0 1 auto; }
+#rule-lab > .showcase-columns > div > h3 { margin: 0 0 7px; }
+#rule-lab > .showcase-columns > div > p { margin: 6px 0; }
+.showcase-action { border-left: 3px solid var(--amber); padding-left: 8px; }
+.showcase-dialog { width: min(440px, calc(100% - 24px)); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); padding: 24px; }
+.showcase-dialog::backdrop { background: rgba(19, 28, 41, .55); }
+.showcase-dialog h2 { margin-top: 0; }
+.showcase .button.danger { background: var(--coral); color: white; }
 .showcase-grid .button-row { margin-top: 14px; }
 .showcase-results { margin-top: 14px; }
 .showcase-results li { margin: 9px 0; overflow-wrap: anywhere; }
@@ -48,3 +82,4 @@
 .evaluation-table tbody th { font-weight: 650; }
 @media (max-width: 780px) { .showcase-grid { grid-template-columns: 1fr; } .showcase-columns { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .showcase { width: min(100% - 24px, 1140px); } .showcase .public-header { align-items: flex-start; } .showcase-nav { width: 100%; } .showcase-nav .button { flex: 1 1 auto; } .showcase-banner button { margin-left: 0; } }
+@media (max-width: 600px) { .showcase-step { grid-template-columns: 32px minmax(0, 1fr); } .showcase-step button { grid-column: 2; justify-self: start; } .showcase-condition-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .showcase-condition-row button { grid-column: 2; justify-self: end; } }

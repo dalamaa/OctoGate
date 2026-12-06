@@ -2,6 +2,12 @@
 
 Updated: 2026-12-05
 
+## Conditional-control customer experience — verification boundary
+
+The guided $6,000 Alex demo and free exploration now let visitors add a robot, choose a non-risk-classifying avatar/description/tags, allocate/recover simulated capital, test per-robot amount/asset/entry controls and inspect decisions. A separate browser-only laboratory supports six starting rules, customer-created multi-condition AND/OR rules, multiple robot targets, edit/enable/disable/remove, simulated condition changes, stale-data fail-closed results and close **requests**. Local pure-rule tests and desktop/mobile Playwright passed; public deployment acceptance must still be recorded after release. Its rules are not live on-chain financial controls.
+
+Acceptance test: open `/demo` in one browser context, exercise the 12-step journey, add a fourth robot and a Monday rule, change the day and observe different named outcomes, cross BTC from above to below a threshold and observe a request without any fill claim, reload, then reset. Open an independent browser context and verify no shared demo state or API write. For authenticated wallet mode, confirm identity display preferences remain scoped to that wallet/browser and never alter contract IDs or balances. A real-wallet end-to-end retest remains manual; do not infer it from the synthetic browser harness.
+
 ## Final public walkthrough status
 
 The separate `/demo` page is a visitor-isolated, browser-local Alex walkthrough: virtual allocations, per-robot controls, Nova/Atlas coordination, Orion's independent decision, activity, refresh persistence and reset. It sends no OctoGate API or blockchain writes. The separate `/evidence` page indexes historical chain-196 receipts and labels the previous-block TapeOut replay, revoked credentials, zero final vault balances and unaudited/unsealed trust assumptions. Local and public Playwright desktop/mobile checks passed after release commit `5a3c5ec` was deployed; the public check verified no OctoGate API write, responsive layout, Nova rejection, Orion independence, reload persistence and receipt/replay labels. These pages make the customer story accessible without claiming that current robot vaults remain funded. Real OKX authentication/refresh/logout and final owner browser acceptance remain manual.

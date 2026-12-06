@@ -1,43 +1,57 @@
+import { CONDITION_TYPES, decide, presets } from './demo-rules.mjs';
+
 (function runPublicDemo() {
-  const storageKey = 'octogate.publicDemo.v1';
+  const storageKey = 'octogate.publicDemo.v2';
   const names = { atlas: 'Atlas', nova: 'Nova', orion: 'Orion' };
   const strategies = { atlas: 'Momentum', nova: 'Mean reversion', orion: 'Periodic buying' };
-  const ids = Object.keys(names);
+  let ids = Object.keys(names);
   const money = cents => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
   const safe = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
-  const fresh = () => ({ version: 1, reserveCents: 300000, ruleEnabled: true, robots: Object.fromEntries(ids.map(id => [id, { capitalCents: 100000, limitCents: 25000, asset: 'WOKB', active: true, exitOnly: false, revoked: false }])), activity: [] });
+  const fresh = () => ({ version: 2, reserveCents: 300000, ruleEnabled: true, robots: Object.fromEntries(['atlas', 'nova', 'orion'].map((id, index) => [id, { name: ['Atlas', 'Nova', 'Orion'][index], description: ['Momentum', 'Mean reversion', 'Periodic buying'][index], avatar: index + 1, capitalCents: 100000, limitCents: 25000, asset: 'WOKB', active: true, exitOnly: false, revoked: false }])), rules: [], inputs: { day: 'Tuesday', hour: 12, btc: 90000, eth: 3000, available: 3000, portfolio: 6000, weeklyReturn: 0, priceAgeMinutes: 0, valuationAgeMinutes: 0, drawdown: {}, spending: {}, active: { atlas: true, nova: true, orion: true } }, previous: { btc: 90000 }, activity: [] });
   function load() {
     try {
       const value = JSON.parse(localStorage.getItem(storageKey) || 'null');
-      if (value?.version !== 1 || !ids.every(id => value.robots?.[id]) || !Number.isSafeInteger(value.reserveCents) || value.reserveCents < 0 || value.reserveCents > 100000000 || !Array.isArray(value.activity)) return fresh();
-      if (!ids.every(id => Number.isSafeInteger(value.robots[id].capitalCents) && value.robots[id].capitalCents >= 0 && value.robots[id].capitalCents <= 100000000 && Number.isSafeInteger(value.robots[id].limitCents) && value.robots[id].limitCents > 0 && ['WOKB', 'USDT0', 'both'].includes(value.robots[id].asset))) return fresh();
+      if (value?.version !== 2 || !value.robots || !['atlas', 'nova', 'orion'].every(id => value.robots[id]) || !Number.isSafeInteger(value.reserveCents) || value.reserveCents < 0 || !Array.isArray(value.activity) || !Array.isArray(value.rules) || !value.inputs || !value.previous || !value.inputs.active) return fresh();
+      ids = Object.keys(value.robots).filter(id => /^[a-z0-9-]{1,48}$/.test(id));
+      if (!ids.every(id => Number.isSafeInteger(value.robots[id].capitalCents) && value.robots[id].capitalCents >= 0 && Number.isSafeInteger(value.robots[id].limitCents) && value.robots[id].limitCents > 0 && ['WOKB', 'USDT0', 'both'].includes(value.robots[id].asset))) return fresh();
+      for (const id of ids) { names[id] = String(value.robots[id].name || id).slice(0, 40); strategies[id] = String(value.robots[id].description || 'Independent strategy').slice(0, 100); value.robots[id].tags = Array.isArray(value.robots[id].tags) ? value.robots[id].tags.map(tag => String(tag).slice(0, 30)).slice(0, 5) : []; value.robots[id].avatar = [1, 2, 3, 4, 5].includes(Number(value.robots[id].avatar)) ? Number(value.robots[id].avatar) : 1; }
       value.activity = value.activity.slice(0, 24).filter(entry => entry && typeof entry.text === 'string' && typeof entry.time === 'string' && entry.text.length < 200);
+      value.rules = value.rules.filter(rule => rule && typeof rule.name === 'string' && Array.isArray(rule.targets) && Array.isArray(rule.conditions)).slice(0, 100);
       return value;
     } catch { return fresh(); }
   }
   let state = load();
+  const $ = selector => document.querySelector(selector);
   function persist() { try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch { /* A private browser can still use this page in memory. */ } }
   function notice(text, kind = 'success') { const node = document.querySelector('#demo-message'); node.textContent = text; node.dataset.kind = kind; }
   function record(text) { state.activity.unshift({ text, time: new Date().toISOString() }); state.activity = state.activity.slice(0, 24); persist(); render(); }
-  function amountFrom(form, field = 'amount') { const value = Number(new FormData(form).get(field)); const cents = Math.round(value * 100); return Number.isSafeInteger(cents) && cents > 0 && cents <= 100000000 ? cents : null; }
+  function amountFrom(form, field = 'amount') { const value = Number(new FormData(form).get(field)); const cents = Math.round(value * 100); return Number.isSafeInteger(cents) && cents > 0 ? cents : null; }
   function render() {
     const allocated = ids.reduce((sum, id) => sum + state.robots[id].capitalCents, 0);
-    document.querySelector('#demo-summary').innerHTML = `<article class="showcase-card"><h3>Illustrative total</h3><strong class="amount">${money(allocated + state.reserveCents)}</strong><span class="state">Reserve plus three independent virtual balances</span></article><article class="showcase-card"><h3>Unallocated reserve</h3><strong class="amount">${money(state.reserveCents)}</strong><span class="state">Available for a new illustrative allocation</span></article><article class="showcase-card"><h3>Robot accounts</h3><strong class="amount">3</strong><span class="state">One strategy, one virtual balance, one set of controls each</span></article>`;
+    document.querySelector('#demo-summary').innerHTML = `<article class="showcase-card"><h3>Total portfolio</h3><strong class="amount">${money(allocated + state.reserveCents)}</strong><span class="state">Available plus independently allocated funds</span></article><article class="showcase-card"><h3>Available funds</h3><strong class="amount">${money(state.reserveCents)}</strong><span class="state">Not accessible to connected robots</span></article><article class="showcase-card"><h3>Connected robots</h3><strong class="amount">${ids.length}</strong><span class="state">Each has its own simulated capital and controls</span></article>`;
     document.querySelector('#demo-robots').innerHTML = ids.map(id => {
       const robot = state.robots[id];
       const status = robot.revoked ? 'Credential revoked' : robot.active ? 'Entries enabled' : 'Entries paused';
-      const note = id === 'nova' && state.ruleEnabled ? 'Entry waits while Atlas is active' : id === 'orion' ? 'Independent of Atlas and Nova' : 'Momentum reference strategy';
-      return `<article class="showcase-card"><h3>${names[id]}</h3><p>${strategies[id]}</p><strong class="amount">${money(robot.capitalCents)}</strong><span class="state">${status} · Maximum order ${money(robot.limitCents)} · ${robot.asset === 'both' ? 'WOKB / USDT0' : robot.asset}</span><p>${note}</p><div class="button-row"><button class="button secondary" type="button" data-demo-action="toggle" data-robot="${id}" ${robot.revoked ? 'disabled' : ''}>${robot.active ? 'Pause entries' : 'Resume entries'}</button><button class="button ghost" type="button" data-demo-action="revoke" data-robot="${id}" ${robot.revoked ? 'disabled' : ''}>Revoke credential</button></div></article>`;
+      const note = id === 'nova' && state.ruleEnabled ? 'Waits while Atlas is active' : id === 'orion' ? 'Independent of Atlas and Nova' : 'Customer-defined strategy';
+      return `<article class="showcase-card"><div class="showcase-identity"><span class="showcase-avatar avatar-${Number(robot.avatar) || 1}" aria-hidden="true">${safe(names[id].slice(0, 2).toUpperCase())}</span><div><h3>${safe(names[id])}</h3><p>${safe(strategies[id])}</p></div></div>${robot.tags?.length ? `<p class="showcase-tags">${robot.tags.map(tag => `<span class="tag neutral">${safe(tag)}</span>`).join(' ')}</p>` : ''}<strong class="amount">${money(robot.capitalCents)}</strong><span class="state">Allocated capital · ${status} · Maximum trade size ${money(robot.limitCents)} · ${robot.asset === 'both' ? 'WOKB / USDT0' : robot.asset}</span><p>${note}</p><div class="button-row"><button class="button secondary" type="button" data-demo-action="toggle" data-robot="${id}" ${robot.revoked ? 'disabled' : ''}>${robot.active ? 'Pause new trades' : 'Resume new trades'}</button><button class="button ghost" type="button" data-demo-action="identity" data-robot="${id}">Edit identity</button><button class="button danger" type="button" data-demo-action="revoke" data-robot="${id}" ${robot.revoked ? 'disabled' : ''}>Revoke API access</button></div></article>`;
     }).join('');
     document.querySelector('#rule-state').textContent = state.ruleEnabled ? 'Rule active: Nova entries wait until Atlas is inactive.' : 'Rule off: Nova does not wait for Atlas.';
     document.querySelector('#rule-form [name="enabled"]').checked = state.ruleEnabled;
     document.querySelector('#demo-activity').innerHTML = state.activity.length ? state.activity.map(entry => `<li>${safe(entry.text)} <time datetime="${safe(entry.time)}">${safe(new Date(entry.time).toLocaleTimeString())}</time></li>`).join('') : '<li>No activity yet. Try Nova, Orion, and then pause Atlas.</li>';
+    renderLab();
   }
-  ids.forEach(id => {
+  function refreshOptions() {
     for (const select of document.querySelectorAll('#capital-robot, #controls-robot, #order-robot')) {
-      const option = document.createElement('option'); option.value = id; option.textContent = `${names[id]} · ${strategies[id]}`; select.appendChild(option);
+      const selected = select.value;
+      select.replaceChildren();
+      for (const id of ids) { const option = document.createElement('option'); option.value = id; option.textContent = `${names[id]} · ${strategies[id]}`; select.appendChild(option); }
+      if (ids.includes(selected)) select.value = selected;
     }
-  });
+    const targets = $('#lab-targets'); const selected = [...targets.selectedOptions].map(option => option.value);
+    targets.replaceChildren();
+    for (const id of ids) { const option = document.createElement('option'); option.value = id; option.textContent = names[id]; option.selected = selected.includes(id); targets.appendChild(option); }
+  }
+  refreshOptions();
   document.querySelector('#order-robot').value = 'nova';
   function showControls() {
     const form = document.querySelector('#controls-form');
@@ -52,23 +66,25 @@
     const form = event.currentTarget; const data = new FormData(form); const id = data.get('robot'); const amount = amountFrom(form); const direction = event.submitter?.value;
     if (!ids.includes(id) || !amount) return notice('Enter a positive amount of virtual capital.', 'error');
     if (direction === 'allocate') {
-      if (amount > state.reserveCents) return notice('The illustrative reserve is too small for that allocation.', 'error');
+      if (amount > state.reserveCents) return notice('Available funds are too low for that allocation.', 'error');
       state.reserveCents -= amount; state.robots[id].capitalCents += amount;
-      record(`Alex allocated ${money(amount)} of virtual capital to ${names[id]}.`);
+      state.inputs.available = state.reserveCents / 100;
+      record(`Alex allocated ${money(amount)} to ${names[id]}.`);
     } else {
       if (amount > state.robots[id].capitalCents) return notice(`${names[id]} has less virtual capital than that.`, 'error');
       state.robots[id].capitalCents -= amount; state.reserveCents += amount;
-      record(`Alex withdrew ${money(amount)} of virtual capital from ${names[id]} to the illustrative reserve.`);
+      state.inputs.available = state.reserveCents / 100;
+      record(`Alex recovered ${money(amount)} from ${names[id]} to available funds.`);
     }
-    notice('Virtual balances updated in this browser only.');
+    notice('Simulated balances updated in this browser.');
   });
   document.querySelector('#controls-form').addEventListener('submit', event => {
     event.preventDefault();
     const form = event.currentTarget; const id = form.elements.robot.value; const limit = amountFrom(form, 'limit');
     if (!ids.includes(id) || !limit) return notice('Enter a positive maximum order.', 'error');
     const robot = state.robots[id]; robot.limitCents = limit; robot.asset = form.elements.asset.value; robot.exitOnly = form.elements.exitOnly.checked;
-    record(`Alex set ${names[id]}'s virtual order limit to ${money(limit)}, allowed ${robot.asset === 'both' ? 'WOKB and USDT0' : robot.asset}${robot.exitOnly ? ', and chose exit-only mode' : ''}.`);
-    notice(`${names[id]}'s illustrative controls saved.`);
+    record(`Alex set ${names[id]}'s maximum trade size to ${money(limit)}, allowed ${robot.asset === 'both' ? 'WOKB and USDT0' : robot.asset}${robot.exitOnly ? ', and chose exit-only mode' : ''}.`);
+    notice(`${names[id]}'s simulated controls saved.`);
   });
   document.querySelector('#rule-form').addEventListener('submit', event => {
     event.preventDefault(); state.ruleEnabled = event.currentTarget.elements.enabled.checked;
@@ -78,8 +94,8 @@
   document.querySelector('#order-form').addEventListener('submit', event => {
     event.preventDefault(); const form = event.currentTarget; const data = new FormData(form); const id = data.get('robot'); const amount = amountFrom(form); const asset = data.get('asset'); const exit = data.get('exit') === 'on';
     if (!ids.includes(id) || !amount) return notice('Enter a positive order amount.', 'error');
-    const robot = state.robots[id];
-    const reason = robot.revoked ? 'its credential was revoked' : amount > robot.capitalCents ? 'it exceeds isolated virtual capital' : amount > robot.limitCents ? 'it exceeds that robot’s order limit' : robot.asset !== 'both' && asset !== robot.asset ? `${asset} is not an allowed asset` : !exit && !robot.active ? 'entries are paused' : !exit && robot.exitOnly ? 'the robot is exit-only' : !exit && id === 'nova' && state.ruleEnabled && state.robots.atlas.active ? 'Atlas is active and Nova must wait' : null;
+    const decision = decide({ robotId: id, amountCents: amount, asset, exit, robots: state.robots, rules: state.rules, inputs: { ...state.inputs, available: state.reserveCents / 100, active: Object.fromEntries(ids.map(key => [key, state.robots[key].active])) }, previous: state.previous });
+    const reason = decision.reasons[0] || (!exit && id === 'nova' && state.ruleEnabled && state.robots.atlas.active ? 'Atlas is active and Nova must wait' : null);
     if (reason) {
       record(`${names[id]} ${exit ? 'exit' : 'entry'} rejected: ${reason}. No trade occurred.`);
       return notice(`${names[id]} rejected: ${reason}. No trade occurred.`, 'error');
@@ -92,14 +108,96 @@
     const id = button.dataset.robot; if (!ids.includes(id) || state.robots[id].revoked) return;
     if (button.dataset.demoAction === 'toggle') {
       state.robots[id].active = !state.robots[id].active;
+      state.inputs.active[id] = state.robots[id].active;
+      renderLabInputs();
       record(`Alex ${state.robots[id].active ? 'resumed' : 'paused'} ${names[id]}’s illustrative entries.`);
       notice(`${names[id]} ${state.robots[id].active ? 'resumed' : 'paused'} in this browser.`);
+    } else if (button.dataset.demoAction === 'identity') {
+      const form = $('#identity-form'); form.elements.robotId.value = id; form.elements.name.value = names[id]; form.elements.description.value = strategies[id]; form.elements.tags.value = (state.robots[id].tags || []).join(', '); form.elements.avatar.value = String(state.robots[id].avatar || 1); $('#identity-dialog').showModal();
     } else if (button.dataset.demoAction === 'revoke') {
-      state.robots[id].revoked = true;
-      record(`Alex revoked ${names[id]}’s illustrative credential. New orders are blocked.`);
-      notice(`${names[id]} credential revoked in this browser. Reset the demo to restore it.`);
+      $('#revoke-form').elements.robotId.value = id; $('#revoke-description').textContent = `Revoke ${names[id]}'s simulated API access?`; $('#revoke-dialog').showModal();
     }
   });
-  document.querySelector('#reset-demo').addEventListener('click', () => { state = fresh(); persist(); render(); showControls(); notice('Demo reset to Alex’s starting portfolio.'); });
-  render(); showControls();
+  document.querySelector('#reset-demo').addEventListener('click', () => { state = fresh(); ids = ['atlas', 'nova', 'orion']; for (const id of ids) { names[id] = state.robots[id].name; strategies[id] = state.robots[id].description; } refreshOptions(); persist(); render(); showControls(); renderLabInputs(); notice('Demo reset to Alex’s starting portfolio.'); });
+  document.querySelectorAll('[data-close-dialog]').forEach(button => button.addEventListener('click', () => $('#' + button.dataset.closeDialog).close()));
+  const parseTags = value => String(value).split(',').map(tag => tag.trim()).filter(Boolean).slice(0, 5);
+  $('#identity-form').addEventListener('submit', event => { event.preventDefault(); const form = event.currentTarget; const id = form.elements.robotId.value; if (!ids.includes(id)) return; const name = form.elements.name.value.trim(); if (!name) return; names[id] = name; strategies[id] = form.elements.description.value.trim() || 'Independent strategy'; Object.assign(state.robots[id], { name, description: strategies[id], tags: parseTags(form.elements.tags.value), avatar: Number(form.elements.avatar.value) }); $('#identity-dialog').close(); refreshOptions(); record(`${name}'s identity was updated.`); });
+  $('#revoke-form').addEventListener('submit', event => { event.preventDefault(); const id = event.currentTarget.elements.robotId.value; if (!ids.includes(id)) return; state.robots[id].revoked = true; $('#revoke-dialog').close(); record(`Alex revoked ${names[id]}'s simulated API access. New requests are blocked.`); notice(`${names[id]} API access revoked in this browser. Reset to restore it.`); });
+  $('#add-robot-form').addEventListener('submit', event => { event.preventDefault(); const form = event.currentTarget; const name = form.elements.name.value.trim(); if (!name) return; const id = `robot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`; const description = form.elements.description.value.trim() || 'Independent strategy'; names[id] = name; strategies[id] = description; ids.push(id); state.robots[id] = { name, description, tags: parseTags(form.elements.tags.value), avatar: Number(form.elements.avatar.value), capitalCents: 0, limitCents: 25000, asset: 'WOKB', active: true, exitOnly: false, revoked: false }; state.inputs.active[id] = true; form.reset(); refreshOptions(); renderLabInputs(); record(`${name} connected with a separate simulated balance. Allocate funds to let it request trades.`); notice(`${name} added. You can allocate available funds now.`); });
+
+  function renderSteps() {
+    const steps = [
+      ['Connect independent robots', 'Atlas, Nova and Orion start with separate identities and capital.', 'Explore robots', '#demo-robots'],
+      ['Allocate without sharing access', 'Three allocations of $1,000 leave $3,000 available and outside robot reach.', 'View funds', '#demo-summary'],
+      ['Set individual controls', 'Choose a maximum trade size and allowed asset for one robot.', 'Edit controls', '#controls-form'],
+      ['Try a permitted request', 'Orion can request a $50 WOKB trade under its own limits.', 'Try Orion', 'orion'],
+      ['Try an oversized request', 'A $300 request exceeds the default $250 maximum trade size.', 'Try $300', 'oversized'],
+      ['Try an unauthorized asset', 'USDT0 is not on the default WOKB-only permission list.', 'Try USDT0', 'asset'],
+      ['Coordinate independent strategies', 'Nova waits while Atlas is active; Orion remains independent.', 'Try Nova', 'nova'],
+      ['Change the condition', 'Pause Atlas new trades, then Nova becomes eligible.', 'Pause Atlas', 'pause-atlas'],
+      ['Try Nova again', 'The same request is now eligible if its other protections still pass.', 'Try Nova again', 'nova'],
+      ['Keep exits available', 'Pause new trades without automatically closing external positions.', 'Try qualifying exit', 'exit'],
+      ['Revoke access', 'API access and on-chain executor permissions are separate in live mode.', 'Review revocation', 'revoke'],
+      ['Recover capital', 'Withdraw independently allocated funds back to available funds.', 'Recover funds', '#capital-form']
+    ];
+    $('#demo-steps').innerHTML = steps.map(([title, description, label, action], index) => `<article class="showcase-step"><span class="step-number">${index + 1}</span><div><h3>${title}</h3><p>${description}</p></div><button class="button secondary" type="button" data-step="${action}">${label}</button></article>`).join('');
+  }
+  $('#demo-steps').addEventListener('click', event => {
+    const button = event.target.closest('[data-step]'); if (!button) return;
+    const step = button.dataset.step;
+    if (step.startsWith('#')) { $(step).scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (step === 'pause-atlas') { const target = $('#demo-robots [data-demo-action="toggle"][data-robot="atlas"]'); if (state.robots.atlas.active) target.click(); else notice('Atlas is already paused. Try Nova again.'); return; }
+    if (step === 'revoke') { $('#demo-robots [data-demo-action="revoke"][data-robot="orion"]').click(); return; }
+    const form = $('#order-form'); form.elements.robot.value = step === 'oversized' || step === 'asset' ? 'orion' : step === 'exit' ? 'atlas' : step;
+    form.elements.amount.value = step === 'oversized' ? '300' : '50'; form.elements.asset.value = step === 'asset' ? 'USDT0' : 'WOKB'; form.elements.exit.checked = step === 'exit'; form.requestSubmit(); $('#demo-message').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+
+  const labFields = [['day', 'Day of week', 'select'], ['hour', 'Hour (UTC)', 'number'], ['btc', 'BTC price (USD)', 'number'], ['eth', 'ETH price (USD)', 'number'], ['available', 'Available funds (USD)', 'number'], ['portfolio', 'Total portfolio (USD)', 'number'], ['weeklyReturn', 'Weekly return (%)', 'number'], ['priceAgeMinutes', 'Market data age (minutes)', 'number'], ['valuationAgeMinutes', 'Valuation age (minutes)', 'number']];
+  function renderLabInputs() {
+    $('#lab-inputs').innerHTML = labFields.map(([key, label, type]) => `<label>${label}${type === 'select' ? `<select name="${key}">${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => `<option ${state.inputs.day === day ? 'selected' : ''}>${day}</option>`).join('')}</select>` : `<input name="${key}" type="number" step="any" value="${Number(state.inputs[key]) || 0}">`}</label>`).join('') + `<label>Previous BTC price (USD)<input name="previousBtc" type="number" step="any" value="${Number(state.previous.btc) || 0}"></label>` + ids.map(id => `<fieldset class="showcase-lab-robot"><legend>${safe(names[id])}</legend><label>Drawdown (%)<input type="number" step="any" name="drawdown:${id}" value="${Number(state.inputs.drawdown?.[id]) || 0}"></label><label>Spending today (USD)<input type="number" step="any" name="spending:${id}" value="${Number(state.inputs.spending?.[id]) || 0}"></label><label class="inline-check"><input type="checkbox" name="active:${id}" ${state.inputs.active?.[id] ?? state.robots[id].active ? 'checked' : ''}> Active in laboratory</label></fieldset>`).join('');
+  }
+  function addConditionRow(condition = { type: 'day', operator: 'is', value: 'Monday' }) {
+    const row = document.createElement('div'); row.className = 'showcase-condition-row';
+    row.innerHTML = `<label>IF condition<select class="condition-type">${Object.entries(CONDITION_TYPES).map(([key, spec]) => `<option value="${key}" ${condition.type === key ? 'selected' : ''}>${spec.label}</option>`).join('')}</select></label><label>Comparison<select class="condition-operator"></select></label><label>Value<span class="condition-value-wrap"></span></label><button class="button ghost" type="button" data-remove-condition>Remove</button>`;
+    $('#lab-condition-rows').appendChild(row);
+    function sync(value = condition.value, operator = condition.operator) {
+      const spec = CONDITION_TYPES[row.querySelector('.condition-type').value];
+      const op = row.querySelector('.condition-operator'); op.innerHTML = spec.operators.map(item => `<option value="${item}">${item.replaceAll('-', ' ')}</option>`).join(''); op.value = spec.operators.includes(operator) ? operator : spec.operators[0];
+      const wrap = row.querySelector('.condition-value-wrap');
+      if (spec.unit === 'day') wrap.innerHTML = `<select class="condition-value">${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => `<option>${day}</option>`).join('')}</select>`;
+      else if (spec.unit === 'robot') wrap.innerHTML = `<select class="condition-value">${ids.map(id => `<option value="${id}">${safe(names[id])}</option>`).join('')}</select>`;
+      else wrap.innerHTML = `<input class="condition-value" type="number" step="any" required>`;
+      wrap.querySelector('.condition-value').value = value;
+      previewRule();
+    }
+    row.querySelector('.condition-type').addEventListener('change', () => sync()); sync();
+  }
+  function ruleFromForm() {
+    const form = $('#lab-rule-form');
+    return { id: form.elements.editId.value || crypto.randomUUID(), name: form.elements.name.value.trim(), targets: [...$('#lab-targets').selectedOptions].map(option => option.value), effect: form.elements.effect.value, match: form.elements.match.value, enabled: true, conditions: [...$('#lab-condition-rows').children].map(row => ({ type: row.querySelector('.condition-type').value, operator: row.querySelector('.condition-operator').value, value: row.querySelector('.condition-value').value })) };
+  }
+  function previewRule() {
+    const rule = ruleFromForm();
+    $('#lab-preview').textContent = rule.name && rule.targets.length && rule.conditions.length ? `For ${rule.targets.map(id => names[id]).join(', ')}: ${rule.effect === 'deny' ? 'restrict new trades' : rule.effect === 'only-if' ? 'only allow new trades' : 'request compatible position closure'} ${rule.effect === 'only-if' ? 'ONLY IF' : 'WHEN'} ${rule.conditions.map(item => `${CONDITION_TYPES[item.type]?.label || item.type} ${item.operator.replaceAll('-', ' ')} ${item.value}`).join(rule.match === 'any' ? ' OR ' : ' AND ')}. Other financial protections always apply.` : 'Add a name, affected robot and condition to preview the rule.';
+  }
+  function renderLab() {
+    $('#lab-rules').innerHTML = state.rules.length ? state.rules.map(rule => `<article class="showcase-rule"><div><strong>${safe(rule.name)}</strong><p>${safe(rule.targets.map(id => names[id] || id).join(', '))} · ${rule.effect === 'request-close' ? 'Action request, not fill' : rule.effect === 'only-if' ? 'Only if' : 'Restrict'} · ${rule.match.toUpperCase()} conditions · ${rule.enabled ? 'Enabled' : 'Disabled'}</p></div><div class="button-row"><button class="button secondary" type="button" data-rule-action="edit" data-rule-id="${safe(rule.id)}">Edit</button><button class="button secondary" type="button" data-rule-action="toggle" data-rule-id="${safe(rule.id)}">${rule.enabled ? 'Disable' : 'Enable'}</button><button class="button ghost" type="button" data-rule-action="remove" data-rule-id="${safe(rule.id)}">Remove</button></div></article>`).join('') : '<p>No laboratory rules yet. Add a preset or create your own.</p>';
+    const inputs = { ...state.inputs, available: state.inputs.available, active: state.inputs.active };
+    $('#lab-outcomes').innerHTML = ids.map(id => { const result = decide({ robotId: id, amountCents: 5000, asset: 'WOKB', exit: false, robots: state.robots, rules: state.rules, inputs, previous: state.previous }); const reasons = [...result.reasons]; if (id === 'nova' && state.ruleEnabled && state.inputs.active?.atlas) reasons.push('Nova waits while Atlas is active'); return `<article class="showcase-card"><h4>${safe(names[id])}</h4><strong>${reasons.length ? 'Restricted' : 'Eligible for a $50 WOKB request'}</strong><p>${safe(reasons.join('; ') || 'All current controls permit this request.')}</p>${result.actions.map(action => `<p class="showcase-action">${safe(action)}</p>`).join('')}</article>`; }).join('');
+  }
+  function initLab() {
+    renderSteps(); renderLabInputs();
+    $('#lab-target-help').textContent = 'Choose one or more robots. On desktop, hold Command or Control to select several. This lab evaluates only when you choose an action.';
+    const examples = presets(ids); $('#lab-preset').innerHTML = examples.map((item, index) => `<option value="${index}">${safe(item.name)}</option>`).join('');
+    addConditionRow(); previewRule();
+    $('#lab-add-condition').addEventListener('click', () => addConditionRow());
+    $('#lab-condition-rows').addEventListener('click', event => { if (event.target.closest('[data-remove-condition]') && $('#lab-condition-rows').children.length > 1) { event.target.closest('.showcase-condition-row').remove(); previewRule(); } });
+    $('#lab-rule-form').addEventListener('input', previewRule);
+    $('#lab-rule-form').addEventListener('submit', event => { event.preventDefault(); const rule = ruleFromForm(); if (!rule.name || !rule.targets.length || !rule.conditions.length) return notice('Give the rule a name, affected robot and condition.', 'error'); if (rule.conditions.some(item => item.type === 'active' && rule.targets.includes(item.value))) return notice('A robot cannot depend on its own active state. Choose a different robot.', 'error'); const index = state.rules.findIndex(item => item.id === rule.id); if (index < 0) state.rules.push(rule); else state.rules[index] = rule; persist(); renderLab(); $('#lab-rule-form').reset(); $('#lab-rule-form').elements.editId.value = ''; $('#lab-condition-rows').replaceChildren(); addConditionRow(); notice(`${rule.name} saved in this browser-only laboratory.`); });
+    $('#lab-cancel-edit').addEventListener('click', () => { $('#lab-rule-form').reset(); $('#lab-rule-form').elements.editId.value = ''; $('#lab-condition-rows').replaceChildren(); addConditionRow(); });
+    $('#add-preset').addEventListener('click', () => { const preset = presets(ids)[Number($('#lab-preset').value)]; if (!preset) return; const rule = { ...preset, id: crypto.randomUUID() }; state.rules.push(rule); record(`Alex added the ${rule.name} laboratory rule.`); notice(`${rule.name} added to the browser-only laboratory.`); });
+    $('#lab-rules').addEventListener('click', event => { const button = event.target.closest('[data-rule-action]'); if (!button) return; const rule = state.rules.find(item => item.id === button.dataset.ruleId); if (!rule) return; if (button.dataset.ruleAction === 'remove') state.rules = state.rules.filter(item => item !== rule); else if (button.dataset.ruleAction === 'toggle') rule.enabled = !rule.enabled; else { const form = $('#lab-rule-form'); form.elements.editId.value = rule.id; form.elements.name.value = rule.name; form.elements.effect.value = rule.effect; form.elements.match.value = rule.match; [...$('#lab-targets').options].forEach(option => { option.selected = rule.targets.includes(option.value); }); $('#lab-condition-rows').replaceChildren(); rule.conditions.forEach(addConditionRow); form.scrollIntoView({ block: 'start' }); previewRule(); return; } persist(); renderLab(); });
+    $('#conditions-form').addEventListener('submit', event => { event.preventDefault(); const data = new FormData(event.currentTarget); const next = { ...state.inputs, drawdown: {}, spending: {}, active: {} }; for (const [key] of labFields) next[key] = key === 'day' ? data.get(key) : Number(data.get(key)); for (const id of ids) { next.drawdown[id] = Number(data.get(`drawdown:${id}`)); next.spending[id] = Number(data.get(`spending:${id}`)); next.active[id] = data.has(`active:${id}`); } state.previous.btc = Number(data.get('previousBtc')); state.inputs = next; const key = `${state.previous.btc}:${state.inputs.btc}:${state.rules.filter(rule => rule.enabled && rule.effect === 'request-close').map(rule => rule.id).join(',')}`; const actions = ids.flatMap(id => decide({ robotId: id, amountCents: 5000, asset: 'WOKB', exit: false, robots: state.robots, rules: state.rules, inputs: state.inputs, previous: state.previous }).actions.map(action => `${names[id]}: ${action}`)); state.actionKeys ||= []; if (actions.length && !state.actionKeys.includes(key)) { state.actionKeys.push(key); state.actionKeys = state.actionKeys.slice(-30); actions.forEach(record); } persist(); renderLab(); notice(actions.length ? 'A simulated action request was triggered. No close or fill occurred.' : 'Conditions evaluated. See each robot’s result below.'); });
+  }
+  initLab(); render(); showControls();
 })();

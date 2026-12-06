@@ -1,0 +1,84 @@
+// Browser-local exploration only. This is not the deployed contract policy engine.
+export const CONDITION_TYPES = Object.freeze({
+  day: { label: 'Day of week', unit: 'day', operators: ['is', 'is-not'] },
+  hour: { label: 'Hour (UTC)', unit: 'hour', operators: ['at-least', 'below'] },
+  btc: { label: 'BTC price (USD)', unit: 'usd', operators: ['at-least', 'above', 'below', 'crosses-below'] },
+  eth: { label: 'ETH price (USD)', unit: 'usd', operators: ['at-least', 'below'] },
+  available: { label: 'Available funds (USD)', unit: 'usd', operators: ['at-least', 'below'] },
+  portfolio: { label: 'Total portfolio (USD)', unit: 'usd', operators: ['at-least', 'below'] },
+  weeklyReturn: { label: 'Weekly portfolio return (%)', unit: 'percent', operators: ['above', 'below'] },
+  drawdown: { label: 'Robot drawdown (%)', unit: 'percent', operators: ['at-least', 'above'] },
+  spending: { label: 'Robot spending today (USD)', unit: 'usd', operators: ['at-least', 'above'] },
+  active: { label: 'Another robot is active', unit: 'robot', operators: ['is', 'is-not'] }
+});
+
+export function conditionResult(condition, inputs, robotId, previous = null) {
+  const spec = CONDITION_TYPES[condition.type];
+  if (!spec || !spec.operators.includes(condition.operator)) return { matched: false, unknown: true, reason: 'Unsupported condition' };
+  const source = condition.type === 'drawdown' ? inputs.drawdown?.[robotId] : condition.type === 'spending' ? inputs.spending?.[robotId] : condition.type === 'active' ? inputs.active?.[condition.value] : inputs[condition.type];
+  if (source === undefined || source === null || source === '') return { matched: false, unknown: true, reason: `${spec.label} is unavailable` };
+  if (['btc', 'eth'].includes(condition.type) && (inputs.priceAgeMinutes > 5 || !Number.isFinite(inputs.priceAgeMinutes))) return { matched: false, unknown: true, reason: 'Market price is stale' };
+  if (['weeklyReturn', 'drawdown', 'portfolio'].includes(condition.type) && inputs.valuationAgeMinutes > 5) return { matched: false, unknown: true, reason: 'Valuation is stale' };
+  const value = spec.unit === 'robot' ? Boolean(source) : spec.unit === 'day' ? String(source) : Number(source);
+  const threshold = spec.unit === 'robot' ? true : spec.unit === 'day' ? String(condition.value) : Number(condition.value);
+  if ((spec.unit !== 'robot' && spec.unit !== 'day') && (!Number.isFinite(value) || !Number.isFinite(threshold))) return { matched: false, unknown: true, reason: `${spec.label} is invalid` };
+  let matched = false;
+  switch (condition.operator) {
+    case 'is': matched = value === threshold; break;
+    case 'is-not': matched = value !== threshold; break;
+    case 'at-least': matched = value >= threshold; break;
+    case 'above': matched = value > threshold; break;
+    case 'below': matched = value < threshold; break;
+    case 'crosses-below': {
+      const prior = Number(previous?.[condition.type]);
+      if (!Number.isFinite(prior)) return { matched: false, unknown: true, reason: 'A previous price is required to detect a crossing' };
+      matched = prior >= threshold && value < threshold;
+      break;
+    }
+  }
+  return { matched, unknown: false, reason: '' };
+}
+
+export function evaluateRule(rule, inputs, robotId, previous = null) {
+  if (!rule.enabled || !rule.targets.includes(robotId)) return { matched: false, unknown: false, reasons: [] };
+  const results = rule.conditions.map(condition => conditionResult(condition, inputs, robotId, previous));
+  if (!results.length) return { matched: false, unknown: true, reasons: ['Rule has no conditions'] };
+  // Unknown input never satisfies an allow or action rule. For ONLY IF, it blocks entry.
+  const unknown = results.some(result => result.unknown);
+  const matched = rule.match === 'any' ? results.some(result => result.matched) : results.every(result => result.matched);
+  return { matched: !unknown && matched, unknown, reasons: results.filter(result => result.unknown).map(result => result.reason) };
+}
+
+export function decide({ robotId, amountCents, asset, exit, robots, rules = [], inputs, previous = null }) {
+  const robot = robots[robotId];
+  if (!robot) return { allowed: false, reasons: ['Robot not found'], actions: [] };
+  const reasons = [];
+  if (robot.revoked) reasons.push('API access revoked');
+  if (amountCents > robot.capitalCents) reasons.push('Exceeds allocated capital');
+  if (amountCents > robot.limitCents) reasons.push('Exceeds maximum trade size');
+  if (robot.asset !== 'both' && asset !== robot.asset) reasons.push(`${asset} is not an allowed asset`);
+  if (!exit && !robot.active) reasons.push('New trades are paused');
+  if (!exit && robot.exitOnly) reasons.push('Only qualifying exits are allowed');
+  const actions = [];
+  if (!exit) for (const rule of rules) {
+    const result = evaluateRule(rule, inputs, robotId, previous);
+    if (rule.effect === 'only-if' && rule.enabled && rule.targets.includes(robotId) && !result.matched) reasons.push(`${rule.name}: ${result.unknown ? result.reasons.join('; ') : 'condition not met'}`);
+    if (!result.matched) continue;
+    if (rule.effect === 'deny') reasons.push(rule.name);
+    if (rule.effect === 'request-close' && !robot.revoked) actions.push(`${rule.name}: closure request only; executor and financial checks still required; no fill or position closure confirmed`);
+  }
+  return { allowed: reasons.length === 0, reasons, actions };
+}
+
+export function presets(robotIds) {
+  const has = id => robotIds.includes(id);
+  const targets = (...ids) => ids.filter(has);
+  return [
+    { id: 'monday', name: 'Calendar control', targets: targets('atlas'), effect: 'deny', match: 'all', conditions: [{ type: 'day', operator: 'is', value: 'Monday' }] },
+    { id: 'reserve', name: 'Capital protection', targets: robotIds.filter(id => id !== 'orion'), effect: 'deny', match: 'all', conditions: [{ type: 'available', operator: 'below', value: 2000 }] },
+    { id: 'performance', name: 'Performance-based coordination', targets: targets('atlas', 'nova'), effect: 'deny', match: 'all', conditions: [{ type: 'weeklyReturn', operator: 'above', value: 20 }] },
+    { id: 'market', name: 'Market-based permission', targets: targets('nova'), effect: 'only-if', match: 'all', conditions: [{ type: 'btc', operator: 'above', value: 80000 }] },
+    { id: 'close', name: 'Market-triggered action', targets: targets('atlas'), effect: 'request-close', match: 'all', conditions: [{ type: 'btc', operator: 'crosses-below', value: 80000 }] },
+    { id: 'combined', name: 'Combined conditions', targets: targets('nova'), effect: 'only-if', match: 'all', conditions: [{ type: 'active', operator: 'is-not', value: 'atlas' }, { type: 'day', operator: 'is-not', value: 'Monday' }, { type: 'available', operator: 'above', value: 2000 }] }
+  ].filter(rule => rule.targets.length).map(rule => ({ ...rule, enabled: true }));
+}

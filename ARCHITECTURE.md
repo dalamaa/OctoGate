@@ -128,6 +128,8 @@ POST /v1/credentials/:id/revoke
 
 TapeOut is a policy-evaluation dependency, not a substitute for Solidity custody controls. The circuit receives encoded, authoritative facts derived by the controller/vault path. The contract must deny on malformed, stale, unexpected, or false-shaped results. The proof gate is: a permitted order passes through the real X Layer TapeOut processor, while a prohibited order reverts or returns an enforced deny before swap execution.
 
+The public conditional-rule laboratory is a separate browser-local evaluator. It has no API credential, chain authority, price feed or position inventory. It demonstrates deterministic permission precedence and hypothetical action requests but cannot enforce calendar, market or performance rules against a direct executor contract call. An `ONLY IF` rule fails closed when its required simulated data is stale or unavailable; an allow result never overrides independent amount, balance, asset, pause, exit or revocation checks. A market-triggered close is displayed only as a request, not a confirmed position closure. Moving such conditions into live mode requires a non-bypassable enforcement path, trusted data source/freshness and execution/reconciliation design review; no new contract path is authorized by the demo.
+
 The exact implemented path is:
 
 ```mermaid

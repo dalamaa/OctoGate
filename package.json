@@ -16,6 +16,8 @@
     "test:postgres": "node --import tsx scripts/postgres-smoke.mjs",
     "test:browser": "node scripts/browser-smoke.mjs",
     "test:browser:public": "node scripts/browser-public-smoke.mjs",
+    "test:demo-rules": "node scripts/demo-rules-smoke.mjs",
+    "capture:demo": "node scripts/demo-screenshots.mjs",
     "test:evaluation": "node scripts/evaluation-consistency.mjs",
     "test:robots": "node scripts/robot-reference-smoke.mjs",
     "preflight:mainnet": "node scripts/mainnet-preflight.mjs",

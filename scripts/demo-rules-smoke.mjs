@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { conditionResult, decide, evaluateRule, presets } from '../prototype/demo-rules.mjs';
+
+const robots = Object.fromEntries(['atlas', 'nova', 'orion'].map(id => [id, { capitalCents: 100000, limitCents: 25000, asset: 'WOKB', active: true, exitOnly: false, revoked: false }]));
+const inputs = { day: 'Monday', hour: 12, btc: 79000, eth: 3000, available: 1999, portfolio: 6000, weeklyReturn: 21, priceAgeMinutes: 0, valuationAgeMinutes: 0, drawdown: { atlas: 5 }, spending: { atlas: 100 }, active: { atlas: true, nova: true, orion: true } };
+const options = presets(Object.keys(robots));
+const result = (robotId, rules = options, patch = {}) => decide({ robotId, amountCents: 5000, asset: 'WOKB', exit: false, robots, rules, inputs: { ...inputs, ...patch }, previous: { btc: 81000 } });
+assert(result('atlas').reasons.includes('Calendar control'));
+assert(result('atlas').reasons.includes('Capital protection'));
+assert(result('atlas').reasons.includes('Performance-based coordination'));
+assert(result('orion').allowed, 'Unaffected robot should remain eligible.');
+assert(result('nova').reasons.some(reason => reason.startsWith('Combined conditions')));
+assert(result('atlas').actions.some(action => action.includes('closure request only')));
+assert.equal(conditionResult({ type: 'btc', operator: 'crosses-below', value: 80000 }, inputs, 'atlas', { btc: 80000 }).matched, true);
+assert.equal(conditionResult({ type: 'btc', operator: 'crosses-below', value: 80000 }, inputs, 'atlas', { btc: 79999 }).matched, false);
+assert.equal(conditionResult({ type: 'available', operator: 'below', value: 2000 }, { ...inputs, available: 2000 }, 'atlas').matched, false);
+assert.equal(conditionResult({ type: 'weeklyReturn', operator: 'above', value: 20 }, { ...inputs, weeklyReturn: 20 }, 'atlas').matched, false);
+assert.equal(conditionResult({ type: 'btc', operator: 'above', value: 80000 }, { ...inputs, btc: 90000, priceAgeMinutes: 6 }, 'nova').unknown, true);
+assert.equal(evaluateRule(options.find(rule => rule.id === 'market'), { ...inputs, btc: 90000, priceAgeMinutes: 6 }, 'nova').matched, false);
+assert.equal(result('nova', [options.find(rule => rule.id === 'market')], { btc: 90000, priceAgeMinutes: 6 }).allowed, false, 'Stale data must fail closed for an ONLY IF rule.');
+assert.equal(decide({ robotId: 'orion', amountCents: 30000, asset: 'WOKB', exit: false, robots, rules: [], inputs }).allowed, false);
+assert.equal(decide({ robotId: 'orion', amountCents: 5000, asset: 'USDT0', exit: false, robots, rules: [], inputs }).allowed, false);
+robots.orion.exitOnly = true;
+assert.equal(result('orion').allowed, false, 'Allow or other rule must not override exit-only.');
+assert.equal(decide({ robotId: 'orion', amountCents: 5000, asset: 'WOKB', exit: true, robots, rules: options, inputs }).allowed, true, 'Qualifying exit remains allowed when entry is restricted.');
+robots.orion.revoked = true;
+assert.equal(decide({ robotId: 'orion', amountCents: 5000, asset: 'WOKB', exit: true, robots, rules: [], inputs }).allowed, false, 'Revocation blocks requests.');
+console.log(JSON.stringify({ ok: true, scope: 'browser-local conditional evaluator', checks: 15 }));

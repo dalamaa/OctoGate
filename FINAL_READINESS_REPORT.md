@@ -2,6 +2,10 @@
 
 Updated: 2026-12-05. Submission is not authorized or complete.
 
+## Product-philosophy release addendum
+
+The customer promise is “Yours is to define the rules. Ours is to make it happen.” OctoGate remains strategy-agnostic. Its actual live financial boundary is isolated vault capital, per-trade amount/asset/venue limits, pause/qualifying exits, a directed TapeOut-backed conflict, scoped executor/API identities and owner recovery. The browser-local guided demo and automation laboratory now illustrate broader market, calendar, performance and conditional-action concepts, but those rules do not run in the mainnet contracts and cannot constrain a direct executor call. A simulated close request is not a position fill. Optional robot avatar/description/tag presentation is local to the browser, not a server-synced registry change. No additional mainnet transaction, paid service, contract redeployment or competition submission was performed for this update.
+
 ## 1. Executive summary
 
 OctoGate is a publicly accessible MVP for owner-controlled execution by independent trading robots on X Layer. It has scoped robot credentials and executors, isolated vaults, enforceable on-chain controls, durable activity/reconciliation, three standalone reference robots, and a completed genuine TapeOut Breaker #17 plus Uniswap V3 mainnet demonstration.

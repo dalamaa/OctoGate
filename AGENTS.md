@@ -10,6 +10,17 @@ OctoGate is execution and trade-management infrastructure for independent tradin
 - Developer promise: **Build the strategy. We'll handle the infrastructure.**
 - OctoGate is not an AI trading robot, strategy generator, market-prediction product, or strategy marketplace.
 
+## Enduring product philosophy
+
+- Freedom to experiment is the primary customer value; financial protections enable that freedom rather than defining the whole product.
+- Customers supply judgment and define supported rules. Independent robots supply strategies. OctoGate supplies unified operating, authorization, capital-control and activity infrastructure.
+- Remain strategy-agnostic: never assign a robot a risk classification or infer its financial character from its name, avatar, tags or strategy description.
+- Do not impose arbitrary robot-count or capital-allocation limits. Capacity at 10,000 robots is an illustrative ambition, not a verified claim.
+- Granular control extends beyond capital to permissions and coordination. A conditional permission governs a requested operation; a conditional action initiates a separate operation and needs its own authority, idempotency, reconciliation and failure handling.
+- Sophisticated infrastructure should produce a simple customer experience. Keep guided simulation, unrestricted exploration and authenticated live mode visibly distinct.
+- Describe live, historical mainnet, local/testnet, cooperative-robot and preview-only capabilities truthfully. A browser or backend-only rule is not a universal on-chain guarantee, and an action request is not a fill or closure.
+- Never imply guaranteed profit, capital preservation or protection from all market loss.
+
 ## Architectural constraints
 
 - Prefer a modular monolith with Fastify, TypeScript, PostgreSQL, Drizzle, Viem, Solidity, Foundry, and a persistent execution worker.

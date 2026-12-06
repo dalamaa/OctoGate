@@ -3,6 +3,8 @@
   "product": {
     "name": "OctoGate",
     "tagline": "More strategies. More freedom. One platform.",
+    "fundamentalPromise": "Yours is to define the rules. Ours is to make it happen.",
+    "pillars": ["freedom to experiment", "simplicity", "financial protection", "conditional coordination", "conditional actions"],
     "description": "Owner-controlled X Layer execution and trade-management infrastructure for multiple independent spot trading robots.",
     "customerProblem": "Experimenting with several independent robots fragments capital, permissions, monitoring and coordination across wallets and dashboards.",
     "valueProposition": "One owner-controlled portfolio gives each compatible robot an isolated capital boundary and scoped execution while unifying control and activity.",
@@ -29,6 +31,14 @@
     "syntheticTestnet": "Historical chain-1952 proof used synthetic policy and router components; it is not the genuine mainnet proof.",
     "forkReplay": "A deterministic previous-block replay of a failed mainnet transaction exposes the internal TapeOut deny result; the reverted receipt alone does not.",
     "genuineMainnet": "Historical chain-196 receipts record the bounded, owner-authorized contract, swap, revocation and withdrawal lifecycle. No robot vault remains funded."
+  },
+  "interactiveDemo": {
+    "status": "browser-local simulation only",
+    "guidedStartingPortfolioUsd": 6000,
+    "startingRobotAllocationsUsd": { "Atlas": 1000, "Nova": 1000, "Orion": 1000 },
+    "startingAvailableFundsUsd": 3000,
+    "capabilities": ["add and present robots", "allocate and recover simulated funds", "per-robot amount and asset decisions", "pause and qualifying-exit preview", "revocation preview", "create/edit/enable/disable/remove conditional rules", "simulated calendar, market, capital, performance and robot-activity inputs", "conditional close request preview"],
+    "enforcementBoundary": "No browser-laboratory rule is a live contract or TapeOut rule; close requests are not fills. Direct executor calls bypass cooperative backend-only conditions."
   },
   "architecture": {
     "network": "X Layer mainnet",
@@ -70,14 +80,14 @@
     "source": "https://github.com/dalamaa/OctoGate/blob/main/MAINNET_DEMONSTRATION_EVIDENCE.md"
   },
   "implementedCapabilities": ["owner-controlled portfolio discovery and creation", "three independent robot vaults in the bounded proof", "fixed-token allocation and token-unit trade limits", "asset and router allowlists", "pause and exit-only controls", "directed cross-robot entry conflict", "scoped credentials and executor revocation", "owner-only withdrawals", "durable order states and receipt reconciliation"],
-  "unsupportedOrUnverified": ["percentage allocation or spend controls", "weekly drawdown or loss limits", "execution schedules", "audited or production-safe contracts", "verified paying customers or revenue", "full real-OKX extension sign-in, refresh and disconnect acceptance"],
+  "unsupportedOrUnverified": ["percentage allocation or spend controls", "live weekly drawdown or loss limits", "live calendar and market-price rules", "live conditional position closure", "10,000-robot capacity or cost", "audited or production-safe contracts", "verified paying customers or revenue", "full real-OKX extension sign-in, refresh and disconnect acceptance"],
   "plannedCapabilities": ["independent contract security review", "stronger normalized accounting and reorg handling", "real-user wallet and customer validation", "possible paid convenience and scale features after validation"],
   "verification": {
     "evidenceVerifiedDate": "2026-12-05",
-    "releaseRevision": "evaluation-2026-12-05",
-    "releaseRevisionScope": "Git release tag for this evaluation update; prior customer walkthrough/evidence baseline was ce440a4",
+    "releaseRevision": "product-controls-2026-12-05",
+    "releaseRevisionScope": "Git release tag for the product-philosophy and browser-local conditional-rule update; historical mainnet evidence baseline remains ce440a4",
     "evidenceBaselineRevision": "ce440a4",
-    "testResults": "This evaluation release: TypeScript build/typecheck, evidence consistency, and local Playwright desktop/mobile passed. Prior product release: wallet-provider and wallet-auth harnesses, security/sandbox/robot smoke tests, 18 controller tests, and public desktop/mobile Playwright passed. These are not a substitute for real extension acceptance or an audit.",
+    "testResults": "This product-controls release: TypeScript build/typecheck, evidence consistency, pure conditional-rule tests, local Playwright desktop/mobile, wallet-provider/auth harnesses, security/sandbox/robot smoke tests, and 18 controller tests passed. Public desktop/mobile browser acceptance is recorded in PROGRESS.md after deployment. These are not a substitute for real extension acceptance or an audit.",
     "deploymentStatus": "Public HTTPS deployment status and exact Git revision are recorded in PROGRESS.md after release verification; no blockchain transaction is required.",
     "source": "https://github.com/dalamaa/OctoGate/blob/main/PROGRESS.md"
   },

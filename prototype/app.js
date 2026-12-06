@@ -52,6 +52,12 @@ const DEMO_ROBOT_KEYS = {
   kestrel: 'demo_kestrel_key',
   northstar: 'demo_northstar_key'
 };
+// These are simulated sandbox credentials only. Never use browser storage for live robot or wallet secrets.
+const sandboxCredentialStorageKey = id => `octogate.sandboxCredential.v1:${id}`;
+function sandboxRobotCredential(id) {
+  if (DEMO_ROBOT_KEYS[id]) return DEMO_ROBOT_KEYS[id];
+  try { return localStorage.getItem(sandboxCredentialStorageKey(id)) || ''; } catch { return ''; }
+}
 const API_ORIGIN = String(window.__OCTOGATE_API_ORIGIN__ || '').replace(/\/$/, '');
 function apiUrl(path) { return /^https?:\/\//i.test(path) ? path : `${API_ORIGIN}${path}`; }
 function apiFetch(path, options) { return fetch(apiUrl(path), options); }
@@ -199,23 +205,36 @@ function publicShell(content) {
 function button(label, action, kind = 'secondary', extra = '') {
   return `<button class="button ${kind} ${extra}" data-action="${action}">${label}</button>`;
 }
-function robotAvatar(robot) { return `<span class="robot-avatar ${robot.className}">${robot.initials}</span>`; }
+function robotIdentityKey(robotId) { return `octogate.robotIdentity.v1:${(walletState.address || 'sandbox').toLowerCase()}:${robotId}`; }
+function robotIdentity(robotId) {
+  try { const value = JSON.parse(localStorage.getItem(robotIdentityKey(robotId)) || 'null'); return value && typeof value === 'object' ? value : null; } catch { return null; }
+}
+function applyRobotIdentity(robot) {
+  const identity = robotIdentity(robot.id);
+  if (!identity) return robot;
+  return { ...robot, name: String(identity.name || robot.name).slice(0, 80), initials: String(identity.name || robot.name).slice(0, 2).toUpperCase(), identityDescription: String(identity.description || '').slice(0, 100), identityTags: Array.isArray(identity.tags) ? identity.tags.map(tag => String(tag).slice(0, 30)).slice(0, 5) : [], identityAvatar: Number(identity.avatar) || 1 };
+}
+function robotAvatar(robot) {
+  const seed = [...String(robot.id || robot.name || 'robot')].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  const style = Number.isInteger(robot.identityAvatar) && robot.identityAvatar >= 1 && robot.identityAvatar <= 5 ? robot.identityAvatar : seed % 5 + 1;
+  return `<span class="robot-avatar robot-identity-${style}" aria-hidden="true">${escapeHtml(robot.initials || String(robot.name || 'R').slice(0, 2).toUpperCase())}</span>`;
+}
 function robotCard(robot) {
   const negative = robot.pnl.startsWith('-');
   const active = robot.active ?? robot.status === 'Active';
   return `<article class="robot-card">
-    <div class="robot-card-header"><div class="robot-name">${robotAvatar(robot)}<div><h3>${robot.name}</h3><span class="robot-method">${robot.method}</span></div></div><span class="robot-status ${active ? 'active' : 'paused'}"><span class="status-dot ${active ? 'teal' : ''}"></span>${active ? 'Entries enabled' : 'Paused'}</span></div>
+    <div class="robot-card-header"><div class="robot-name">${robotAvatar(robot)}<div><h3>${escapeHtml(robot.name)}</h3><span class="robot-method">${escapeHtml(robot.identityDescription || robot.method)}</span>${robot.identityTags?.length ? `<span class="robot-method">${robot.identityTags.map(escapeHtml).join(' · ')}</span>` : ''}</div></div><span class="robot-status ${active ? 'active' : 'paused'}"><span class="status-dot ${active ? 'teal' : ''}"></span>${active ? 'Entries enabled' : 'Paused'}</span></div>
     <div class="robot-metric"><div><small class="kpi-label">Current equity</small><strong class="robot-equity">${robot.equity}</strong></div><span class="robot-pnl ${negative ? 'change-negative' : ''}">${robot.pnlPct}</span></div>
     <div class="robot-details"><div class="detail-line"><span>Initial allocation</span><strong>${robot.allocation}</strong></div><div class="detail-line"><span>Connection evidence</span><strong>${robot.health}</strong></div><div class="detail-line"><span>Restriction</span><strong>${robot.limit}</strong></div></div>
-    <div class="robot-actions"><button class="button small secondary" data-route="robot" data-robot="${robot.id}">View details</button>${active ? '<button class="button small ghost" data-action="pause-robot" data-robot="' + robot.id + '">Pause</button>' : '<button class="button small ghost" data-action="resume-robot" data-robot="' + robot.id + '">Resume</button>'}</div>
+    <div class="robot-actions"><button class="button small secondary" data-route="robot" data-robot="${escapeHtml(robot.id)}">View details</button><button class="button small ghost" data-action="edit-robot-identity" data-robot="${escapeHtml(robot.id)}">Edit identity</button>${active ? '<button class="button small ghost" data-action="pause-robot" data-robot="' + escapeHtml(robot.id) + '">Pause</button>' : '<button class="button small ghost" data-action="resume-robot" data-robot="' + escapeHtml(robot.id) + '">Resume</button>'}</div>
   </article>`;
 }
 
 function renderLanding() {
   return publicShell(`<section class="hero">
-    <div class="hero-copy-block"><p class="eyebrow">Sophisticated control. Simple experience.</p><h1>More strategies.<br><span>More freedom.</span><br>One platform.</h1><p class="hero-copy">Try compatible automated strategies without juggling separate balances and dashboards. OctoGate brings independent robots together while you choose each robot’s capital, permissions and coordination rules.</p><div class="button-row"><a class="button primary" href="/demo">Explore interactive demo</a>${hasWalletSession() ? button('Open portfolio', 'open-portfolio', 'secondary') : button('Connect wallet', 'connect-wallet', 'secondary')}<a class="button secondary" href="/evidence">View verified mainnet evidence</a></div><div class="hero-proof"><span><span class="status-dot teal"></span> Wallet-owned accounts</span><span><span class="status-dot teal"></span> Scoped robot access</span><span><span class="status-dot"></span> X Layer</span></div></div>
+    <div class="hero-copy-block"><p class="eyebrow">Sophisticated control. Simple experience.</p><h1>More strategies.<br><span>More freedom.</span><br>One platform.</h1><p class="hero-copy">Try compatible automated strategies without juggling separate balances and dashboards. Choose each robot’s capital, supported permissions and coordination rules. Yours is to define the rules. Ours is to make it happen.</p><div class="button-row"><a class="button primary" href="/demo">Explore interactive demo</a>${hasWalletSession() ? button('Open portfolio', 'open-portfolio', 'secondary') : button('Connect wallet', 'connect-wallet', 'secondary')}<a class="button secondary" href="/evidence">View verified mainnet evidence</a></div><div class="hero-proof"><span><span class="status-dot teal"></span> Wallet-owned accounts</span><span><span class="status-dot teal"></span> Scoped robot access</span><span><span class="status-dot"></span> X Layer</span></div></div>
     <div class="hero-preview" aria-label="OctoGate operating model"><div class="preview-top"><strong>How OctoGate works</strong><span>Control stays with you</span></div><div class="preview-balance"><small>One portfolio boundary</small><strong>Clear ownership</strong><span>Every robot operates inside its own account.</span></div><div class="preview-rows"><div class="preview-row"><span class="preview-step">01</span><div><strong>Connect your wallet</strong><span>Discover or create a portfolio you own.</span></div><span class="preview-state">Owner</span></div><div class="preview-row"><span class="preview-step">02</span><div><strong>Register a robot</strong><span>Give one executor one scoped credential.</span></div><span class="preview-state">Isolated</span></div><div class="preview-row"><span class="preview-step">03</span><div><strong>Set the rules</strong><span>Choose approved assets, trade limits, and robot conflicts.</span></div><span class="preview-state">Explicit</span></div><div class="preview-row"><span class="preview-step">04</span><div><strong>Review activity</strong><span>Follow requests from preparation to receipt.</span></div><span class="preview-state">Traceable</span></div></div></div>
-  </section><section class="split-section"><article class="proposition"><p class="eyebrow">For traders</p><h2>Try more strategies without juggling more accounts.</h2><p>Manage independent robot capital and permissions from one place. Pause one robot without interrupting the rest, and withdraw without asking the robot.</p><a class="text-button" href="/demo">Explore Alex’s interactive demo <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></a></article><article class="proposition"><p class="eyebrow">For developers</p><h2>Build the strategy. We'll handle the infrastructure.</h2><p>Use a scoped API for order preparation, transaction attachment, and execution status. Your robot keeps its strategy and signer while OctoGate enforces the owner's boundaries.</p><button class="text-button" data-route="developers">Open quick start <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></button></article></section><section class="landing-footnote"><strong>Explore freely. Automate confidently. Stay in control.</strong><span>TapeOut coordinates entry decisions; independent vault rules protect capital. Your robots keep their strategies.</span><a class="text-button" href="/evidence">Review verified mainnet evidence</a></section>`);
+  </section><section class="split-section"><article class="proposition"><p class="eyebrow">For traders</p><h2>Try more strategies without juggling more accounts.</h2><p>Manage independent robot capital and permissions from one place. Pause one robot without interrupting the rest, and withdraw without asking the robot.</p><a class="text-button" href="/demo">Explore Alex’s interactive demo <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></a></article><article class="proposition"><p class="eyebrow">For developers</p><h2>Build the strategy. We'll handle the infrastructure.</h2><p>Use a scoped API for order preparation, transaction attachment, and execution status. Your robot keeps its strategy and signer while OctoGate enforces the owner's boundaries.</p><button class="text-button" data-route="developers">Open quick start <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></button></article></section><section class="landing-footnote"><strong>Explore freely. Automate confidently. Stay in control.</strong><span>TapeOut coordinates a supported entry decision; independent vault rules limit robot authority and exposure. Your robots keep their strategies.</span><a class="text-button" href="/evidence">Review verified mainnet evidence</a></section>`);
 }
 
 function renderPortfolio() {
@@ -338,7 +357,7 @@ function renderRobotsLiveLegacy() {
 function renderLivePortfolio() {
   const state = livePortfolio?.state;
   const liveRobots = state?.robots || [];
-  return shell('portfolio', `<div class="page-header"><div><p class="eyebrow">Authenticated on-chain account</p><h1>Portfolio overview</h1><p class="page-description">This view is owned by ${escapeHtml(shortAddress(walletState.address))}. Vault state is read from the configured ${escapeHtml(liveConfig.chain.name)} controller.</p><div class="live-note"><span class="status-dot teal"></span> Live chain reads · ${escapeHtml(state?.controllerAddress || 'controller not configured')} · block ${escapeHtml(state?.blockNumber || 'unknown')}</div></div><div class="button-row">${button('Manage funds', 'open-funds', 'secondary')}${button('Connect robot', 'connect-robot', 'primary')}</div></div><section class="kpi-grid" aria-label="Live portfolio summary"><article class="kpi-card"><div class="kpi-label">Portfolio owner</div><div class="kpi-value mono">${escapeHtml(shortAddress(state?.owner))}</div><div class="kpi-foot"><span>Verified against controller.owner()</span></div></article><article class="kpi-card"><div class="kpi-label">Robot vaults</div><div class="kpi-value">${liveRobots.length}</div><div class="kpi-foot"><span>Read from robotIds()</span></div></article><article class="kpi-card"><div class="kpi-label">Global entries</div><div class="kpi-value">${state?.globalPaused ? 'Paused' : 'Open'}</div><div class="kpi-foot"><span>Owner-controlled contract state</span></div></article><article class="kpi-card"><div class="kpi-label">Policy circuit</div><div class="kpi-value">#${escapeHtml(state?.policyCircuitId || '—')}</div><div class="kpi-foot"><span>Live processor only where deployed</span></div></article></section><section class="panel"><div class="panel-header"><div><h2>On-chain robot vaults</h2><p class="panel-subtitle">Balances and permissions are not inferred from demo data.</p></div><span class="tag positive">Live read</span></div><table class="order-table"><thead><tr><th>Robot ID</th><th>Vault</th><th>Executor</th><th>State</th><th>Limit</th></tr></thead><tbody>${liveRobots.length ? liveRobots.map(robot => `<tr><td class="mono">${escapeHtml(robot.robotId.slice(0, 10))}…</td><td class="mono">${escapeHtml(shortAddress(robot.vault))}</td><td class="mono">${escapeHtml(shortAddress(robot.executor))}</td><td>${robot.paused ? 'Paused' : robot.exitOnly ? 'Exit-only' : 'Open'}</td><td class="mono">${escapeHtml(robot.maxTradeAmount)}</td></tr>`).join('') : '<tr><td colspan="5">No vaults exist yet. Connect a wallet and create the first vault.</td></tr>'}</tbody></table></section>`);
+  return shell('portfolio', `<div class="page-header"><div><p class="eyebrow">Authenticated on-chain account</p><h1>Portfolio overview</h1><p class="page-description">This view is owned by ${escapeHtml(shortAddress(walletState.address))}. Vault state is read from the configured ${escapeHtml(liveConfig.chain.name)} controller.</p><div class="live-note"><span class="status-dot teal"></span> Live chain reads · ${escapeHtml(state?.controllerAddress || 'controller not configured')} · block ${escapeHtml(state?.blockNumber || 'unknown')}</div></div><div class="button-row">${button('Manage funds', 'open-funds', 'secondary')}${button('Connect robot', 'connect-robot', 'primary')}</div></div><section class="kpi-grid" aria-label="Live portfolio summary"><article class="kpi-card"><div class="kpi-label">Portfolio owner</div><div class="kpi-value mono">${escapeHtml(shortAddress(state?.owner))}</div><div class="kpi-foot"><span>Verified against controller.owner()</span></div></article><article class="kpi-card"><div class="kpi-label">Connected robots</div><div class="kpi-value">${liveRobots.length}</div><div class="kpi-foot"><span>Read from robotIds()</span></div></article><article class="kpi-card"><div class="kpi-label">Global entries</div><div class="kpi-value">${state?.globalPaused ? 'Paused' : 'Open'}</div><div class="kpi-foot"><span>Owner-controlled contract state</span></div></article><article class="kpi-card"><div class="kpi-label">Policy circuit</div><div class="kpi-value">#${escapeHtml(state?.policyCircuitId || '—')}</div><div class="kpi-foot"><span>Live processor only where deployed</span></div></article></section><section class="panel"><div class="panel-header"><div><h2>Connected robot vaults</h2><p class="panel-subtitle">Balances and permissions are not inferred from demo data.</p></div><span class="tag positive">Live read</span></div><table class="order-table"><thead><tr><th>Robot</th><th>Vault</th><th>Executor</th><th>State</th><th>Limit</th></tr></thead><tbody>${liveRobots.length ? liveRobots.map(robot => `<tr><td><strong>${escapeHtml(liveRobotName(robot.robotId))}</strong><br><span class="mono">${escapeHtml(robot.robotId.slice(0, 10))}…</span></td><td class="mono">${escapeHtml(shortAddress(robot.vault))}</td><td class="mono">${escapeHtml(shortAddress(robot.executor))}</td><td>${robot.paused ? 'Paused' : robot.exitOnly ? 'Exit-only' : 'Open'}</td><td class="mono">${escapeHtml(robot.maxTradeAmount)}</td></tr>`).join('') : '<tr><td colspan="5">No vaults exist yet. Connect a wallet and create the first vault.</td></tr>'}</tbody></table></section>`);
 }
 
 function renderLiveRobots() {
@@ -1040,6 +1059,7 @@ async function hydrateLivePortfolio() {
     color: index === 1 ? 'violet' : index === 2 ? 'teal' : 'amber',
     controls: { maxTradeUsd: 0, reserveFloorUsd: 0, maxDailyLossUsd: 0, allowedAssets: [], allowedVenues: [], exitOnly: robot.exitOnly },
   }));
+  robots = robots.map(applyRobotIdentity);
   if (!robots.some(robot => robot.id === selectedRobotId)) selectedRobotId = robots[0]?.id || '';
   dashboardSnapshot = { mode: 'live', simulated: false, account: { robotCount: robots.length }, robots, orders: activityResult.status === 'fulfilled' ? activityResult.value.orders || [] : [], policy: { circuit: 'Breaker', circuitId: state.policyCircuitId } };
   renderRoute();
@@ -1171,6 +1191,12 @@ function openLiveConnectionModal() {
   }
   openModal({ title: 'Connect an external robot', description: 'Create a separate on-chain vault, then issue one scoped credential to the robot developer.', body: `<div class="form-stack"><div class="field"><label for="live-robot-name">Robot name</label><input id="live-robot-name" value="Independent strategy" maxlength="80"/></div><div class="field"><label for="live-robot-id">Robot identifier</label><input id="live-robot-id" value="robot-${Date.now().toString(36)}" maxlength="80"/><p class="field-help">This identifier is hashed into the controller registry. It is not a strategy or account secret.</p></div><div class="field"><label for="live-robot-executor">Robot executor wallet</label><input id="live-robot-executor" placeholder="0x…" maxlength="42"/><p class="field-help">The robot signs its own prepared swap call from this address. OctoGate never receives its private key.</p></div><div class="confirmation-box"><strong>What will happen</strong><p>Your wallet will create the vault. After the receipt, the API stores only a hash of a new scoped robot credential. No funds move.</p></div></div>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" data-action="create-live-vault">Create vault and credential</button>` });
 }
+function openRobotIdentityModal(robotId) {
+  const robot = robots.find(candidate => candidate.id === robotId);
+  if (!robot) return;
+  const identity = robotIdentity(robotId) || {};
+  openModal({ title: `Present ${escapeHtml(robot.name)}`, description: 'Avatar, description and tags are display preferences saved in this browser only. They do not rename an on-chain vault, change API credentials or alter permissions.', body: `<div class="form-stack"><div class="field"><label for="identity-name">Display name</label><input id="identity-name" maxlength="80" value="${escapeHtml(identity.name || robot.name)}"></div><div class="field"><label for="identity-description">Strategy description (optional)</label><input id="identity-description" maxlength="100" value="${escapeHtml(identity.description || '')}"></div><div class="field"><label for="identity-tags">Your tags (optional, comma-separated)</label><input id="identity-tags" maxlength="160" value="${escapeHtml((identity.tags || []).join(', '))}"></div><div class="field"><label for="identity-avatar">Avatar style</label><select id="identity-avatar">${['Slate', 'Violet', 'Teal', 'Amber', 'Coral'].map((label, index) => `<option value="${index + 1}" ${Number(identity.avatar) === index + 1 ? 'selected' : ''}>${label}</option>`).join('')}</select></div></div>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" data-action="save-robot-identity" data-robot="${escapeHtml(robotId)}">Save display</button>` });
+}
 function openLiveFundsModal(kind) {
   const assets = liveConfig?.assets || [];
   const assetOptions = assets.map(asset => `<option value="${asset.address}">${asset.symbol}</option>`).join('');
@@ -1263,6 +1289,7 @@ function applyDashboard(snapshot) {
     credentialId: robot.credentialId,
     controls: robot.controls
   }));
+  robots = robots.map(applyRobotIdentity);
   renderRoute();
 }
 
@@ -1310,6 +1337,17 @@ document.addEventListener('click', event => {
   if (action === 'exit-sandbox') { workspaceMode = 'account'; dashboardSnapshot = null; currentRoute = 'landing'; renderRoute(); showToast('Sandbox closed', 'Wallet-owned account state is ready when you connect.'); }
   if (action === 'connect-robot') { if (isLiveMode() || hasWalletSession()) openLiveConnectionModal(); else openConnectionModal(); }
   if (action === 'register-sandbox-robot') { openSandboxRobotModal(); }
+  if (action === 'edit-robot-identity') { openRobotIdentityModal(actionNode.dataset.robot || ''); }
+  if (action === 'save-robot-identity') {
+    const robotId = actionNode.dataset.robot || '';
+    const robot = robots.find(candidate => candidate.id === robotId);
+    const name = document.querySelector('#identity-name')?.value?.trim();
+    if (!robot || !name) { showToast('Name required', 'Enter a display name before saving.'); return; }
+    const identity = { name, description: document.querySelector('#identity-description')?.value?.trim() || '', tags: (document.querySelector('#identity-tags')?.value || '').split(',').map(tag => tag.trim()).filter(Boolean).slice(0, 5), avatar: Number(document.querySelector('#identity-avatar')?.value) || 1 };
+    try { localStorage.setItem(robotIdentityKey(robotId), JSON.stringify(identity)); } catch { showToast('Display not saved', 'Browser storage is unavailable; try again after enabling it.'); return; }
+    robots = robots.map(candidate => candidate.id === robotId ? applyRobotIdentity(candidate) : candidate);
+    closeModal(); renderRoute(); showToast('Display saved', `${name} will appear with this identity in this browser.`);
+  }
   if (action === 'submit-sandbox-order') { openSandboxOrderModal(); }
   if (action === 'edit-portfolio-controls') { openControlModal('portfolio'); }
   if (action === 'edit-robot-controls') { openControlModal('robot', actionNode.dataset.robot || ''); }
@@ -1389,9 +1427,9 @@ document.addEventListener('click', event => {
   if (action === 'confirm-revoke') {
     const robotId = actionNode.dataset.robot || selectedRobotId;
     const robot = robots.find(candidate => candidate.id === robotId);
-    apiFetch(`/v1/credentials/${robot?.credentialId || ''}/revoke`, { method: 'POST', headers: { Authorization: `Bearer ${DEMO_ROBOT_KEYS[robotId] || ''}` } })
+    apiFetch(`/v1/credentials/${robot?.credentialId || ''}/revoke`, { method: 'POST', headers: { Authorization: `Bearer ${sandboxRobotCredential(robotId)}` } })
       .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'Credential was not revoked'); return payload; })
-      .then(() => { closeModal(); return hydrateDemoDashboard(); })
+      .then(() => { delete DEMO_ROBOT_KEYS[robotId]; try { localStorage.removeItem(sandboxCredentialStorageKey(robotId)); } catch { /* Backend revocation remains authoritative. */ } closeModal(); return hydrateDemoDashboard(); })
       .then(() => showToast('Credential revoked', `${robot?.name || 'Robot'} can no longer submit demo requests.`))
       .catch(error => showToast('Credential not revoked', error.message));
   }
@@ -1464,6 +1502,7 @@ document.addEventListener('submit', event => {
         .then(result => {
           const key = result.robot.id.replace('robot_', '');
           DEMO_ROBOT_KEYS[key] = result.credential;
+          try { localStorage.setItem(sandboxCredentialStorageKey(key), result.credential); } catch { /* Current-page sandbox use still works without browser storage. */ }
           closeModal();
           return hydrateDemoDashboard().then(() => showToast('Robot registered', `${result.robot.name} has an isolated virtual balance and scoped sandbox credential.`));
         })
@@ -1479,7 +1518,7 @@ document.addEventListener('submit', event => {
     }
     if (formKind === 'order') {
       const robotId = String(data.get('robotId') || '');
-      const robotKey = DEMO_ROBOT_KEYS[robotId.replace('robot_', '')];
+      const robotKey = sandboxRobotCredential(robotId.replace('robot_', ''));
       if (!robotKey) { showToast('Credential unavailable', 'Register this robot again in the current browser session before submitting its order.'); return; }
       apiFetch('/v1/orders', { method: 'POST', headers: { Authorization: `Bearer ${robotKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `sandbox-ui-${Date.now()}` }, body: JSON.stringify({ asset: data.get('asset'), side: data.get('side'), quoteAmount: Number(data.get('quoteAmount') || 0), slippageBps: 50, expiry: new Date(Date.now() + 15 * 60 * 1000).toISOString(), exitOrder: data.get('exitOrder') === 'on', provider: 'demo' }) })
         .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'The simulated order could not be submitted.'); return payload; })
