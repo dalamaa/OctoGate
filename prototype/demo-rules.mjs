@@ -4,7 +4,7 @@ export const CONDITION_TYPES = Object.freeze({
   hour: { label: 'Hour (UTC)', unit: 'hour', operators: ['at-least', 'below'] },
   btc: { label: 'BTC price (USD)', unit: 'usd', operators: ['at-least', 'above', 'below', 'crosses-below'] },
   eth: { label: 'ETH price (USD)', unit: 'usd', operators: ['at-least', 'below'] },
-  available: { label: 'Available funds (USD)', unit: 'usd', operators: ['at-least', 'below'] },
+  available: { label: 'Available funds (USD)', unit: 'usd', operators: ['at-least', 'above', 'below'] },
   portfolio: { label: 'Total portfolio (USD)', unit: 'usd', operators: ['at-least', 'below'] },
   weeklyReturn: { label: 'Weekly portfolio return (%)', unit: 'percent', operators: ['above', 'below'] },
   drawdown: { label: 'Robot drawdown (%)', unit: 'percent', operators: ['at-least', 'above'] },

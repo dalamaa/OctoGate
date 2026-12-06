@@ -174,7 +174,8 @@ import { CONDITION_TYPES, decide, presets } from './demo-rules.mjs';
   }
   function ruleFromForm() {
     const form = $('#lab-rule-form');
-    return { id: form.elements.editId.value || crypto.randomUUID(), name: form.elements.name.value.trim(), targets: [...$('#lab-targets').selectedOptions].map(option => option.value), effect: form.elements.effect.value, match: form.elements.match.value, enabled: true, conditions: [...$('#lab-condition-rows').children].map(row => ({ type: row.querySelector('.condition-type').value, operator: row.querySelector('.condition-operator').value, value: row.querySelector('.condition-value').value })) };
+    const existing = state.rules.find(rule => rule.id === form.elements.editId.value);
+    return { id: form.elements.editId.value || crypto.randomUUID(), name: form.elements.name.value.trim(), targets: [...$('#lab-targets').selectedOptions].map(option => option.value), effect: form.elements.effect.value, match: form.elements.match.value, enabled: existing?.enabled ?? true, conditions: [...$('#lab-condition-rows').children].map(row => ({ type: row.querySelector('.condition-type').value, operator: row.querySelector('.condition-operator').value, value: row.querySelector('.condition-value').value })) };
   }
   function previewRule() {
     const rule = ruleFromForm();

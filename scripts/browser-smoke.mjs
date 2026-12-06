@@ -117,6 +117,7 @@ async function run() {
       await page.locator('#identity-avatar').selectOption('3');
       await page.locator('[data-action="save-robot-identity"]').click();
       assert((await page.locator('.robot-card', { hasText: 'My browser strategy' }).count()) === 1, 'Robot display identity was not applied.');
+      assert((await page.locator('.robot-card', { hasText: 'My browser strategy' }).locator('.robot-avatar.robot-identity-3').count()) === 1, 'Selected robot avatar was not applied to the sandbox card.');
       await page.reload({ waitUntil: 'networkidle' });
       await openSandbox(page);
       assert((await page.locator('.robot-card', { hasText: 'My browser strategy' }).count()) === 1, 'Robot display identity did not persist in this browser after reload.');
@@ -144,12 +145,14 @@ async function run() {
       await page.locator('[data-route="activity"]').first().click();
       await page.locator("#app-view h1", { hasText: "Activity" }).waitFor();
       assert(await page.locator(".order-table tbody tr").count() > 0, "Sandbox activity did not record the workflow.");
+      assert((await page.locator('.order-table .robot-identity-inline .robot-avatar.robot-identity-3').count()) > 0, 'Activity did not carry the selected robot avatar.');
 
       await page.locator('[data-route="controls"]').first().click();
       await page.locator("#app-view h1", { hasText: "Controls" }).waitFor();
       const controls = await assertNoHorizontalOverflow(page, "controls desktop");
       assert(await page.locator(".control-sections").count() === 1, "Controls page did not render the three summary sections.");
       assert(await page.locator(".control-section").count() === 3, "Controls page does not have portfolio, robot, and cross-robot sections.");
+      assert((await page.locator('.control-section .robot-identity-inline .robot-avatar.robot-identity-3').count()) > 0, 'Robot controls did not carry the selected avatar.');
       const controlBoxes = await page.locator(".control-section").evaluateAll(nodes => nodes.map(node => {
         const box = node.getBoundingClientRect();
         return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };

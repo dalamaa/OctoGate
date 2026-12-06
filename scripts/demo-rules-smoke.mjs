@@ -10,6 +10,9 @@ assert(result('atlas').reasons.includes('Capital protection'));
 assert(result('atlas').reasons.includes('Performance-based coordination'));
 assert(result('orion').allowed, 'Unaffected robot should remain eligible.');
 assert(result('nova').reasons.some(reason => reason.startsWith('Combined conditions')));
+assert.equal(conditionResult({ type: 'available', operator: 'above', value: 2000 }, inputs, 'nova').matched, false);
+assert.equal(conditionResult({ type: 'available', operator: 'above', value: 2000 }, { ...inputs, available: 2001 }, 'nova').matched, true);
+assert.equal(result('nova', [options.find(rule => rule.id === 'combined')], { day: 'Tuesday', available: 2001, active: { ...inputs.active, atlas: false } }).allowed, true, 'Combined preset should release Nova when every condition is satisfied.');
 assert(result('atlas').actions.some(action => action.includes('closure request only')));
 assert.equal(conditionResult({ type: 'btc', operator: 'crosses-below', value: 80000 }, inputs, 'atlas', { btc: 80000 }).matched, true);
 assert.equal(conditionResult({ type: 'btc', operator: 'crosses-below', value: 80000 }, inputs, 'atlas', { btc: 79999 }).matched, false);
@@ -25,4 +28,4 @@ assert.equal(result('orion').allowed, false, 'Allow or other rule must not overr
 assert.equal(decide({ robotId: 'orion', amountCents: 5000, asset: 'WOKB', exit: true, robots, rules: options, inputs }).allowed, true, 'Qualifying exit remains allowed when entry is restricted.');
 robots.orion.revoked = true;
 assert.equal(decide({ robotId: 'orion', amountCents: 5000, asset: 'WOKB', exit: true, robots, rules: [], inputs }).allowed, false, 'Revocation blocks requests.');
-console.log(JSON.stringify({ ok: true, scope: 'browser-local conditional evaluator', checks: 15 }));
+console.log(JSON.stringify({ ok: true, scope: 'browser-local conditional evaluator', checks: 18 }));
