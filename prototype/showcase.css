@@ -42,6 +42,7 @@
 .showcase-avatar.avatar-3 { background: #ddf1ec; color: #20685e; }
 .showcase-avatar.avatar-4 { background: #fff0d8; color: #805c1a; }
 .showcase-avatar.avatar-5 { background: #ffe8e4; color: #9b493e; }
+.showcase-avatar .robot-illustration { display: block; width: 78%; height: 78%; }
 .showcase-rule-list { display: grid; gap: 8px; margin: 10px 0; }
 .showcase-rule { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-md); }
 .showcase-rule p { margin: 4px 0 0; }

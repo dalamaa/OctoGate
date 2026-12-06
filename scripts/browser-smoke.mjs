@@ -118,6 +118,7 @@ async function run() {
       await page.locator('[data-action="save-robot-identity"]').click();
       assert((await page.locator('.robot-card', { hasText: 'My browser strategy' }).count()) === 1, 'Robot display identity was not applied.');
       assert((await page.locator('.robot-card', { hasText: 'My browser strategy' }).locator('.robot-avatar.robot-identity-3').count()) === 1, 'Selected robot avatar was not applied to the sandbox card.');
+      assert((await page.locator('.robot-card', { hasText: 'My browser strategy' }).locator('.robot-avatar svg.robot-illustration').count()) === 1, 'Selected avatar is not illustrated.');
       await page.reload({ waitUntil: 'networkidle' });
       await openSandbox(page);
       assert((await page.locator('.robot-card', { hasText: 'My browser strategy' }).count()) === 1, 'Robot display identity did not persist in this browser after reload.');
@@ -125,7 +126,9 @@ async function run() {
       await page.locator('[data-action="deposit-funds"]').first().click();
       await page.locator("#sandbox-funds-form").waitFor();
       await page.locator("#sandbox-fund-amount").fill("25");
-      await page.getByRole("button", { name: "Add capital", exact: true }).click();
+      await page.getByRole("button", { name: "Review deposit", exact: true }).click();
+      assert((await page.locator('#modal-root').innerText()).includes('Available funds:'), 'Sandbox deposit review omits balance impact.');
+      await page.getByRole("button", { name: "Confirm deposit", exact: true }).click();
       await page.locator("#sandbox-funds-form").waitFor({ state: "detached" });
 
       await page.locator('[data-action="allocate-funds"]').first().click();
@@ -133,8 +136,20 @@ async function run() {
       const browserRobotOption = await page.locator("#sandbox-fund-robot option").last().getAttribute("value");
       await page.locator("#sandbox-fund-robot").selectOption(browserRobotOption);
       await page.locator("#sandbox-fund-amount").fill("10");
-      await page.getByRole("button", { name: "Allocate capital", exact: true }).click();
+      await page.getByRole("button", { name: "Review allocation", exact: true }).click();
+      assert((await page.locator('#modal-root').innerText()).includes('My browser strategy'), 'Sandbox allocation review omits target robot.');
+      await page.getByRole("button", { name: "Confirm allocation", exact: true }).click();
       await page.locator("#sandbox-funds-form").waitFor({ state: "detached" });
+
+      await page.evaluate(() => window.navigate('funds'));
+      await page.locator('[data-action="withdraw-funds"]').first().click();
+      await page.locator('#sandbox-fund-robot').selectOption(browserRobotOption);
+      await page.locator('#sandbox-fund-amount').fill('5');
+      await page.getByRole('button', { name: 'Review withdrawal', exact: true }).click();
+      assert((await page.locator('#modal-root').innerText()).includes('My browser strategy'), 'Withdrawal review omits the source robot.');
+      await page.getByRole('button', { name: 'Confirm recovery', exact: true }).click();
+      await page.locator('#modal-root .modal').waitFor({ state: 'detached' });
+      await page.evaluate(() => window.navigate('portfolio'));
 
       await page.locator('[data-action="submit-sandbox-order"]').first().click();
       await page.locator("#sandbox-order-form").waitFor();
@@ -225,7 +240,12 @@ async function run() {
       await publicDemo.locator('#order-form button[type="submit"]').click();
       await publicDemo.getByText('Nova allowed in this simulated decision.').waitFor();
       await publicDemo.locator('#capital-form button[value="allocate"]').click();
+      assert(await publicDemo.locator('#capital-dialog').evaluate(node => node.open), 'Guided demo allocation did not show confirmation.');
+      await publicDemo.locator('#capital-confirm').click();
       assert((await publicDemo.locator('#demo-activity li').count()) >= 4, 'Demo capital and order decisions were not recorded together.');
+      await publicDemo.locator('#capital-form button[value="withdraw"]').click();
+      assert((await publicDemo.locator('#capital-review').innerText()).includes('back to available funds'), 'Guided demo recovery review is unclear.');
+      await publicDemo.locator('#capital-confirm').click();
       await publicDemo.locator('#lab-preset').selectOption('0');
       await publicDemo.locator('#add-preset').click();
       await publicDemo.locator('#conditions-form [name="day"]').selectOption('Monday');

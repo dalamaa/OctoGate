@@ -49,15 +49,17 @@ async function inspectViewport(browser, viewport) {
     await page.evaluate(() => window.navigate('controls'));
     await page.locator('#app-view h1', { hasText: 'Controls' }).waitFor();
     assert((await page.locator('.control-section').count()) === 3, 'The actual application sandbox controls are unavailable.');
-    assert((await page.locator('a[href="/demo#rule-lab"]').count()) === 1, 'The actual sandbox does not expose the separate conditional-rule laboratory boundary.');
+    assert((await page.locator('[data-action="add-automation-rule"]').count()) === 1, 'The actual sandbox does not expose its persisted Global automation editor.');
+    assert((await page.locator('.control-section').last().innerText()).includes('they do not protect live direct contract calls'), 'The sandbox automation boundary is not disclosed.');
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Public sandbox controls overflow.');
 
     await page.goto(`${baseUrl}/demo`, { waitUntil: "networkidle" });
     await page.locator("#demo-robots article").first().waitFor();
-    const sharedCss = await page.request.get(`${baseUrl}/prototype/styles.css?v=product-controls-3`);
+    const sharedCss = await page.request.get(`${baseUrl}/prototype/styles.css?v=product-controls-5`);
     assert(sharedCss.ok() && /no-store/i.test(sharedCss.headers()["cache-control"] || ""), "Shared stylesheet is not served fresh after release.");
     assert((await page.locator('.skip-link').evaluate(node => getComputedStyle(node).clipPath)) === 'inset(100%)', 'Unfocused skip link overlays the demo.');
     assert((await page.locator("#demo-robots article").count()) === 3, "The public demo does not show three robots.");
+    assert((await page.locator('#demo-robots .showcase-avatar svg.robot-illustration').count()) === 3, 'Robot avatars are still initials instead of illustrations.');
     const demoBanner = await page.locator(".showcase-banner").innerText();
     assert(/simulated funds/i.test(demoBanner) && /no wallet/i.test(demoBanner), "Browser-local demo boundary is unclear.");
     await page.locator('#order-form button[type="submit"]').click();

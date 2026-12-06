@@ -46,6 +46,7 @@ let walletPickerCandidates = [];
 let walletPickerRefreshTimer = null;
 let walletDiscoveryRequestInFlight = false;
 let activeModalKind = null;
+let pendingSandboxFunds = null;
 const DEMO_OWNER_KEY = 'demo_owner_key';
 const DEMO_ROBOT_KEYS = {
   atlas: 'demo_atlas_key',
@@ -217,7 +218,9 @@ function applyRobotIdentity(robot) {
 function robotAvatar(robot) {
   const seed = [...String(robot.id || robot.name || 'robot')].reduce((sum, char) => sum + char.charCodeAt(0), 0);
   const style = Number.isInteger(robot.identityAvatar) && robot.identityAvatar >= 1 && robot.identityAvatar <= 5 ? robot.identityAvatar : seed % 5 + 1;
-  return `<span class="robot-avatar robot-identity-${style}" aria-hidden="true">${escapeHtml(robot.initials || String(robot.name || 'R').slice(0, 2).toUpperCase())}</span>`;
+  const antenna = ['M24 12V5m-4 0h8', 'M24 12V4m0 0 5 4', 'M24 12V5m0 0-5 4', 'M18 12 15 5m15 7 3-7', 'M24 12V4m-5 3 5-3 5 3'][style - 1];
+  const eyes = ['<circle cx="17" cy="25" r="2"/><circle cx="31" cy="25" r="2"/>', '<path d="M14 25h7m6 0h7"/>', '<circle cx="17" cy="25" r="3"/><circle cx="31" cy="25" r="3"/>', '<path d="m14 26 4-3 4 3m4 0 4-3 4 3"/>', '<rect x="14" y="22" width="8" height="6" rx="2"/><rect x="26" y="22" width="8" height="6" rx="2"/>'][style - 1];
+  return `<span class="robot-avatar robot-identity-${style}" aria-hidden="true"><svg class="robot-illustration" viewBox="0 0 48 48" fill="none" focusable="false"><path d="${antenna}" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="5" y="17" width="38" height="27" rx="9" fill="currentColor" opacity=".18"/><rect x="7" y="14" width="34" height="26" rx="8" fill="white" stroke="currentColor" stroke-width="2"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round">${eyes}<path d="M19 33h10"/></g><path d="M3 23v8m42-8v8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></span>`;
 }
 function robotIdentityInline(robotId) {
   const normalizedId = String(robotId || '').replace(/^robot_/, '').toLowerCase();
@@ -1219,10 +1222,11 @@ function openSandboxRobotModal() {
   openModal({ title: 'Register a sandbox robot', description: 'Create an isolated virtual account with a simulated scoped credential.', body: `<form id="sandbox-robot-form" class="form-stack" data-sandbox-form="register-robot"><div class="field"><label for="sandbox-robot-name">Robot name</label><input id="sandbox-robot-name" name="name" value="New strategy" maxlength="80" required></div><div class="field"><label for="sandbox-robot-capital">Initial virtual capital</label><input id="sandbox-robot-capital" name="initialCapital" type="number" min="0" step="0.01" value="0" required><p class="field-help">This moves simulated USD from the sandbox reserve. No wallet or blockchain action is involved.</p></div></form>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit" form="sandbox-robot-form">Register robot</button>` });
 }
 function openSandboxFundsModal(kind = 'allocate') {
+  pendingSandboxFunds = null;
   const action = kind === 'withdraw' ? 'withdrawal' : kind;
   const title = kind === 'deposit' ? 'Add virtual capital' : kind === 'withdraw' ? 'Withdraw virtual capital' : 'Allocate virtual capital';
   const robotField = kind === 'deposit' ? '' : `<div class="field"><label for="sandbox-fund-robot">Robot account</label><select id="sandbox-fund-robot" name="robotId" required>${sandboxRobotOptions(selectedRobotId ? `robot_${selectedRobotId}` : '')}</select></div>`;
-  openModal({ title, description: 'Sandbox ledger update · no wallet request and no blockchain transaction.', body: `<form id="sandbox-funds-form" class="form-stack" data-sandbox-form="funds" data-fund-action="${action}">${robotField}<div class="field"><label for="sandbox-fund-amount">Amount in virtual USD</label><input id="sandbox-fund-amount" name="amountUsd" type="number" min="0.01" step="0.01" value="100.00" required></div><div class="confirmation-box"><strong>Simulated balance update</strong><p>${kind === 'deposit' ? 'The sandbox reserve increases.' : kind === 'withdraw' ? 'The selected robot returns virtual capital to the reserve.' : 'The sandbox reserve decreases and the selected robot balance increases.'}</p></div></form>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit" form="sandbox-funds-form">${kind === 'deposit' ? 'Add capital' : kind === 'withdraw' ? 'Withdraw capital' : 'Allocate capital'}</button>` });
+  openModal({ title, description: 'Sandbox ledger update · no wallet request and no blockchain transaction.', body: `<form id="sandbox-funds-form" class="form-stack" data-sandbox-form="funds" data-fund-action="${action}">${robotField}<div class="field"><label for="sandbox-fund-amount">Amount in virtual USD</label><input id="sandbox-fund-amount" name="amountUsd" type="number" min="0.01" step="0.01" value="100.00" required></div><div class="confirmation-box"><strong>Review before changing balances</strong><p>${kind === 'deposit' ? 'The sandbox reserve increases.' : kind === 'withdraw' ? 'The selected robot returns virtual capital to the reserve.' : 'The sandbox reserve decreases and the selected robot balance increases.'}</p></div></form>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit" form="sandbox-funds-form">Review ${kind === 'withdraw' ? 'withdrawal' : kind === 'deposit' ? 'deposit' : 'allocation'}</button>` });
 }
 function openSandboxOrderModal() {
   openModal({ title: 'Submit a simulated order', description: 'The sandbox applies the same scoped policy checks and records the result without broadcasting.', body: `<form id="sandbox-order-form" class="form-stack" data-sandbox-form="order"><div class="field"><label for="sandbox-order-robot">Robot account</label><select id="sandbox-order-robot" name="robotId" required>${sandboxRobotOptions(`robot_${selectedRobotId}`)}</select></div><div class="form-grid"><div class="field"><label for="sandbox-order-side">Side</label><select id="sandbox-order-side" name="side"><option value="buy">Buy</option><option value="sell">Sell</option></select></div><div class="field"><label for="sandbox-order-asset">Asset</label><select id="sandbox-order-asset" name="asset"><option>USDC</option><option>WOKB</option><option>XETH</option></select></div></div><div class="field"><label for="sandbox-order-amount">Quote amount in virtual USD</label><input id="sandbox-order-amount" name="quoteAmount" type="number" min="0.01" step="0.01" value="0.05" required></div><label class="check-row"><input name="exitOrder" type="checkbox"> Risk-reducing exit</label></form>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit" form="sandbox-order-form">Submit simulated order</button>` });
@@ -1446,6 +1450,17 @@ document.addEventListener('click', event => {
     void withBusyAction(actionNode, liveAction === 'depositToken' ? 'Waiting for approval…' : 'Waiting for wallet…', sequence)
       .catch(error => showToast('Funds transaction failed', error.message));
   }
+  if (action === 'confirm-sandbox-funds' && pendingSandboxFunds) {
+    const move = pendingSandboxFunds;
+    void withBusyAction(actionNode, 'Updating sandbox…', async () => {
+      await apiJson('/v1/sandbox/funds', { method: 'POST', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: move.action, robotId: move.robotId, amountUsd: move.amountUsd }) });
+      pendingSandboxFunds = null;
+      closeModal();
+      await hydrateDemoDashboard();
+      const verb = move.action === 'withdrawal' ? 'Recovered' : move.action === 'allocate' ? 'Allocated' : 'Added';
+      showToast('Virtual capital updated', `${verb} ${usd(move.amountUsd)}${move.robotName ? ` ${move.action === 'withdrawal' ? 'from' : 'to'} ${escapeHtml(move.robotName)}` : ''}. Available funds: ${usd(dashboardSnapshot?.sandbox?.reserveUsd)}. No transaction occurred.`);
+    }).catch(error => showToast('Capital not updated', error.message));
+  }
   if (action === 'preview-confirm') { closeModal(); showToast('Preview closed', 'No wallet request, balance change, or transaction was created.'); }
   if (action === 'finish-connect') { closeModal(); showToast('Connection preview closed', 'The local demo does not create a robot or credential.'); }
   if ((action === 'pause-robot' || action === 'resume-robot') && isLiveMode()) {
@@ -1566,10 +1581,19 @@ document.addEventListener('submit', event => {
       return;
     }
     if (formKind === 'funds') {
-      apiJson('/v1/sandbox/funds', { method: 'POST', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: sandboxForm.dataset.fundAction, robotId: data.get('robotId'), amountUsd: Number(data.get('amountUsd') || 0) }) })
-        .then(() => { closeModal(); return hydrateDemoDashboard(); })
-        .then(() => showToast('Virtual capital updated', 'The sandbox reserve and robot balance were persisted together.'))
-        .catch(error => showToast('Capital not updated', error.message));
+      const action = sandboxForm.dataset.fundAction;
+      const amountUsd = Number(data.get('amountUsd'));
+      const robotId = String(data.get('robotId') || '');
+      const robot = robots.find(candidate => `robot_${candidate.id}` === robotId);
+      if (!['deposit', 'allocate', 'withdrawal'].includes(action) || !Number.isFinite(amountUsd) || amountUsd <= 0 || Math.abs(Math.round(amountUsd * 100) - amountUsd * 100) > 0.000001 || (action !== 'deposit' && !robot)) { showToast('Review amount', 'Choose a robot and enter a positive amount in cents.'); return; }
+      const reserve = Number(dashboardSnapshot?.sandbox?.reserveUsd || 0);
+      const equity = robot ? Number(String(robot.equity).replace(/[$,]/g, '')) : 0;
+      if (action === 'allocate' && amountUsd > reserve) { showToast('Not enough available funds', 'Reduce the amount or add virtual capital first.'); return; }
+      if (action === 'withdrawal' && amountUsd > equity) { showToast('Not enough robot capital', 'Reduce the amount before reviewing this withdrawal.'); return; }
+      pendingSandboxFunds = { action, robotId: action === 'deposit' ? undefined : robotId, amountUsd, robotName: robot?.name || '' };
+      const reserveAfter = reserve + (action === 'allocate' ? -amountUsd : amountUsd);
+      const robotAfter = equity + (action === 'allocate' ? amountUsd : action === 'withdrawal' ? -amountUsd : 0);
+      openModal({ title: 'Review simulated capital move', description: 'Confirm the exact balance change. No wallet or blockchain transaction is involved.', body: `<div class="confirmation-box"><strong>${action === 'withdrawal' ? 'Recover' : action === 'allocate' ? 'Allocate' : 'Add'} ${usd(amountUsd)}${robot ? ` ${action === 'withdrawal' ? 'from' : 'to'} ${escapeHtml(robot.name)}` : ''}</strong><p>Available funds: ${usd(reserve)} → ${usd(reserveAfter)}.${robot ? ` ${escapeHtml(robot.name)}: ${usd(equity)} → ${usd(robotAfter)}.` : ''}</p></div>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" data-action="confirm-sandbox-funds">Confirm ${action === 'withdrawal' ? 'recovery' : action === 'allocate' ? 'allocation' : 'deposit'}</button>` });
       return;
     }
     if (formKind === 'order') {

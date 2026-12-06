@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7f8fa">
   <title>Explore OctoGate · Interactive demo</title>
-  <link rel="stylesheet" href="/prototype/styles.css?v=product-controls-4">
-  <link rel="stylesheet" href="/prototype/showcase.css?v=rules-1">
-  <script src="/prototype/demo.js?v=rules-2" type="module"></script>
+  <link rel="stylesheet" href="/prototype/styles.css?v=product-controls-5">
+  <link rel="stylesheet" href="/prototype/showcase.css?v=rules-2">
+  <script src="/prototype/demo.js?v=rules-3" type="module"></script>
 </head>
 <body>
   <a class="skip-link" href="#demo-main">Skip to demo</a>
@@ -34,6 +34,7 @@
       <p class="showcase-message" id="demo-message" role="status" aria-live="polite"></p>
       <section class="showcase-section showcase-panel" aria-labelledby="demo-activity-title"><h2 id="demo-activity-title">Recent activity</h2><p>Decisions and capital moves are recorded only in this browser. An allowed decision is not a trade or a fill.</p><ol class="showcase-results" id="demo-activity"></ol></section>
       <section class="showcase-section evidence-note"><strong>What is real?</strong> The separate <a href="/evidence">verified mainnet evidence page</a> shows actual transaction receipts and a clearly labelled TapeOut replay. This interactive demo is not connected to them.</section>
+      <dialog id="capital-dialog" class="showcase-dialog" aria-labelledby="capital-title"><h2 id="capital-title">Review capital move</h2><p id="capital-review"></p><div class="button-row"><button class="button secondary" id="capital-cancel" type="button">Cancel</button><button class="button primary" id="capital-confirm" type="button">Confirm</button></div></dialog>
       <dialog id="identity-dialog" class="showcase-dialog" aria-labelledby="identity-title"><form id="identity-form" class="showcase-form"><h2 id="identity-title">Edit robot identity</h2><input type="hidden" name="robotId"><label>Name<input name="name" maxlength="40" required></label><label>Strategy description<input name="description" maxlength="100"></label><label>Optional tags<input name="tags" maxlength="80"></label><label>Avatar<select name="avatar"><option value="1">Slate</option><option value="2">Violet</option><option value="3">Teal</option><option value="4">Amber</option><option value="5">Coral</option></select></label><div class="button-row"><button class="button secondary" type="button" data-close-dialog="identity-dialog">Cancel</button><button class="button primary" type="submit">Save identity</button></div></form></dialog>
       <dialog id="revoke-dialog" class="showcase-dialog" aria-labelledby="revoke-title"><form id="revoke-form" class="showcase-form"><h2 id="revoke-title">Revoke API access?</h2><p id="revoke-description"></p><input type="hidden" name="robotId"><p>In this browser demo this blocks new requests. In live mode, revoking API access and revoking an on-chain executor are separate owner actions. Neither automatically stops an external process or closes a position.</p><div class="button-row"><button class="button secondary" type="button" data-close-dialog="revoke-dialog">Keep access</button><button class="button danger" type="submit">Revoke API access</button></div></form></dialog>
     </main>

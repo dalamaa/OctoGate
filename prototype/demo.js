@@ -7,6 +7,12 @@ import { CONDITION_TYPES, decide, presets } from './demo-rules.mjs';
   let ids = Object.keys(names);
   const money = cents => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(cents / 100);
   const safe = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]));
+  function avatarArt(style) {
+    const index = Math.max(1, Math.min(5, Number(style) || 1)) - 1;
+    const antenna = ['M24 12V5m-4 0h8', 'M24 12V4m0 0 5 4', 'M24 12V5m0 0-5 4', 'M18 12 15 5m15 7 3-7', 'M24 12V4m-5 3 5-3 5 3'][index];
+    const eyes = ['<circle cx="17" cy="25" r="2"/><circle cx="31" cy="25" r="2"/>', '<path d="M14 25h7m6 0h7"/>', '<circle cx="17" cy="25" r="3"/><circle cx="31" cy="25" r="3"/>', '<path d="m14 26 4-3 4 3m4 0 4-3 4 3"/>', '<rect x="14" y="22" width="8" height="6" rx="2"/><rect x="26" y="22" width="8" height="6" rx="2"/>'][index];
+    return `<svg class="robot-illustration" viewBox="0 0 48 48" fill="none" focusable="false"><path d="${antenna}" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="5" y="17" width="38" height="27" rx="9" fill="currentColor" opacity=".18"/><rect x="7" y="14" width="34" height="26" rx="8" fill="white" stroke="currentColor" stroke-width="2"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round">${eyes}<path d="M19 33h10"/></g><path d="M3 23v8m42-8v8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`;
+  }
   const fresh = () => ({ version: 2, reserveCents: 300000, ruleEnabled: true, robots: Object.fromEntries(['atlas', 'nova', 'orion'].map((id, index) => [id, { name: ['Atlas', 'Nova', 'Orion'][index], description: ['Momentum', 'Mean reversion', 'Periodic buying'][index], avatar: index + 1, capitalCents: 100000, limitCents: 25000, asset: 'WOKB', active: true, exitOnly: false, revoked: false }])), rules: [], inputs: { day: 'Tuesday', hour: 12, btc: 90000, eth: 3000, available: 3000, portfolio: 6000, weeklyReturn: 0, priceAgeMinutes: 0, valuationAgeMinutes: 0, drawdown: {}, spending: {}, active: { atlas: true, nova: true, orion: true } }, previous: { btc: 90000 }, activity: [] });
   function load() {
     try {
@@ -21,6 +27,7 @@ import { CONDITION_TYPES, decide, presets } from './demo-rules.mjs';
     } catch { return fresh(); }
   }
   let state = load();
+  let pendingCapital = null;
   const $ = selector => document.querySelector(selector);
   function persist() { try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch { /* A private browser can still use this page in memory. */ } }
   function notice(text, kind = 'success') { const node = document.querySelector('#demo-message'); node.textContent = text; node.dataset.kind = kind; }
@@ -33,7 +40,7 @@ import { CONDITION_TYPES, decide, presets } from './demo-rules.mjs';
       const robot = state.robots[id];
       const status = robot.revoked ? 'Credential revoked' : robot.active ? 'Entries enabled' : 'Entries paused';
       const note = id === 'nova' && state.ruleEnabled ? 'Waits while Atlas is active' : id === 'orion' ? 'Independent of Atlas and Nova' : 'Customer-defined strategy';
-      return `<article class="showcase-card"><div class="showcase-identity"><span class="showcase-avatar avatar-${Number(robot.avatar) || 1}" aria-hidden="true">${safe(names[id].slice(0, 2).toUpperCase())}</span><div><h3>${safe(names[id])}</h3><p>${safe(strategies[id])}</p></div></div>${robot.tags?.length ? `<p class="showcase-tags">${robot.tags.map(tag => `<span class="tag neutral">${safe(tag)}</span>`).join(' ')}</p>` : ''}<strong class="amount">${money(robot.capitalCents)}</strong><span class="state">Allocated capital · ${status} · Maximum trade size ${money(robot.limitCents)} · ${robot.asset === 'both' ? 'WOKB / USDT0' : robot.asset}</span><p>${note}</p><div class="button-row"><button class="button secondary" type="button" data-demo-action="toggle" data-robot="${id}" ${robot.revoked ? 'disabled' : ''}>${robot.active ? 'Pause new trades' : 'Resume new trades'}</button><button class="button ghost" type="button" data-demo-action="identity" data-robot="${id}">Edit identity</button><button class="button danger" type="button" data-demo-action="revoke" data-robot="${id}" ${robot.revoked ? 'disabled' : ''}>Revoke API access</button></div></article>`;
+      return `<article class="showcase-card"><div class="showcase-identity"><span class="showcase-avatar avatar-${Number(robot.avatar) || 1}" aria-hidden="true">${avatarArt(robot.avatar)}</span><div><h3>${safe(names[id])}</h3><p>${safe(strategies[id])}</p></div></div>${robot.tags?.length ? `<p class="showcase-tags">${robot.tags.map(tag => `<span class="tag neutral">${safe(tag)}</span>`).join(' ')}</p>` : ''}<strong class="amount">${money(robot.capitalCents)}</strong><span class="state">Allocated capital · ${status} · Maximum trade size ${money(robot.limitCents)} · ${robot.asset === 'both' ? 'WOKB / USDT0' : robot.asset}</span><p>${note}</p><div class="button-row"><button class="button secondary" type="button" data-demo-action="toggle" data-robot="${id}" ${robot.revoked ? 'disabled' : ''}>${robot.active ? 'Pause new trades' : 'Resume new trades'}</button><button class="button ghost" type="button" data-demo-action="identity" data-robot="${id}">Edit identity</button><button class="button danger" type="button" data-demo-action="revoke" data-robot="${id}" ${robot.revoked ? 'disabled' : ''}>Revoke API access</button></div></article>`;
     }).join('');
     document.querySelector('#rule-state').textContent = state.ruleEnabled ? 'Rule active: Nova entries wait until Atlas is inactive.' : 'Rule off: Nova does not wait for Atlas.';
     document.querySelector('#rule-form [name="enabled"]').checked = state.ruleEnabled;
@@ -65,18 +72,28 @@ import { CONDITION_TYPES, decide, presets } from './demo-rules.mjs';
     event.preventDefault();
     const form = event.currentTarget; const data = new FormData(form); const id = data.get('robot'); const amount = amountFrom(form); const direction = event.submitter?.value;
     if (!ids.includes(id) || !amount) return notice('Enter a positive amount of virtual capital.', 'error');
-    if (direction === 'allocate') {
-      if (amount > state.reserveCents) return notice('Available funds are too low for that allocation.', 'error');
-      state.reserveCents -= amount; state.robots[id].capitalCents += amount;
-      state.inputs.available = state.reserveCents / 100;
-      record(`Alex allocated ${money(amount)} to ${names[id]}.`);
-    } else {
-      if (amount > state.robots[id].capitalCents) return notice(`${names[id]} has less virtual capital than that.`, 'error');
-      state.robots[id].capitalCents -= amount; state.reserveCents += amount;
-      state.inputs.available = state.reserveCents / 100;
-      record(`Alex recovered ${money(amount)} from ${names[id]} to available funds.`);
-    }
-    notice('Simulated balances updated in this browser.');
+    if (direction !== 'allocate' && direction !== 'withdraw') return;
+    if (direction === 'allocate' && amount > state.reserveCents) return notice('Available funds are too low for that allocation.', 'error');
+    if (direction === 'withdraw' && amount > state.robots[id].capitalCents) return notice(`${names[id]} has less virtual capital than that.`, 'error');
+    pendingCapital = { id, amount, direction };
+    $('#capital-review').textContent = `${direction === 'allocate' ? 'Allocate' : 'Recover'} ${money(amount)} ${direction === 'allocate' ? 'from available funds to' : 'from'} ${names[id]}${direction === 'withdraw' ? ' back to available funds' : ''}. After confirmation: ${names[id]} ${money(state.robots[id].capitalCents + (direction === 'allocate' ? amount : -amount))}; available funds ${money(state.reserveCents + (direction === 'allocate' ? -amount : amount))}. Simulated funds only; no wallet transaction.`;
+    $('#capital-confirm').textContent = direction === 'allocate' ? 'Confirm allocation' : 'Confirm recovery';
+    $('#capital-dialog').showModal();
+  });
+  $('#capital-cancel').addEventListener('click', () => { pendingCapital = null; $('#capital-dialog').close(); });
+  $('#capital-confirm').addEventListener('click', () => {
+    if (!pendingCapital) return;
+    const { id, amount, direction } = pendingCapital;
+    pendingCapital = null;
+    $('#capital-dialog').close();
+    if (!ids.includes(id)) return notice('Robot unavailable. No balance changed.', 'error');
+    if (direction === 'allocate' && amount > state.reserveCents) return notice('Available funds changed. Review the allocation again.', 'error');
+    if (direction === 'withdraw' && amount > state.robots[id].capitalCents) return notice('Robot capital changed. Review the recovery again.', 'error');
+    state.reserveCents += direction === 'allocate' ? -amount : amount;
+    state.robots[id].capitalCents += direction === 'allocate' ? amount : -amount;
+    state.inputs.available = state.reserveCents / 100;
+    record(direction === 'allocate' ? `Alex allocated ${money(amount)} to ${names[id]}.` : `Alex recovered ${money(amount)} from ${names[id]} to available funds.`);
+    notice(`${direction === 'allocate' ? 'Allocated' : 'Recovered'} ${money(amount)} ${direction === 'allocate' ? 'to' : 'from'} ${names[id]}. Available funds: ${money(state.reserveCents)}. No transaction occurred.`);
   });
   document.querySelector('#controls-form').addEventListener('submit', event => {
     event.preventDefault();
