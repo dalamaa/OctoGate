@@ -228,6 +228,9 @@ async function run() {
       publicDemo.on('request', request => { if (request.method() !== 'GET' && request.method() !== 'HEAD') publicDemoWrites.push(`${request.method()} ${request.url()}`); });
       await publicDemo.goto(`${baseUrl}/demo`, { waitUntil: 'networkidle' });
       await publicDemo.getByRole('heading', { name: 'Your portfolio at a glance' }).waitFor();
+      assert((await publicDemo.locator('#demo-steps .showcase-step').count()) === 1, 'Guided overview still exposes all examples at once.');
+      await publicDemo.locator('#demo-steps [data-walk-nav="1"]').click();
+      assert((await publicDemo.locator('#demo-steps .showcase-step h3').innerText()).includes('Allocate'), 'Guided example next action failed.');
       assert((await publicDemo.locator('#demo-robots .showcase-card').count()) === 3, 'Shareable demo did not load three independent robots.');
       await assertNoHorizontalOverflow(publicDemo, 'interactive demo desktop');
       const demoSection = async id => publicDemo.locator(`#demo-navigation [data-section="${id}"]`).click();

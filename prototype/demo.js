@@ -182,13 +182,14 @@ import { CONDITION_TYPES, decide, presets } from './demo-rules.mjs';
       $('#revoke-form').elements.robotId.value = id; $('#revoke-description').textContent = `Revoke ${names[id]}'s simulated API access?`; $('#revoke-dialog').showModal();
     }
   });
-  document.querySelector('#reset-demo').addEventListener('click', () => { state = fresh(); ids = ['atlas', 'nova', 'orion']; testScenario = 'current'; $('#test-scenario').value = 'current'; for (const id of ids) { names[id] = state.robots[id].name; strategies[id] = state.robots[id].description; } refreshOptions(); persist(); render(); showControls(); renderLabInputs(); selectSection('overview', true); notice('Demo reset to Alex’s starting portfolio.'); });
+  document.querySelector('#reset-demo').addEventListener('click', () => { state = fresh(); ids = ['atlas', 'nova', 'orion']; testScenario = 'current'; walkthroughIndex = 0; $('#test-scenario').value = 'current'; for (const id of ids) { names[id] = state.robots[id].name; strategies[id] = state.robots[id].description; } refreshOptions(); persist(); render(); renderSteps(); showControls(); renderLabInputs(); selectSection('overview', true); notice('Demo reset to Alex’s starting portfolio.'); });
   document.querySelectorAll('[data-close-dialog]').forEach(button => button.addEventListener('click', () => $('#' + button.dataset.closeDialog).close()));
   const parseTags = value => String(value).split(',').map(tag => tag.trim()).filter(Boolean).slice(0, 5);
   $('#identity-form').addEventListener('submit', event => { event.preventDefault(); const form = event.currentTarget; const id = form.elements.robotId.value; if (!ids.includes(id)) return; const name = form.elements.name.value.trim(); if (!name) return; names[id] = name; strategies[id] = form.elements.description.value.trim() || 'Independent strategy'; Object.assign(state.robots[id], { name, description: strategies[id], tags: parseTags(form.elements.tags.value), avatar: Number(form.elements.avatar.value) }); $('#identity-dialog').close(); refreshOptions(); record(`${name}'s identity was updated.`); notice(`${name}'s simulated identity and avatar were saved.`); });
   $('#revoke-form').addEventListener('submit', event => { event.preventDefault(); const id = event.currentTarget.elements.robotId.value; if (!ids.includes(id)) return; state.robots[id].revoked = true; $('#revoke-dialog').close(); record(`Alex revoked ${names[id]}'s simulated API access. New requests are blocked.`); notice(`${names[id]} API access revoked in this browser. Reset to restore it.`); });
   $('#add-robot-form').addEventListener('submit', event => { event.preventDefault(); const form = event.currentTarget; const name = form.elements.name.value.trim(); if (!name) return; const id = `robot-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`; const description = form.elements.description.value.trim() || 'Independent strategy'; names[id] = name; strategies[id] = description; ids.push(id); state.robots[id] = { name, description, tags: parseTags(form.elements.tags.value), avatar: Number(form.elements.avatar.value), capitalCents: 0, basisCents: 0, limitCents: 25000, asset: 'WOKB', active: true, exitOnly: false, revoked: false, protections: {}, outcomes: [] }; state.inputs.active[id] = true; form.reset(); refreshOptions(); renderLabInputs(); record(`${name} connected with a separate simulated balance. Allocate funds to let it request trades.`); notice(`${name} added. You can allocate available funds now.`); });
 
+  let walkthroughIndex = 0;
   function renderSteps() {
     const steps = [
       ['Connect independent robots', 'Atlas, Nova and Orion start with separate identities and capital.', 'Explore robots', '#demo-robots'],
@@ -204,9 +205,12 @@ import { CONDITION_TYPES, decide, presets } from './demo-rules.mjs';
       ['Revoke access', 'API access and on-chain executor permissions are separate in live mode.', 'Review revocation', 'revoke'],
       ['Recover capital', 'Withdraw independently allocated funds back to available funds.', 'Recover funds', '#capital-form']
     ];
-    $('#demo-steps').innerHTML = steps.map(([title, description, label, action], index) => `<article class="showcase-step"><span class="step-number">${index + 1}</span><div><h3>${title}</h3><p>${description}</p></div><button class="button secondary" type="button" data-step="${action}">${label}</button></article>`).join('');
+    const [title, description, label, action] = steps[walkthroughIndex];
+    $('#demo-steps').innerHTML = `<article class="showcase-step"><span class="step-number">${walkthroughIndex + 1}</span><div><h3>${title}</h3><p>${description}</p></div><button class="button secondary" type="button" data-step="${action}">${label}</button></article><div class="demo-walk-actions"><button class="button secondary" type="button" data-walk-nav="-1" ${walkthroughIndex === 0 ? 'disabled' : ''}>Previous example</button><span>Example ${walkthroughIndex + 1} of ${steps.length}</span><button class="button secondary" type="button" data-walk-nav="1" ${walkthroughIndex === steps.length - 1 ? 'disabled' : ''}>Next example</button></div>`;
   }
   $('#demo-steps').addEventListener('click', event => {
+    const walk = event.target.closest('[data-walk-nav]');
+    if (walk) { walkthroughIndex = Math.max(0, Math.min(11, walkthroughIndex + Number(walk.dataset.walkNav))); renderSteps(); return; }
     const button = event.target.closest('[data-step]'); if (!button) return;
     const step = button.dataset.step;
     if (step.startsWith('#')) { const pane = $(step)?.closest('[data-demo-pane]')?.dataset.demoPane; if (pane) selectSection(pane, true); return; }
