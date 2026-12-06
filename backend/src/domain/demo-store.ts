@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { openStateStore, type AsyncStateStore } from "../persistence/state-store.js";
+import { evaluateAutomation, validateRule, type SandboxRule, type SandboxScenario } from "./sandbox-automation.js";
 
 export type OrderSide = "buy" | "sell";
 export type OrderStatus = "confirmed" | "rejected";
@@ -23,6 +24,18 @@ export type RobotControls = {
   allowedAssets: string[];
   allowedVenues: string[];
   exitOnly: boolean;
+  minCapitalPercent?: number;
+  maxLossFromStartPercent?: number;
+  maxDrawdownPercent?: number;
+  maxWeeklyLossUsd?: number;
+  maxConsecutiveLosses?: number;
+  maxDailySpendUsd?: number;
+  maxWeeklySpendUsd?: number;
+  maxDailyTrades?: number;
+  maxWeeklyTrades?: number;
+  tradingDays?: number[];
+  startHourUtc?: number;
+  endHourUtc?: number;
 };
 
 export type PortfolioControls = {
@@ -64,11 +77,15 @@ export type DemoOrder = OrderInput & {
   receivedAt: string;
   updatedAt: string;
   provider: "demo";
+  automationReasons?: string[];
+  actionRequests?: string[];
 };
+
+type SimulatedOutcome = { robotId: string; amountUsd: number; recordedAt: string };
 
 export type SandboxActivity = {
   id: string;
-  type: "deposit" | "allocation" | "withdrawal" | "order";
+  type: "deposit" | "allocation" | "withdrawal" | "order" | "automation";
   robotId?: string;
   amountUsd: number;
   status: "confirmed" | "rejected";
@@ -102,6 +119,11 @@ type PersistedDemoState = {
   sandboxReserveUsd?: number;
   sandboxActivities?: SandboxActivity[];
   equitySnapshots?: EquitySnapshot[];
+  automationRules?: SandboxRule[];
+  automationScenario?: SandboxScenario;
+  simulatedOutcomes?: SimulatedOutcome[];
+  capitalBasisUsd?: Array<[string, number]>;
+  peakEquityUsd?: Array<[string, number]>;
 };
 
 const DEMO_OWNER_KEY = "demo_owner_key";
@@ -187,6 +209,11 @@ export class DemoStore {
   private sandboxReserveUsd: number;
   private sandboxActivities: SandboxActivity[];
   private equitySnapshots: EquitySnapshot[];
+  private automationRules: SandboxRule[];
+  private automationScenario: SandboxScenario;
+  private simulatedOutcomes: SimulatedOutcome[];
+  private capitalBasisUsd: Map<string, number>;
+  private peakEquityUsd: Map<string, number>;
   private sequence: number;
   private readonly ownerKey: string;
 
@@ -199,6 +226,11 @@ export class DemoStore {
     this.sandboxReserveUsd = state.sandboxReserveUsd ?? 1000;
     this.sandboxActivities = state.sandboxActivities ?? [];
     this.equitySnapshots = state.equitySnapshots ?? [];
+    this.automationRules = state.automationRules ?? [];
+    this.automationScenario = state.automationScenario ?? {};
+    this.simulatedOutcomes = state.simulatedOutcomes ?? [];
+    this.capitalBasisUsd = new Map(state.capitalBasisUsd ?? state.robots.map(robot => [robot.id, robot.equityUsd - robot.pnlUsd]));
+    this.peakEquityUsd = new Map(state.peakEquityUsd ?? state.robots.map(robot => [robot.id, robot.equityUsd]));
     for (const robot of state.robots) this.robots.set(robot.id, robot);
     for (const credential of state.credentials) this.credentials.set(credential.id, credential);
     for (const order of state.orders) this.orders.set(order.id, order);
@@ -222,6 +254,8 @@ export class DemoStore {
       portfolioControls: this.portfolioControls, crossRobotControls: this.crossRobotControls,
       sandboxReserveUsd: this.sandboxReserveUsd, sandboxActivities: this.sandboxActivities,
       equitySnapshots: this.equitySnapshots,
+      automationRules: this.automationRules, automationScenario: this.automationScenario,
+      simulatedOutcomes: this.simulatedOutcomes, capitalBasisUsd: [...this.capitalBasisUsd], peakEquityUsd: [...this.peakEquityUsd],
     });
   }
 
@@ -287,6 +321,68 @@ export class DemoStore {
     };
   }
 
+  getAutomation(): { rules: SandboxRule[]; scenario: SandboxScenario } {
+    return { rules: structuredClone(this.automationRules), scenario: { ...this.automationScenario } };
+  }
+
+  async upsertAutomationRule(input: SandboxRule): Promise<SandboxRule> {
+    const error = validateRule(input, [...this.robots.keys()]);
+    if (error) throw new DomainError(422, "AUTOMATION_RULE_INVALID", error);
+    const next: SandboxRule = { id: input.id, name: input.name.trim(), targets: [...input.targets], effect: input.effect, match: input.match, enabled: input.enabled, conditions: input.conditions.map(condition => ({ type: condition.type, operator: condition.operator, value: condition.value })) };
+    this.automationRules = [...this.automationRules.filter(rule => rule.id !== next.id), next];
+    await this.persist();
+    return next;
+  }
+
+  async deleteAutomationRule(ruleId: string): Promise<void> {
+    if (!this.automationRules.some(rule => rule.id === ruleId)) throw new DomainError(404, "AUTOMATION_RULE_NOT_FOUND", "Rule not found.");
+    this.automationRules = this.automationRules.filter(rule => rule.id !== ruleId);
+    await this.persist();
+  }
+
+  async setAutomationScenario(input: SandboxScenario): Promise<SandboxScenario> {
+    if (!input || typeof input !== "object") throw new DomainError(422, "SCENARIO_INVALID", "Scenario must be an object.");
+    if (input.day !== undefined && !["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"].includes(input.day)) throw new DomainError(422, "SCENARIO_INVALID", "Choose a valid day.");
+    const numeric = ["hourUtc", "btcUsd", "ethUsd", "previousBtcUsd", "previousEthUsd", "weeklyReturnPercent"] as const;
+    for (const field of numeric) if (input[field] !== undefined && (!Number.isFinite(input[field]) || (field !== "weeklyReturnPercent" && input[field]! < 0))) throw new DomainError(422, "SCENARIO_INVALID", `${field} must be a finite number.`);
+    if (input.hourUtc !== undefined && (!Number.isInteger(input.hourUtc) || input.hourUtc > 23)) throw new DomainError(422, "SCENARIO_INVALID", "UTC hour must be 0–23.");
+    this.automationScenario = {
+      ...(input.day === undefined ? {} : { day: input.day }),
+      ...(input.hourUtc === undefined ? {} : { hourUtc: input.hourUtc }),
+      ...(input.btcUsd === undefined ? {} : { btcUsd: input.btcUsd }),
+      ...(input.ethUsd === undefined ? {} : { ethUsd: input.ethUsd }),
+      ...(input.weeklyReturnPercent === undefined ? {} : { weeklyReturnPercent: input.weeklyReturnPercent }),
+      previousBtcUsd: input.previousBtcUsd ?? this.automationScenario.btcUsd,
+      previousEthUsd: input.previousEthUsd ?? this.automationScenario.ethUsd,
+      observedAt: new Date().toISOString(),
+    };
+    const now = new Date();
+    const robots = [...this.robots.values()];
+    for (const robot of robots) {
+      const result = evaluateAutomation(this.automationRules, robot.id, this.automationScenario, now, this.sandboxReserveUsd, this.sandboxReserveUsd + robots.reduce((sum, candidate) => sum + candidate.equityUsd, 0), Object.fromEntries(robots.map(candidate => [candidate.id, candidate.active])));
+      for (const detail of result.actions) this.recordActivity({ type: "automation", robotId: robot.id, amountUsd: 0, status: "confirmed", detail: `${robot.name}: ${detail}. Simulated request only.` });
+    }
+    await this.persist();
+    return { ...this.automationScenario };
+  }
+
+  async recordSimulatedOutcome(robotId: string, amountUsd: number): Promise<RobotAccount> {
+    const robot = this.getRobot(robotId);
+    if (!Number.isFinite(amountUsd) || amountUsd === 0 || Math.abs(amountUsd) > 1_000_000) throw new DomainError(422, "OUTCOME_INVALID", "Enter a non-zero simulated realized result within $1,000,000.");
+    if (robot.equityUsd + amountUsd < 0) throw new DomainError(422, "OUTCOME_EXCEEDS_CAPITAL", "A simulated loss cannot exceed this robot's capital.");
+    robot.equityUsd = Number((robot.equityUsd + amountUsd).toFixed(8));
+    robot.availableUsd = Number((robot.availableUsd + amountUsd).toFixed(8));
+    robot.pnlUsd = Number((robot.pnlUsd + amountUsd).toFixed(8));
+    const basis = this.capitalBasisUsd.get(robotId) ?? 0;
+    robot.pnlPercent = basis > 0 ? Number((robot.pnlUsd / basis * 100).toFixed(2)) : 0;
+    this.peakEquityUsd.set(robotId, Math.max(this.peakEquityUsd.get(robotId) ?? 0, robot.equityUsd));
+    this.simulatedOutcomes.push({ robotId, amountUsd, recordedAt: new Date().toISOString() });
+    this.recordActivity({ type: "order", robotId, amountUsd: Math.abs(amountUsd), status: "confirmed", detail: `Owner entered a simulated realized ${amountUsd < 0 ? "loss" : "gain"} for ${robot.name}; no trade fill was verified.` });
+    this.recordSnapshot("simulated realized result");
+    await this.persist();
+    return { ...robot, controls: { ...robot.controls } };
+  }
+
   getSandboxState(): { reserveUsd: number; activities: SandboxActivity[]; equitySnapshots: EquitySnapshot[] } {
     return {
       reserveUsd: this.sandboxReserveUsd,
@@ -313,6 +409,8 @@ export class DemoStore {
       policy: "Sandbox account · configurable controls", credentialId, controls: robotControls,
     };
     this.robots.set(id, robot);
+    this.capitalBasisUsd.set(id, initialCapital);
+    this.peakEquityUsd.set(id, initialCapital);
     this.credentials.set(credentialId, { id: credentialId, key: credential, robotId: id, revoked: false });
     this.sandboxReserveUsd -= initialCapital;
     if (initialCapital > 0) this.recordActivity({ type: "allocation", robotId: id, amountUsd: initialCapital, status: "confirmed", detail: `Allocated virtual capital to ${name}.` });
@@ -334,11 +432,15 @@ export class DemoStore {
       this.sandboxReserveUsd -= amount;
       robot!.equityUsd += amount;
       robot!.availableUsd += amount;
+      this.capitalBasisUsd.set(robot!.id, (this.capitalBasisUsd.get(robot!.id) ?? 0) + amount);
+      this.peakEquityUsd.set(robot!.id, (this.peakEquityUsd.get(robot!.id) ?? 0) + amount);
       this.recordActivity({ type: "allocation", robotId: robot!.id, amountUsd: amount, status: "confirmed", detail: `Allocated virtual capital to ${robot!.name}.` });
     } else {
       if (amount > robot!.availableUsd) throw new DomainError(422, "SANDBOX_BALANCE_INSUFFICIENT", `The selected robot has only ${robot!.availableUsd.toFixed(2)} virtual USD available.`);
       robot!.availableUsd -= amount;
       robot!.equityUsd -= amount;
+      this.capitalBasisUsd.set(robot!.id, Math.max(0, (this.capitalBasisUsd.get(robot!.id) ?? 0) - amount));
+      this.peakEquityUsd.set(robot!.id, Math.max(robot!.equityUsd, (this.peakEquityUsd.get(robot!.id) ?? 0) - amount));
       this.sandboxReserveUsd += amount;
       this.recordActivity({ type: "withdrawal", robotId: robot!.id, amountUsd: amount, status: "confirmed", detail: `Returned virtual capital from ${robot!.name} to the sandbox reserve.` });
     }
@@ -360,21 +462,46 @@ export class DemoStore {
   async setRobotControls(robotId: string, input: Partial<RobotControls>): Promise<RobotAccount> {
     if (!input || typeof input !== "object") throw new DomainError(422, "CONTROL_BODY_REQUIRED", "Robot controls must be an object.");
     const robot = this.getRobot(robotId);
+    const nextControls = structuredClone(robot.controls);
     const maxTradeUsd = finiteNonNegative(input.maxTradeUsd, "maxTradeUsd");
     const maxDailyLossUsd = finiteNonNegative(input.maxDailyLossUsd, "maxDailyLossUsd");
     const reserveFloorUsd = finiteNonNegative(input.reserveFloorUsd, "reserveFloorUsd");
     const allowedAssets = normalizeAssets(input.allowedAssets);
-    if (maxTradeUsd !== undefined) robot.controls.maxTradeUsd = maxTradeUsd;
-    if (maxDailyLossUsd !== undefined) robot.controls.maxDailyLossUsd = maxDailyLossUsd;
-    if (reserveFloorUsd !== undefined) robot.controls.reserveFloorUsd = reserveFloorUsd;
-    if (allowedAssets !== undefined) robot.controls.allowedAssets = allowedAssets;
+    const numericFields = ["minCapitalPercent", "maxLossFromStartPercent", "maxDrawdownPercent", "maxWeeklyLossUsd", "maxConsecutiveLosses", "maxDailySpendUsd", "maxWeeklySpendUsd", "maxDailyTrades", "maxWeeklyTrades"] as const;
+    for (const field of numericFields) {
+      const value = finiteNonNegative(input[field], field);
+      if (value === undefined) continue;
+      if (field.includes("Percent") && value > 100) throw new DomainError(422, "CONTROL_VALUE_INVALID", `${field} cannot exceed 100%.`);
+      if ((field === "maxConsecutiveLosses" || field === "maxDailyTrades" || field === "maxWeeklyTrades") && !Number.isInteger(value)) throw new DomainError(422, "CONTROL_VALUE_INVALID", `${field} must be a whole number.`);
+      nextControls[field] = value;
+    }
+    if (input.tradingDays !== undefined) {
+      if (!Array.isArray(input.tradingDays) || input.tradingDays.some(day => !Number.isInteger(day) || day < 0 || day > 6)) throw new DomainError(422, "CONTROL_VALUE_INVALID", "Trading days must be UTC weekdays 0–6.");
+      nextControls.tradingDays = [...new Set(input.tradingDays)];
+    }
+    for (const field of ["startHourUtc", "endHourUtc"] as const) {
+      const value = input[field];
+      if (value === null) { delete nextControls[field]; continue; }
+      if (value !== undefined && (!Number.isInteger(value) || value < 0 || value > 23)) throw new DomainError(422, "CONTROL_VALUE_INVALID", `${field} must be a UTC hour 0–23.`);
+      if (value !== undefined) nextControls[field] = value;
+    }
+    if ((nextControls.startHourUtc === undefined) !== (nextControls.endHourUtc === undefined)) throw new DomainError(422, "CONTROL_VALUE_INVALID", "Set both start and end UTC hours, or leave both blank.");
+    if (nextControls.startHourUtc !== undefined && nextControls.startHourUtc === nextControls.endHourUtc) throw new DomainError(422, "CONTROL_VALUE_INVALID", "Start and end hours must differ; use blank hours for no schedule.");
+    if (maxTradeUsd !== undefined) nextControls.maxTradeUsd = maxTradeUsd;
+    if (maxDailyLossUsd !== undefined) nextControls.maxDailyLossUsd = maxDailyLossUsd;
+    if (reserveFloorUsd !== undefined) nextControls.reserveFloorUsd = reserveFloorUsd;
+    if (allowedAssets !== undefined) nextControls.allowedAssets = allowedAssets;
     if (input.allowedVenues !== undefined) {
       if (!Array.isArray(input.allowedVenues) || input.allowedVenues.some((venue) => typeof venue !== "string" || venue.length === 0)) {
         throw new DomainError(422, "CONTROL_VENUE_INVALID", "allowedVenues must contain non-empty venue names.");
       }
-      robot.controls.allowedVenues = [...new Set(input.allowedVenues)];
+      nextControls.allowedVenues = [...new Set(input.allowedVenues)];
     }
-    if (input.exitOnly !== undefined) robot.controls.exitOnly = input.exitOnly;
+    if (input.exitOnly !== undefined) {
+      if (typeof input.exitOnly !== "boolean") throw new DomainError(422, "CONTROL_VALUE_INVALID", "exitOnly must be a boolean.");
+      nextControls.exitOnly = input.exitOnly;
+    }
+    robot.controls = nextControls;
     robot.maxTradeUsd = robot.controls.maxTradeUsd;
     await this.persist();
     return robot;
@@ -418,18 +545,63 @@ export class DemoStore {
     const assetDisallowed = !robot.controls.allowedAssets.includes(input.asset);
     const venueDisallowed = !robot.controls.allowedVenues.includes(venue);
     const exitOrder = input.exitOrder === true;
-    const dailyLossLimitHit = robot.controls.maxDailyLossUsd > 0 && robot.pnlUsd <= -robot.controls.maxDailyLossUsd;
+    const nowDate = new Date();
+    const today = Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate());
+    const weekStart = today - ((nowDate.getUTCDay() + 6) % 7) * 86_400_000;
+    const outcomes = this.simulatedOutcomes.filter(item => item.robotId === robot.id);
+    const dailyLoss = -outcomes.filter(item => Date.parse(item.recordedAt) >= today && item.amountUsd < 0).reduce((sum, item) => sum + item.amountUsd, 0);
+    const weeklyLoss = -outcomes.filter(item => Date.parse(item.recordedAt) >= weekStart && item.amountUsd < 0).reduce((sum, item) => sum + item.amountUsd, 0);
+    const recentOutcomes = outcomes.slice().reverse();
+    const consecutiveLosses = recentOutcomes.findIndex(item => item.amountUsd >= 0);
+    const lossStreak = consecutiveLosses === -1 ? recentOutcomes.length : consecutiveLosses;
+    const acceptedEntries = [...this.orders.values()].filter(order => order.robotId === robot.id && order.status === "confirmed" && !order.exitOrder);
+    const dailyEntries = acceptedEntries.filter(order => Date.parse(order.receivedAt) >= today);
+    const weeklyEntries = acceptedEntries.filter(order => Date.parse(order.receivedAt) >= weekStart);
+    const spend = (orders: DemoOrder[]) => orders.reduce((sum, order) => sum + (order.quoteAmount ?? order.quantity ?? 0), 0);
+    const basis = this.capitalBasisUsd.get(robot.id) ?? robot.equityUsd;
+    const peak = this.peakEquityUsd.get(robot.id) ?? robot.equityUsd;
+    const minCapital = Math.max(robot.controls.reserveFloorUsd, basis * (robot.controls.minCapitalPercent ?? 0) / 100);
+    const robotFloorHit = robot.availableUsd - amount < minCapital;
+    const lossFromStartHit = (robot.controls.maxLossFromStartPercent ?? 0) > 0 && basis > 0 && (basis - robot.equityUsd) / basis * 100 >= robot.controls.maxLossFromStartPercent!;
+    const drawdownHit = (robot.controls.maxDrawdownPercent ?? 0) > 0 && peak > 0 && (peak - robot.equityUsd) / peak * 100 >= robot.controls.maxDrawdownPercent!;
+    const dailyLossLimitHit = robot.controls.maxDailyLossUsd > 0 && dailyLoss >= robot.controls.maxDailyLossUsd;
+    const weeklyLossHit = (robot.controls.maxWeeklyLossUsd ?? 0) > 0 && weeklyLoss >= robot.controls.maxWeeklyLossUsd!;
+    const lossStreakHit = (robot.controls.maxConsecutiveLosses ?? 0) > 0 && lossStreak >= robot.controls.maxConsecutiveLosses!;
+    const dailySpendHit = (robot.controls.maxDailySpendUsd ?? 0) > 0 && spend(dailyEntries) + amount > robot.controls.maxDailySpendUsd!;
+    const weeklySpendHit = (robot.controls.maxWeeklySpendUsd ?? 0) > 0 && spend(weeklyEntries) + amount > robot.controls.maxWeeklySpendUsd!;
+    const dailyFrequencyHit = (robot.controls.maxDailyTrades ?? 0) > 0 && dailyEntries.length >= robot.controls.maxDailyTrades!;
+    const weeklyFrequencyHit = (robot.controls.maxWeeklyTrades ?? 0) > 0 && weeklyEntries.length >= robot.controls.maxWeeklyTrades!;
+    const dayBlocked = robot.controls.tradingDays !== undefined && !robot.controls.tradingDays.includes(nowDate.getUTCDay());
+    const hourBlocked = robot.controls.startHourUtc !== undefined && robot.controls.endHourUtc !== undefined && (robot.controls.startHourUtc <= robot.controls.endHourUtc
+      ? nowDate.getUTCHours() < robot.controls.startHourUtc || nowDate.getUTCHours() >= robot.controls.endHourUtc
+      : nowDate.getUTCHours() < robot.controls.startHourUtc && nowDate.getUTCHours() >= robot.controls.endHourUtc);
+    const automation = evaluateAutomation(this.automationRules, robot.id, this.automationScenario, nowDate, this.sandboxReserveUsd, this.sandboxReserveUsd + allRobots.reduce((sum, candidate) => sum + candidate.equityUsd, 0), Object.fromEntries(allRobots.map(candidate => [candidate.id, candidate.active])), false);
     const conflict = this.crossRobotControls.some((rule) => rule.enabled && rule.targetRobotId === robot.id && this.robots.get(rule.sourceRobotId)?.active === true);
     const rejected = (robot.status !== "active" && !exitOrder) || (robot.controls.exitOnly && !exitOrder)
-      || (dailyLossLimitHit && !exitOrder) || (exceedsRobotLimit && !exitOrder) || (exceedsPortfolioLimit && !exitOrder)
-      || (violatesRobotReserve && !exitOrder) || (violatesPortfolioReserve && !exitOrder)
+      || (dailyLossLimitHit && !exitOrder) || (weeklyLossHit && !exitOrder) || (lossStreakHit && !exitOrder)
+      || (lossFromStartHit && !exitOrder) || (drawdownHit && !exitOrder)
+      || (dailySpendHit && !exitOrder) || (weeklySpendHit && !exitOrder) || (dailyFrequencyHit && !exitOrder) || (weeklyFrequencyHit && !exitOrder)
+      || (dayBlocked && !exitOrder) || (hourBlocked && !exitOrder) || Boolean(automation.rejection && !exitOrder)
+      || (exceedsRobotLimit && !exitOrder) || (exceedsPortfolioLimit && !exitOrder)
+      || (robotFloorHit && !exitOrder) || (violatesPortfolioReserve && !exitOrder)
       || assetDisallowed || venueDisallowed || (conflict && !exitOrder);
     const rejectionCode = robot.status !== "active" && !exitOrder ? "ROBOT_PAUSED"
       : robot.controls.exitOnly && !exitOrder ? "EXIT_ONLY"
         : dailyLossLimitHit && !exitOrder ? "MAX_DAILY_LOSS"
+          : weeklyLossHit && !exitOrder ? "MAX_WEEKLY_LOSS"
+            : lossStreakHit && !exitOrder ? "MAX_CONSECUTIVE_LOSSES"
+              : lossFromStartHit && !exitOrder ? "MAX_LOSS_FROM_START"
+                : drawdownHit && !exitOrder ? "MAX_DRAWDOWN"
+                  : dailySpendHit && !exitOrder ? "MAX_DAILY_SPEND"
+                    : weeklySpendHit && !exitOrder ? "MAX_WEEKLY_SPEND"
+                      : dailyFrequencyHit && !exitOrder ? "MAX_DAILY_TRADES"
+                        : weeklyFrequencyHit && !exitOrder ? "MAX_WEEKLY_TRADES"
+                          : dayBlocked && !exitOrder ? "TRADING_DAY_RESTRICTED"
+                            : hourBlocked && !exitOrder ? "TRADING_HOURS_RESTRICTED"
+                              : automation.rejection && !exitOrder ? "AUTOMATION_RULE_RESTRICTED"
           : exceedsRobotLimit && !exitOrder ? "MAX_ROBOT_TRADE_AMOUNT"
             : exceedsPortfolioLimit && !exitOrder ? "MAX_PORTFOLIO_TRADE_AMOUNT"
-              : violatesRobotReserve && !exitOrder ? "ROBOT_RESERVE_FLOOR"
+              : robotFloorHit && !exitOrder ? "ROBOT_RESERVE_FLOOR"
                 : violatesPortfolioReserve && !exitOrder ? "PORTFOLIO_RESERVE_FLOOR"
                   : assetDisallowed ? "ASSET_NOT_ALLOWED"
                     : venueDisallowed ? "VENUE_NOT_ALLOWED"
@@ -439,18 +611,14 @@ export class DemoStore {
       ...input, id: `og_demo_${++this.sequence}`, robotId: robot.id,
       status: rejected ? "rejected" : "confirmed", simulated: true, broadcast: false,
       policyDecision: rejected ? "denied" : "allowed", rejectionCode,
+      automationReasons: automation.reasons, actionRequests: automation.actions,
       receivedAt: now, updatedAt: now, provider: "demo",
     };
     this.orders.set(order.id, order);
     this.idempotency.set(`${robot.id}:${idempotencyKey}`, order.id);
-    if (order.status === "confirmed") {
-      const delta = order.side === "sell" ? amount : -amount;
-      robot.availableUsd = Number(Math.max(0, robot.availableUsd + delta).toFixed(8));
-      robot.equityUsd = Number(Math.max(0, robot.equityUsd + delta).toFixed(8));
-      robot.pnlUsd = Number((robot.pnlUsd + delta).toFixed(8));
-      robot.pnlPercent = robot.equityUsd > 0 ? Number(((robot.pnlUsd / robot.equityUsd) * 100).toFixed(2)) : 0;
-    }
-    this.recordActivity({ type: "order", robotId: robot.id, amountUsd: amount, status: order.status, detail: order.status === "confirmed" ? `${robot.name} simulated ${order.side} order confirmed.` : `${robot.name} simulated order rejected${order.rejectionCode ? `: ${order.rejectionCode}.` : "."}` });
+    // An accepted simulated request is not a verified fill or realized P&L event.
+    // Do not invent a balance change from the buy/sell side.
+    this.recordActivity({ type: "order", robotId: robot.id, amountUsd: amount, status: order.status, detail: `${order.status === "confirmed" ? `${robot.name} simulated ${order.side} request allowed; no fill or balance change.` : `${robot.name} simulated request rejected${order.rejectionCode ? `: ${order.rejectionCode}.` : "."}`}${automation.reasons.length ? ` ${automation.reasons.join('; ')}.` : ''}${automation.actions.length ? ` ${automation.actions.join('; ')}.` : ''}` });
     this.recordSnapshot(order.status === "confirmed" ? "order confirmed" : "order rejected");
     await this.persist();
     return order;

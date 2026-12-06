@@ -150,8 +150,10 @@ async function run() {
       await page.locator('[data-route="controls"]').first().click();
       await page.locator("#app-view h1", { hasText: "Controls" }).waitFor();
       const controls = await assertNoHorizontalOverflow(page, "controls desktop");
-      assert(await page.locator(".control-sections").count() === 1, "Controls page did not render the three summary sections.");
-      assert(await page.locator(".control-section").count() === 3, "Controls page does not have portfolio, robot, and cross-robot sections.");
+      await page.waitForFunction(() => !document.querySelector('#toast-region .toast'));
+      await page.screenshot({ path: '/private/tmp/octogate-controls-desktop.png', fullPage: true });
+      assert(await page.locator(".control-sections").count() === 1, "Controls page did not render the summary sections.");
+      assert(await page.locator(".control-section").count() === 3, "Controls page does not separate portfolio, individual robot, and global automation sections.");
       assert((await page.locator('.control-section .robot-identity-inline .robot-avatar.robot-identity-3').count()) > 0, 'Robot controls did not carry the selected avatar.');
       const controlBoxes = await page.locator(".control-section").evaluateAll(nodes => nodes.map(node => {
         const box = node.getBoundingClientRect();
@@ -177,6 +179,34 @@ async function run() {
       assert(await page.locator("#modal-root [aria-label=\"Close dialog\"]").evaluate(node => node === document.activeElement), "Tab did not wrap focus to the first modal control.");
       await page.keyboard.press("Escape");
       assert(await page.locator("#modal-root .modal").count() === 0, "Escape did not close the control modal.");
+
+      await page.locator(`[data-action="edit-robot-controls"][data-robot="${browserRobotOption}"]`).click();
+      await page.locator('#robot-control-form').waitFor();
+      assert(await page.locator('#robot-control-form [name="maxConsecutiveLosses"]').count() === 1, 'Individual loss settings were missing.');
+      await page.locator('#robot-control-form [name="maxDailySpendUsd"]').fill('2');
+      await page.getByRole('button', { name: 'Save settings' }).click();
+      await page.locator('#robot-control-form').waitFor({ state: 'detached' });
+      await page.locator('[data-action="add-automation-rule"]').click();
+      await page.locator('#automation-rule-form').waitFor();
+      await page.locator('#automation-rule-form [name="name"]').fill('Browser BTC gate');
+      await page.locator('#automation-rule-form [name="targets"]').selectOption(browserRobotOption);
+      await page.locator('#automation-rule-form [name="effect"]').selectOption('only-if');
+      await page.locator('#automation-rule-form [name="conditionType"]').selectOption('btc');
+      await page.locator('#automation-rule-form [name="conditionOperator"]').selectOption('above');
+      await page.locator('#automation-rule-form [name="conditionValue"]').fill('80000');
+      await page.getByRole('button', { name: 'Save automation' }).click();
+      await page.locator('#automation-rule-form').waitFor({ state: 'detached' });
+      await page.getByText('Browser BTC gate').waitFor();
+      await page.locator('[data-action="edit-automation-scenario"]').click();
+      await page.locator('#automation-scenario-form [name="btcUsd"]').fill('90000');
+      await page.getByRole('button', { name: 'Save test conditions' }).click();
+      await page.locator('#automation-scenario-form').waitFor({ state: 'detached' });
+      await page.locator('[data-route="portfolio"]').first().click();
+      await page.locator('[data-action="submit-sandbox-order"]').first().click();
+      await page.locator('#sandbox-order-robot').selectOption(browserRobotOption);
+      await page.locator('#sandbox-order-amount').fill('3');
+      await page.getByRole('button', { name: 'Submit simulated order', exact: true }).click();
+      await page.locator('#toast-region').getByText('MAX_DAILY_SPEND', { exact: false }).waitFor();
 
       const publicDemo = await desktop.newPage();
       const publicDemoWrites = [];
@@ -249,6 +279,8 @@ async function run() {
       await mobilePage.locator('[data-route="controls"]:visible').first().click();
       await mobilePage.locator("#app-view h1", { hasText: "Controls" }).waitFor();
       const mobileControls = await assertNoHorizontalOverflow(mobilePage, "controls mobile");
+      await mobilePage.waitForFunction(() => !document.querySelector('#toast-region .toast'));
+      await mobilePage.screenshot({ path: '/private/tmp/octogate-controls-mobile.png', fullPage: true });
       assert(mobileControls.viewportWidth === 390, "Mobile viewport was not applied.");
       assert(await mobilePage.locator(".control-section").count() === 3, "Mobile controls lost one of the three sections.");
       const columns = await mobilePage.locator(".control-sections").evaluate(node => getComputedStyle(node).gridTemplateColumns);
@@ -258,6 +290,15 @@ async function run() {
       const mobileDialog = await assertNoHorizontalOverflow(mobilePage, "control modal mobile");
       assert(mobileDialog.modals === 1, "Mobile control modal did not open.");
       await mobilePage.keyboard.press("Escape");
+      await mobilePage.locator('[data-action="edit-robot-controls"]').first().click();
+      await mobilePage.locator('#robot-control-form').waitFor();
+      const robotDialog = await mobilePage.locator('#modal-root .modal').evaluate(node => {
+        const box = node.getBoundingClientRect();
+        return { modalLeft: box.left, modalRight: box.right, fields: [...node.querySelectorAll('input, select')].map(field => { const rect = field.getBoundingClientRect(); return { left: rect.left, right: rect.right }; }) };
+      });
+      assert(robotDialog.fields.every(field => field.left >= robotDialog.modalLeft - 1 && field.right <= robotDialog.modalRight + 1), 'Individual robot fields escaped the mobile modal.');
+      await mobilePage.screenshot({ path: '/private/tmp/octogate-robot-settings-mobile.png' });
+      await mobilePage.keyboard.press('Escape');
       await mobilePage.goto(`${baseUrl}/demo`, { waitUntil: 'networkidle' });
       await mobilePage.locator('#demo-robots-title').waitFor();
       await assertNoHorizontalOverflow(mobilePage, 'interactive demo mobile');

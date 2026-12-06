@@ -2,6 +2,15 @@
 
 Date: 2026-12-05
 
+## Individual robot controls and Global automation (implementation in progress)
+
+- Preserved the live controller/vault/TapeOut boundary. Added separately persisted, simulated individual robot protections and Global automation to the API sandbox. Rules now participate in actual sandbox `/v1/orders` decisions; the public `/demo` laboratory remains a visitor-isolated browser-local experience.
+- Individual sandbox settings include independent capital floors (absolute or percent of net contributions), loss-from-start, peak drawdown, daily/weekly realized-loss thresholds, consecutive-loss streaks, per-request amount, daily/weekly spend and count windows, UTC days/hours, asset/venue permissions and exit-only. Owner-entered simulated realized outcomes drive loss controls; accepted order requests no longer invent balances, fills or P&L. Deposits/withdrawals adjust the contribution and peak reference; windows reset at UTC day and Monday UTC week boundaries. A non-loss outcome resets the streak.
+- Global sandbox automation supports targeted/all-robot AND/OR rules over UTC day/hour, owner-set BTC/ETH, persisted available/portfolio capital, owner-set weekly return and robot active state. Deny/only-if affect only selected simulated new-entry requests; stale/missing market or performance data blocks only-if and cannot trigger an action. Threshold-crossing close and owner notification outcomes are recorded as **requests**, never fills or delivered messages. Existing directed cross-robot rule remains separate and live implementation remains unchanged.
+- Tests so far: `npm run typecheck`, `npm run test:automation`, `npm run test:sandbox`, `npm run test:security`, and local Playwright desktop/mobile passed after test-navigation corrections. The loopback API/browser suites required permitted local-port access; no chain transaction or paid service was used. Final documentation, screenshot inspection, production-data preflight and release synchronization are still pending.
+
+**Next action:** finish desktop/mobile screenshot review, run the complete regression set, verify no unexpected state/data mutation, then deploy only after a safe VPS preflight and synchronize GitHub. Do not describe sandbox automation as live financial enforcement.
+
 ## Product philosophy and conditional-rule customer experience (released, 2026-12-06 UTC)
 
 - Audited current contracts, API/worker, sandbox, capability matrix and historical mainnet ledger. Live direct-call enforcement covers vault isolation, max input, asset/venue allowlists, pause/exit-only, directed robot conflict and owner recovery. Genuine TapeOut Breaker #17 made the documented Nova/Atlas decision in the bounded mainnet proof; the failed receipt and separate previous-block replay remain distinct. No general market, calendar, performance or close-action on-chain path exists, and an API-only restriction would not cover direct executor calls.

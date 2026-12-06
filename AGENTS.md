@@ -17,6 +17,8 @@ OctoGate is execution and trade-management infrastructure for independent tradin
 - Remain strategy-agnostic: never assign a robot a risk classification or infer its financial character from its name, avatar, tags or strategy description.
 - Do not impose arbitrary robot-count or capital-allocation limits. Capacity at 10,000 robots is an illustrative ambition, not a verified claim.
 - Granular control extends beyond capital to permissions and coordination. A conditional permission governs a requested operation; a conditional action initiates a separate operation and needs its own authority, idempotency, reconciliation and failure handling.
+- Keep common, optional financial, spending, schedule and access protections inside each robot's settings. A robot-specific limit affects only that robot. Keep multi-robot and portfolio-wide conditional rules in a separate Global automation interface; an allow rule never overrides individual or independent financial protections.
+- Define loss from net contributed capital, peak drawdown, realized outcomes, streak reset, deposits/withdrawals, UTC daily/weekly windows and stale-data behavior before claiming a protection. Never treat an allowed order request as a fill or realized P&L.
 - Sophisticated infrastructure should produce a simple customer experience. Keep guided simulation, unrestricted exploration and authenticated live mode visibly distinct.
 - Describe live, historical mainnet, local/testnet, cooperative-robot and preview-only capabilities truthfully. A browser or backend-only rule is not a universal on-chain guarantee, and an action request is not a fill or closure.
 - Never imply guaranteed profit, capital preservation or protection from all market loss.

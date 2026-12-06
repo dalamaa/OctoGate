@@ -328,13 +328,15 @@ function renderControls() {
   const configured = dashboardSnapshot?.controls || { portfolio: { maxTradeUsd: 0, reserveFloorUsd: 0 }, robots: [], crossRobot: [] };
   const portfolio = configured.portfolio || { maxTradeUsd: 0, reserveFloorUsd: 0 };
   const rules = configured.crossRobot || [];
-  const robotSummaries = configured.robots?.length ? configured.robots.map(robot => `<div class="control-summary-row"><div>${robotIdentityInline(robot.id)}<span>Maximum trade size ${usd(robot.controls.maxTradeUsd)} · reserve ${usd(robot.controls.reserveFloorUsd)} · ${robot.controls.exitOnly ? 'exit-only' : 'entries allowed'}</span></div><button class="button small secondary" data-action="edit-robot-controls" data-robot="${escapeHtml(robot.id)}">Edit</button></div>`).join('') : '<p class="empty-state compact">No sandbox robots registered yet.</p>';
+  const robotSummaries = configured.robots?.length ? configured.robots.map(robot => `<div class="control-summary-row"><div>${robotIdentityInline(robot.id)}<span>Maximum trade size ${robot.controls.maxTradeUsd > 0 ? usd(robot.controls.maxTradeUsd) : 'off'} · minimum capital ${usd(robot.controls.reserveFloorUsd)}${robot.controls.minCapitalPercent ? ` or ${robot.controls.minCapitalPercent}%` : ''} · ${robot.controls.exitOnly ? 'exit-only' : 'entries allowed'}</span></div><button class="button small secondary" data-action="edit-robot-controls" data-robot="${escapeHtml(robot.id)}">Edit settings</button></div>`).join('') : '<p class="empty-state compact">No sandbox robots registered yet.</p>';
   const ruleSummaries = rules.length ? rules.map(rule => `<div class="control-summary-row"><div><span class="robot-coordination">${robotIdentityInline(rule.sourceRobotId)} <span aria-label="restricts">→</span> ${robotIdentityInline(rule.targetRobotId)}</span><span>${escapeHtml(rule.reason || 'No reason provided')} · ${rule.enabled ? 'enforced' : 'off'}</span></div><button class="button small secondary" data-action="edit-cross-rule" data-source="${escapeHtml(rule.sourceRobotId)}" data-target="${escapeHtml(rule.targetRobotId)}">Edit</button></div>`).join('') : '<p class="empty-state compact">No cross-robot rules configured.</p>';
+  const automation = dashboardSnapshot?.automation || { rules: [], scenario: {} };
+  const automationRows = automation.rules.length ? automation.rules.map(rule => `<div class="control-summary-row"><div><strong>${escapeHtml(rule.name)}</strong><span>${rule.targets.length ? rule.targets.map(id => escapeHtml(configured.robots.find(robot => robot.id === id)?.name || id)).join(', ') : 'All robots'} · ${escapeHtml(rule.effect)} · ${rule.match === 'all' ? 'AND' : 'OR'} · ${rule.enabled ? 'on' : 'off'}</span></div><div class="button-row"><button class="button small secondary" data-action="edit-automation-rule" data-rule-id="${escapeHtml(rule.id)}">Edit</button><button class="button small danger" data-action="delete-automation-rule" data-rule-id="${escapeHtml(rule.id)}">Remove</button></div></div>`).join('') : '<p class="empty-state compact">No global automation rules yet. Individual robot settings still apply.</p>';
   return shell('controls', `<div class="page-header"><div><p class="eyebrow">Sandbox policy controls</p><h1>Controls</h1><p class="page-description">Review each boundary at a glance. Open one editor at a time to change a persisted simulated policy.</p></div><span class="tag neutral">Owner scope · simulated</span></div>
     <section class="control-sections" aria-label="Control scopes"><article class="panel control-section"><div class="panel-header"><div><p class="eyebrow">01 · Portfolio controls</p><h2>Protect the whole sandbox</h2><p class="panel-subtitle">Applies before robot-specific permissions.</p></div><span class="tag positive">Global</span></div><div class="control-summary"><div><span>Max trade</span><strong>${portfolio.maxTradeUsd > 0 ? usd(portfolio.maxTradeUsd) : 'Unlimited'}</strong></div><div><span>Protected reserve</span><strong>${usd(portfolio.reserveFloorUsd)}</strong></div></div><button class="button secondary" data-action="edit-portfolio-controls">Edit portfolio controls</button></article>
       <article class="panel control-section"><div class="panel-header"><div><p class="eyebrow">02 · Individual robot controls</p><h2>Keep accounts independent</h2><p class="panel-subtitle">Each robot has its own limits and allowed assets.</p></div><button class="button secondary small" data-action="register-sandbox-robot">Register robot</button></div><div class="control-summary-list">${robotSummaries}</div></article>
-      <article class="panel control-section"><div class="panel-header"><div><p class="eyebrow">03 · Cross-robot rules</p><h2>Coordinate without merging capital</h2><p class="panel-subtitle">A source can restrict a different target robot.</p></div><button class="button secondary small" data-action="add-cross-rule">Add rule</button></div><div class="control-summary-list">${ruleSummaries}</div></article></section>
-    <section class="panel decision-order"><div class="panel-header"><div><h2>Decision order</h2><p class="panel-subtitle">Global restrictions stay above robot preferences.</p></div><span class="tag neutral">Read-only order</span></div><div class="policy-flow"><span class="step">Security</span><span class="arrow">→</span><span class="step">Portfolio</span><span class="arrow">→</span><span class="step">Cross-robot</span><span class="arrow">→</span><span class="step">Robot</span><span class="arrow">→</span><span class="step">Execution</span></div></section><section class="panel"><div class="panel-header"><div><h2>Explore conditional rules</h2><p class="panel-subtitle">Calendar, market and combined rules are interactive in a separate browser-local laboratory. They do not change this sandbox's persisted controls or order decisions.</p></div></div><a class="button secondary" href="/demo#rule-lab">Open automation laboratory</a></section>`);
+      <article class="panel control-section"><div class="panel-header"><div><p class="eyebrow">03 · Global automation</p><h2>Coordinate the portfolio</h2><p class="panel-subtitle">Choose one, several or all robots. Sandbox rules affect simulated order decisions; they do not protect live direct contract calls.</p></div><button class="button secondary small" data-action="add-automation-rule">Add automation rule</button></div><div class="control-summary-list">${automationRows}</div><div class="button-row"><button class="button secondary small" data-action="edit-automation-scenario">Set test conditions</button><button class="button secondary small" data-action="record-sandbox-outcome">Record simulated result</button></div><p class="field-help">Market and performance inputs are owner-set scenarios, never a live price feed. A closure or notification is a request, not a completed action.</p><div class="panel-header"><div><h3>Robot active-state coordination</h3><p class="panel-subtitle">A source can restrict a different target robot.</p></div><button class="button secondary small" data-action="add-cross-rule">Add rule</button></div><div class="control-summary-list">${ruleSummaries}</div></article></section>
+    <section class="panel decision-order"><div class="panel-header"><div><h2>Decision order</h2><p class="panel-subtitle">Global rules never override individual protections.</p></div><span class="tag neutral">Sandbox only</span></div><div class="policy-flow"><span class="flow-item"><span class="step">Security</span><span class="arrow" aria-hidden="true">→</span></span><span class="flow-item"><span class="step">Portfolio</span><span class="arrow" aria-hidden="true">→</span></span><span class="flow-item"><span class="step">Robot</span><span class="arrow" aria-hidden="true">→</span></span><span class="flow-item"><span class="step">Automation</span><span class="arrow" aria-hidden="true">→</span></span><span class="step">Request</span></div></section>`);
 }
 
 function usd(value) { return `$${Number(value || 0).toFixed(2)}`; }
@@ -1235,12 +1237,38 @@ function openControlModal(kind, sourceRobotId = '', targetRobotId = '') {
   if (kind === 'robot') {
     const robot = controls.robots.find(candidate => candidate.id === sourceRobotId) || controls.robots[0];
     if (!robot) { showToast('Register a robot first', 'Individual controls need a sandbox robot account.'); return; }
-    openModal({ title: `Edit ${escapeHtml(robot.name)} controls`, description: 'Only this robot account is affected.', body: `<form id="robot-control-form" class="control-form" data-control-form="robot" data-robot-id="${escapeHtml(robot.id)}"><div class="form-grid"><label>Max trade USD<input name="maxTradeUsd" type="number" min="0" step="0.01" value="${robot.controls.maxTradeUsd}"></label><label>Reserve floor USD<input name="reserveFloorUsd" type="number" min="0" step="0.01" value="${robot.controls.reserveFloorUsd}"></label><label>Daily loss cap USD<input name="maxDailyLossUsd" type="number" min="0" step="0.01" value="${robot.controls.maxDailyLossUsd}"></label></div><label>Allowed assets<input name="allowedAssets" value="${escapeHtml(robot.controls.allowedAssets.join(', '))}"><span class="field-help">Comma-separated uppercase symbols.</span></label><label class="check-row"><input name="exitOnly" type="checkbox" ${robot.controls.exitOnly ? 'checked' : ''}> Exit-only mode</label></form>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit" form="robot-control-form">Save controls</button>` });
+    const c = robot.controls;
+    const num = (name, label, step = '0.01') => `<label>${label}<input name="${name}" type="number" min="0" step="${step}" value="${c[name] ?? 0}"></label>`;
+    openModal({ title: `Edit ${escapeHtml(robot.name)} settings`, description: 'Every optional protection below affects this robot only. Enter 0 to turn a numeric limit off.', body: `<form id="robot-control-form" class="control-form" data-control-form="robot" data-robot-id="${escapeHtml(robot.id)}"><h3>Capital and trade size</h3><div class="form-grid">${num('maxTradeUsd', 'Maximum trade size (USD)')}${num('reserveFloorUsd', 'Minimum capital (USD)')}${num('minCapitalPercent', 'Minimum capital (% of net contributions)')}</div><p class="field-help">Maximum trade size applies to one request; spending allowances add up across requests. The larger of the absolute and percentage capital floors applies.</p><h3>Loss protections</h3><div class="form-grid">${num('maxLossFromStartPercent', 'Loss from starting capital (%)')}${num('maxDrawdownPercent', 'Drawdown from peak capital (%)')}${num('maxDailyLossUsd', 'Daily realized loss (USD)')}${num('maxWeeklyLossUsd', 'Weekly realized loss (USD)')}${num('maxConsecutiveLosses', 'Consecutive losing results', '1')}</div><p class="field-help">Sandbox loss controls use owner-entered simulated realized results, not allowed order requests or verified fills. Deposits and withdrawals adjust the capital reference, not P&amp;L.</p><h3>Spending and schedule</h3><div class="form-grid">${num('maxDailySpendUsd', 'Daily spending allowance (USD)')}${num('maxWeeklySpendUsd', 'Weekly spending allowance (USD)')}${num('maxDailyTrades', 'Maximum requests per day', '1')}${num('maxWeeklyTrades', 'Maximum requests per week', '1')}<label>Start hour (UTC)<input name="startHourUtc" type="number" min="0" max="23" step="1" value="${c.startHourUtc ?? ''}" placeholder="Any"></label><label>End hour (UTC, exclusive)<input name="endHourUtc" type="number" min="0" max="23" step="1" value="${c.endHourUtc ?? ''}" placeholder="Any"></label></div><fieldset><legend>Trading days (UTC)</legend><div class="button-row">${['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day, index) => `<label class="check-row"><input type="checkbox" name="tradingDay" value="${index}" ${c.tradingDays === undefined || c.tradingDays.includes(index) ? 'checked' : ''}> ${day}</label>`).join('')}</div></fieldset><h3>Permissions</h3><label>Allowed assets<input name="allowedAssets" value="${escapeHtml(c.allowedAssets.join(', '))}"><span class="field-help">Comma-separated uppercase symbols.</span></label><label>Allowed venues<input name="allowedVenues" value="${escapeHtml(c.allowedVenues.join(', '))}"><span class="field-help">The sandbox uses demo. Live venues are configured separately on-chain.</span></label><label class="check-row"><input name="exitOnly" type="checkbox" ${c.exitOnly ? 'checked' : ''}> Pause new trades; allow qualifying exits</label></form>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit" form="robot-control-form">Save settings</button>` });
     return;
   }
   const rule = controls.crossRobot.find(candidate => candidate.sourceRobotId === sourceRobotId && candidate.targetRobotId === targetRobotId) || { sourceRobotId: controls.robots[0]?.id || '', targetRobotId: controls.robots[1]?.id || '', enabled: false, reason: '' };
   const options = controls.robots.map(robot => `<option value="${escapeHtml(robot.id)}">${escapeHtml(robot.name)}</option>`).join('');
   openModal({ title: 'Edit cross-robot rule', description: 'Source and target must be different robot accounts.', body: `<form id="cross-control-form" class="control-form" data-control-form="cross"><div class="form-grid"><label>Source robot<select name="sourceRobotId">${options.replace(`value="${rule.sourceRobotId}"`, `value="${rule.sourceRobotId}" selected`)}</select></label><label>Target robot<select name="targetRobotId">${options.replace(`value="${rule.targetRobotId}"`, `value="${rule.targetRobotId}" selected`)}</select></label></div><label>Reason<input name="reason" maxlength="240" value="${escapeHtml(rule.reason || '')}" required></label><label class="check-row"><input name="enabled" type="checkbox" ${rule.enabled ? 'checked' : ''}> Enforce while source is active</label><p class="field-help">A self-reference is rejected before the request is sent.</p></form>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit" form="cross-control-form">Save rule</button>` });
+}
+const automationConditionTypes = [
+  ['day', 'Day (UTC)'], ['hour', 'Hour (UTC)'], ['btc', 'BTC price (owner-set USD)'], ['eth', 'ETH price (owner-set USD)'],
+  ['available', 'Available funds (USD)'], ['portfolio', 'Total portfolio (USD)'], ['weeklyReturn', 'Weekly return (owner-set %)'], ['active', 'Another robot is active']
+];
+function automationConditionRow(condition = { type: 'day', operator: 'is', value: 'Monday' }) {
+  const options = automationConditionTypes.map(([value, label]) => `<option value="${value}" ${condition.type === value ? 'selected' : ''}>${label}</option>`).join('');
+  const permitted = condition.type === 'day' || condition.type === 'active' ? ['is', 'is-not'] : condition.type === 'btc' || condition.type === 'eth' ? ['at-least', 'above', 'below', 'crosses-below'] : ['at-least', 'above', 'below'];
+  const operators = permitted.map(value => `<option ${condition.operator === value ? 'selected' : ''}>${value}</option>`).join('');
+  const valueField = condition.type === 'day' ? `<select name="conditionValue">${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map(day => `<option ${String(condition.value) === day ? 'selected' : ''}>${day}</option>`).join('')}</select>` : condition.type === 'active' ? `<select name="conditionValue">${(dashboardSnapshot?.controls?.robots || []).map(robot => `<option value="${escapeHtml(robot.id)}" ${condition.value === robot.id ? 'selected' : ''}>${escapeHtml(robot.name)}</option>`).join('')}</select>` : `<input name="conditionValue" type="number" min="0" step="any" value="${escapeHtml(String(condition.value))}" required>`;
+  return `<div class="form-grid automation-condition"><label>IF<select name="conditionType">${options}</select></label><label>Comparison<select name="conditionOperator">${operators}</select></label><label>Value${valueField}</label><button class="button ghost small" type="button" data-action="remove-automation-condition">Remove condition</button></div>`;
+}
+function openAutomationRuleModal(ruleId = '') {
+  const rule = dashboardSnapshot?.automation?.rules?.find(candidate => candidate.id === ruleId);
+  const options = (dashboardSnapshot?.controls?.robots || []).map(robot => `<option value="${escapeHtml(robot.id)}" ${rule?.targets.includes(robot.id) ? 'selected' : ''}>${escapeHtml(robot.name)}</option>`).join('');
+  openModal({ title: rule ? 'Edit global automation' : 'Add global automation', description: 'Sandbox order decisions only. Choose specific robots, or leave the target list empty for all. Individual protections always win.', body: `<form id="automation-rule-form" class="control-form" data-automation-form="rule"><input type="hidden" name="id" value="${escapeHtml(rule?.id || '')}"><label>Rule name<input name="name" maxlength="100" value="${escapeHtml(rule?.name || '')}" required></label><label>Affected robots<select name="targets" multiple size="${Math.min(5, Math.max(2, (dashboardSnapshot?.controls?.robots || []).length))}">${options}</select><span class="field-help">Select multiple with Command/Ctrl. No selection means all robots.</span></label><div class="form-grid"><label>THEN<select name="effect"><option value="deny" ${rule?.effect === 'deny' ? 'selected' : ''}>Restrict new trades</option><option value="only-if" ${rule?.effect === 'only-if' ? 'selected' : ''}>Only permit if conditions pass</option><option value="request-close" ${rule?.effect === 'request-close' ? 'selected' : ''}>Request compatible position closure</option><option value="notify" ${rule?.effect === 'notify' ? 'selected' : ''}>Request owner notification</option></select></label><label>Combine conditions<select name="match"><option value="all" ${rule?.match !== 'any' ? 'selected' : ''}>AND · all</option><option value="any" ${rule?.match === 'any' ? 'selected' : ''}>OR · any</option></select></label></div><div id="automation-conditions">${(rule?.conditions || [{ type: 'day', operator: 'is', value: 'Monday' }]).map(automationConditionRow).join('')}</div><button class="button secondary small" type="button" data-action="add-automation-condition">Add condition</button><label class="check-row"><input type="checkbox" name="enabled" ${rule?.enabled !== false ? 'checked' : ''}> Rule enabled</label><p class="field-help">A stale market or performance input blocks ONLY IF rules and cannot trigger an action. Closure and notification requests are recorded only; no fill, delivery or external robot call occurs.</p></form>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit" form="automation-rule-form">Save automation</button>` });
+}
+function openAutomationScenarioModal() {
+  const s = dashboardSnapshot?.automation?.scenario || {};
+  const input = (name, label, value) => `<label>${label}<input name="${name}" type="number" step="any" min="${name === 'weeklyReturnPercent' ? '' : '0'}" value="${value ?? ''}" placeholder="Unavailable"></label>`;
+  openModal({ title: 'Set sandbox test conditions', description: 'These owner-set values are for simulation only. Market and performance inputs expire after five minutes.', body: `<form id="automation-scenario-form" class="control-form" data-automation-form="scenario"><div class="form-grid"><label>Day (UTC)<select name="day"><option value="">Use current day</option>${['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].map(day => `<option ${s.day === day ? 'selected' : ''}>${day}</option>`).join('')}</select></label>${input('hourUtc', 'Hour (UTC, 0–23)', s.hourUtc)}${input('btcUsd', 'BTC price (USD)', s.btcUsd)}${input('previousBtcUsd', 'Previous BTC price (USD)', s.previousBtcUsd)}${input('ethUsd', 'ETH price (USD)', s.ethUsd)}${input('previousEthUsd', 'Previous ETH price (USD)', s.previousEthUsd)}${input('weeklyReturnPercent', 'Weekly return (%)', s.weeklyReturnPercent)}</div><p class="field-help">Available funds and total portfolio use persisted sandbox balances, not values entered here. The previous price is required for a crossing rule.</p></form>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit" form="automation-scenario-form">Save test conditions</button>` });
+}
+function openSandboxOutcomeModal() {
+  openModal({ title: 'Record a simulated result', description: 'Owner-entered realized gain or loss for testing individual protections. This is not a verified trade fill.', body: `<form id="sandbox-outcome-form" class="control-form" data-automation-form="outcome"><label>Robot<select name="robotId">${sandboxRobotOptions()}</select></label><label>Simulated realized result (USD; negative for loss)<input name="amountUsd" type="number" step="0.01" value="-10" required></label><p class="field-help">Deposits and withdrawals change the capital reference, not P&amp;L. A zero result is not recorded.</p></form>`, actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button primary" type="submit" form="sandbox-outcome-form">Record simulated result</button>` });
 }
 function openConnectionModal() {
   if (isSandboxMode()) { openSandboxRobotModal(); return; }
@@ -1358,6 +1386,29 @@ document.addEventListener('click', event => {
   if (action === 'edit-robot-controls') { openControlModal('robot', actionNode.dataset.robot || ''); }
   if (action === 'add-cross-rule') { openControlModal('cross'); }
   if (action === 'edit-cross-rule') { openControlModal('cross', actionNode.dataset.source || '', actionNode.dataset.target || ''); }
+  if (action === 'add-automation-rule') { openAutomationRuleModal(); }
+  if (action === 'edit-automation-rule') { openAutomationRuleModal(actionNode.dataset.ruleId || ''); }
+  if (action === 'edit-automation-scenario') { openAutomationScenarioModal(); }
+  if (action === 'record-sandbox-outcome') { openSandboxOutcomeModal(); }
+  if (action === 'add-automation-condition') {
+    const container = document.querySelector('#automation-conditions');
+    if (container && container.children.length < 6) container.insertAdjacentHTML('beforeend', automationConditionRow());
+    else showToast('Condition limit', 'Use up to six conditions per rule.');
+  }
+  if (action === 'remove-automation-condition') {
+    const container = document.querySelector('#automation-conditions');
+    if (container?.children.length > 1) actionNode.closest('.automation-condition')?.remove();
+    else showToast('Condition required', 'Keep at least one condition.');
+  }
+  if (action === 'delete-automation-rule') {
+    const rule = dashboardSnapshot?.automation?.rules?.find(candidate => candidate.id === actionNode.dataset.ruleId);
+    if (rule) openModal({ title: `Remove ${escapeHtml(rule.name)}?`, description: 'This removes a simulated global rule. Individual robot protections stay unchanged.', actions: `<button class="button secondary" data-action="close-modal">Cancel</button><button class="button danger" data-action="confirm-delete-automation-rule" data-rule-id="${escapeHtml(rule.id)}">Remove rule</button>` });
+  }
+  if (action === 'confirm-delete-automation-rule') {
+    apiFetch(`/v1/automation/rules/${encodeURIComponent(actionNode.dataset.ruleId || '')}`, { method: 'DELETE', headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}` } })
+      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'Remove failed'); closeModal(); await hydrateDemoDashboard(); showToast('Rule removed', 'The sandbox automation rule no longer applies.'); })
+      .catch(error => showToast('Rule not removed', error.message));
+  }
   if (action === 'open-portfolio') navigate('portfolio');
   if (action === 'open-funds') navigate('funds');
   if (action === 'deposit-funds') { if (isLiveMode()) openLiveFundsModal('deposit'); else openFundsModal('deposit'); }
@@ -1527,7 +1578,7 @@ document.addEventListener('submit', event => {
       if (!robotKey) { showToast('Credential unavailable', 'Register this robot again in the current browser session before submitting its order.'); return; }
       apiFetch('/v1/orders', { method: 'POST', headers: { Authorization: `Bearer ${robotKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': `sandbox-ui-${Date.now()}` }, body: JSON.stringify({ asset: data.get('asset'), side: data.get('side'), quoteAmount: Number(data.get('quoteAmount') || 0), slippageBps: 50, expiry: new Date(Date.now() + 15 * 60 * 1000).toISOString(), exitOrder: data.get('exitOrder') === 'on', provider: 'demo' }) })
         .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'The simulated order could not be submitted.'); return payload; })
-        .then(order => { closeModal(); return hydrateDemoDashboard().then(() => showToast(order.status === 'confirmed' ? 'Order simulated' : 'Order rejected', `${order.status}${order.rejectionCode ? ` · ${order.rejectionCode}` : ''}. No transaction was broadcast.`)); })
+        .then(order => { closeModal(); return hydrateDemoDashboard().then(() => showToast(order.status === 'confirmed' ? 'Request allowed' : 'Request restricted', `${order.rejectionCode || 'Sandbox only'}${order.automationReasons?.length ? ` · ${order.automationReasons[0]}` : ''}${order.actionRequests?.length ? ` · ${order.actionRequests[0]}` : ''}. No fill or transaction occurred.`)); })
         .catch(error => showToast('Order unavailable', error.message));
       return;
     }
@@ -1558,6 +1609,35 @@ document.addEventListener('submit', event => {
     }).catch(error => showToast('Control not changed', error.message));
     return;
   }
+  const automationForm = event.target.closest('[data-automation-form]');
+  if (automationForm) {
+    event.preventDefault();
+    const data = new FormData(automationForm);
+    const kind = automationForm.dataset.automationForm;
+    let url; let method = 'PUT'; let body;
+    if (kind === 'rule') {
+      const targets = [...automationForm.querySelector('[name="targets"]').selectedOptions].map(option => option.value);
+      const conditions = [...automationForm.querySelectorAll('.automation-condition')].map(row => {
+        const type = row.querySelector('[name="conditionType"]').value;
+        const raw = row.querySelector('[name="conditionValue"]').value.trim();
+        return { type, operator: row.querySelector('[name="conditionOperator"]').value, value: type === 'day' || type === 'active' ? raw : Number(raw) };
+      });
+      body = { id: data.get('id') || `rule_${crypto.randomUUID().replaceAll('-', '').slice(0, 20)}`, name: String(data.get('name') || '').trim(), targets, effect: data.get('effect'), match: data.get('match'), enabled: data.get('enabled') === 'on', conditions };
+      if (conditions.some(condition => condition.type === 'active' && (!targets.length || targets.includes(condition.value)))) { showToast('Rule not saved', 'The active-state source cannot be among the affected robots.'); return; }
+      url = '/v1/automation/rules';
+    } else if (kind === 'scenario') {
+      body = Object.fromEntries([...data.entries()].filter(([, value]) => String(value).trim() !== '').map(([key, value]) => [key, key === 'day' ? value : Number(value)]));
+      url = '/v1/automation/scenario';
+    } else {
+      method = 'POST';
+      body = { amountUsd: Number(data.get('amountUsd')) };
+      url = `/v1/demo/robots/${encodeURIComponent(String(data.get('robotId')))}/outcomes`;
+    }
+    apiFetch(url, { method, headers: { Authorization: `Bearer ${DEMO_OWNER_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(async response => { const payload = await response.json(); if (!response.ok) throw new Error(payload.error?.message || 'Save failed'); closeModal(); await hydrateDemoDashboard(); showToast('Sandbox updated', kind === 'outcome' ? 'Simulated result recorded; no fill was verified.' : 'The next simulated order uses these settings.'); })
+      .catch(error => showToast('Sandbox not updated', error.message));
+    return;
+  }
   const form = event.target.closest('[data-control-form]');
   if (!form) return;
   event.preventDefault();
@@ -1573,9 +1653,16 @@ document.addEventListener('submit', event => {
     url = `/v1/robots/${form.dataset.robotId}/controls`;
     body = {
       maxTradeUsd: number('maxTradeUsd'), reserveFloorUsd: number('reserveFloorUsd'), maxDailyLossUsd: number('maxDailyLossUsd'),
+      minCapitalPercent: number('minCapitalPercent'), maxLossFromStartPercent: number('maxLossFromStartPercent'), maxDrawdownPercent: number('maxDrawdownPercent'),
+      maxWeeklyLossUsd: number('maxWeeklyLossUsd'), maxConsecutiveLosses: number('maxConsecutiveLosses'),
+      maxDailySpendUsd: number('maxDailySpendUsd'), maxWeeklySpendUsd: number('maxWeeklySpendUsd'), maxDailyTrades: number('maxDailyTrades'), maxWeeklyTrades: number('maxWeeklyTrades'),
+      tradingDays: data.getAll('tradingDay').map(Number),
       allowedAssets: String(data.get('allowedAssets') || '').split(',').map(asset => asset.trim().toUpperCase()).filter(Boolean),
+      allowedVenues: String(data.get('allowedVenues') || '').split(',').map(venue => venue.trim().toLowerCase()).filter(Boolean),
       exitOnly: data.get('exitOnly') === 'on'
     };
+    body.startHourUtc = data.get('startHourUtc') === '' ? null : number('startHourUtc');
+    body.endHourUtc = data.get('endHourUtc') === '' ? null : number('endHourUtc');
   } else {
     url = '/v1/cross-robot/controls';
     body = { sourceRobotId: data.get('sourceRobotId'), targetRobotId: data.get('targetRobotId'), reason: data.get('reason'), enabled: data.get('enabled') === 'on' };
@@ -1601,6 +1688,14 @@ document.addEventListener('keydown', event => {
   const last = focusable[focusable.length - 1];
   if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
   else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+});
+
+document.addEventListener('change', event => {
+  if (event.target.matches('.automation-condition [name="conditionType"]')) {
+    const type = event.target.value;
+    const value = type === 'day' ? 'Monday' : type === 'active' ? dashboardSnapshot?.controls?.robots?.[0]?.id || '' : 0;
+    event.target.closest('.automation-condition').outerHTML = automationConditionRow({ type, operator: type === 'day' || type === 'active' ? 'is' : 'at-least', value });
+  }
 });
 
 async function bootstrap() {

@@ -40,6 +40,14 @@
     "capabilities": ["add and present robots", "allocate and recover simulated funds", "per-robot amount and asset decisions", "pause and qualifying-exit preview", "revocation preview", "create/edit/enable/disable/remove conditional rules", "simulated calendar, market, capital, performance and robot-activity inputs", "conditional close request preview"],
     "enforcementBoundary": "The laboratory has separate browser-local state and does not modify persisted API sandbox orders or live contracts. No browser-laboratory rule is a live TapeOut rule; close requests are not fills. Direct executor calls bypass cooperative backend-only conditions."
   },
+  "apiSandbox": {
+    "status": "persisted simulation only; not live on-chain enforcement",
+    "controlSystems": ["individual robot controls", "global automation"],
+    "individualControls": ["capital floors", "loss-from-start and peak drawdown from owner-entered simulated results", "daily and weekly realized-loss thresholds", "consecutive simulated losses", "maximum trade size", "daily and weekly spending and request counts", "UTC days and hours", "asset and venue permissions", "exit-only and scoped access"],
+    "automation": "Owner-configured targeted/all-robot AND/OR deny and only-if rules affect simulated API order decisions; owner-set market/performance scenarios expire after five minutes. Close and notification outcomes are recorded requests only.",
+    "accounting": "Allowed simulated requests do not change capital or create P&L. Only separately owner-entered simulated realized outcomes do; deposits and withdrawals adjust the capital reference without becoming profits or losses.",
+    "enforcementBoundary": "These controls do not protect against direct live executor calls and are not general TapeOut rules. No live price feed, verified fill ledger, autonomous position closure or notification delivery is claimed."
+  },
   "architecture": {
     "network": "X Layer mainnet",
     "chainId": 196,

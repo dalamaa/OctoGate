@@ -49,7 +49,18 @@ try {
   result = await request('/v1/orders', { method: 'POST', key: registered.payload.credential, headers: { 'Idempotency-Key': 'sandbox-smoke-order' }, body: { asset: 'USDC', side: 'buy', quoteAmount: 0.05, slippageBps: 50, expiry: '2099-01-01T00:00:00Z', provider: 'demo' } });
   assert(result.response.ok && result.payload.simulated === true && result.payload.broadcast === false, 'sandbox order was not explicitly simulated');
   result = await request('/v1/sandbox/funds', { method: 'POST', key: 'demo_owner_key', body: { action: 'withdrawal', amountUsd: 2, robotId } });
-  assert(result.response.ok && result.payload.robot.availableUsd === 12.95, 'sandbox withdrawal did not reconcile balance');
+  assert(result.response.ok && result.payload.robot.availableUsd === 13, 'sandbox withdrawal did not reconcile balance or an unfilled request changed capital');
+  const rule = { id: 'smoke_market', name: 'Smoke market gate', targets: [robotId], effect: 'only-if', match: 'all', enabled: true, conditions: [{ type: 'btc', operator: 'above', value: 80000 }] };
+  const unauthorizedRule = await request('/v1/automation/rules', { method: 'PUT', body: rule });
+  assert(unauthorizedRule.response.status === 401, 'unauthorized sandbox automation write was accepted');
+  result = await request('/v1/automation/rules', { method: 'PUT', key: 'demo_owner_key', body: rule });
+  assert(result.response.ok, 'owner automation rule was not saved');
+  result = await request('/v1/orders', { method: 'POST', key: registered.payload.credential, headers: { 'Idempotency-Key': 'sandbox-smoke-automation' }, body: { asset: 'USDC', side: 'buy', quoteAmount: 0.05, slippageBps: 50, expiry: '2099-01-01T00:00:00Z', provider: 'demo' } });
+  assert(result.payload.rejectionCode === 'AUTOMATION_RULE_RESTRICTED', 'API sandbox order did not use the persisted automation rule');
+  result = await request('/v1/automation/scenario', { method: 'PUT', key: 'demo_owner_key', body: { btcUsd: 90000 } });
+  assert(result.response.ok, 'owner-set market scenario was not saved');
+  result = await request('/v1/orders', { method: 'POST', key: registered.payload.credential, headers: { 'Idempotency-Key': 'sandbox-smoke-automation-allowed' }, body: { asset: 'USDC', side: 'buy', quoteAmount: 0.05, slippageBps: 50, expiry: '2099-01-01T00:00:00Z', provider: 'demo' } });
+  assert(result.payload.status === 'confirmed' && result.payload.broadcast === false, 'fresh market scenario did not allow a simulated request');
   const dashboard = await request('/v1/dashboard');
   assert(dashboard.response.ok && dashboard.payload.sandbox.equitySnapshots.length >= 4 && dashboard.payload.sandbox.activities.length >= 4, 'sandbox history was not recorded');
   stop();
@@ -57,8 +68,8 @@ try {
   await start();
   const afterRestart = await request('/v1/dashboard');
   const persistedRobot = afterRestart.payload.robots.find(robot => robot.id === robotId);
-  assert(persistedRobot?.availableUsd === 12.95 && afterRestart.payload.sandbox.activities.length >= 4, 'sandbox state did not survive restart');
-  console.log(JSON.stringify({ mode: 'sandbox', chainId: config.payload.chain.id, passed: ['self-reference rejection', 'robot registration', 'virtual deposit and allocation', 'scoped simulated order', 'virtual withdrawal', 'equity snapshots', 'restart persistence'], broadcastEnabled: false }, null, 2));
+  assert(persistedRobot?.availableUsd === 13 && afterRestart.payload.sandbox.activities.length >= 4 && afterRestart.payload.automation.rules.some(candidate => candidate.id === rule.id), 'sandbox state did not survive restart');
+  console.log(JSON.stringify({ mode: 'sandbox', chainId: config.payload.chain.id, passed: ['self-reference rejection', 'robot registration', 'virtual deposit and allocation', 'scoped simulated order', 'virtual withdrawal', 'owner-only global automation', 'actual API order evaluation', 'equity snapshots', 'restart persistence'], broadcastEnabled: false }, null, 2));
 } finally {
   stop();
   if (existsSync(statePath)) rmSync(statePath, { force: true });

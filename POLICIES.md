@@ -16,7 +16,7 @@ Policies constrain execution; they do not invent trading strategies. The robot r
 - Automatic replenishment preference.
 - Maximum slippage.
 
-For the demo, prioritize allowed assets, maximum order size, weekly loss limit, manual pause, and exit-only mode.
+In the persisted API sandbox, every numeric protection is optional (`0` disables it) and individual to one robot. The owner can set a minimum capital floor as USD and/or a percentage of net contributed capital; the stricter floor applies. Maximum trade size is per request, distinct from cumulative daily/weekly accepted-request notional and request count. Calendar windows use UTC, inclusive start/exclusive end, including overnight windows. Daily windows reset at 00:00 UTC; weekly windows reset Monday 00:00 UTC. Loss-from-start and peak drawdown use simulated equity relative to net contributions and contribution-adjusted peak. Daily/weekly loss totals gross owner-entered simulated negative outcomes, not order sides; a non-loss outcome resets the consecutive-loss streak. Deposits and withdrawals adjust references but not P&L. Accepted simulated requests never count as fills. These protections are **not** on-chain live controls.
 
 ## Cross-robot controls
 
@@ -27,7 +27,7 @@ For the demo, prioritize allowed assets, maximum order size, weekly loss limit, 
 - Explicit capital rotation.
 - Conditional activation.
 
-Implemented MVP cross-robot rule: “While a configured source robot is active, deny new entries for its configured target.” The controller derives the active flag from its own registry and passes it to OrderGuard Breaker circuit 17; the robot cannot self-report this fact. Robot identifiers are arbitrary `bytes32` values, not names or account identities. The backend demo exposes durable owner-scoped controls for changing individual, cross-robot, and portfolio-wide rules. The earlier loss-rotation rule remains a product policy template, not a completed automatic activation feature.
+Implemented live cross-robot rule: “While a configured source robot is active, deny new entries for its configured target.” The controller derives the active flag from its own registry and passes it to OrderGuard Breaker circuit 17; the robot cannot self-report this fact. Robot identifiers are arbitrary `bytes32` values, not names or account identities. The API sandbox separately persists individual robot settings, the existing directed conflict, and targeted/all-robot Global automation with AND/OR `deny` or `only-if` conditions. Its owner-set BTC/ETH and weekly-return inputs expire after five minutes; missing required inputs fail closed for `only-if`. Simulated close and notification results are requests only. None of these new general rules is live contract/TapeOut enforcement. The earlier loss-rotation rule remains a product policy template, not a completed automatic activation feature.
 
 ## Portfolio controls
 

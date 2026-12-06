@@ -14,6 +14,7 @@ import {
   type PortfolioControls,
   type RobotControls,
 } from "./domain/demo-store.js";
+import type { SandboxRule, SandboxScenario } from "./domain/sandbox-automation.js";
 import { XLayerContractStateReader } from "./adapters/xlayer/contract-state.js";
 import { WalletSessionStore, signInMessage, type WalletSession } from "./auth/session-store.js";
 import { publicLiveConfig } from "./live/config.js";
@@ -44,6 +45,11 @@ const openApi = {
     "/robots/{robotId}/controls": { put: { summary: "Update one robot's owner-scoped controls" } },
     "/cross-robot/controls": { put: { summary: "Update a cross-robot rule" } },
     "/portfolio/controls": { put: { summary: "Update portfolio-wide controls" } },
+    "/automation": { get: { summary: "Read persisted simulated global automation" } },
+    "/automation/rules": { put: { summary: "Create or update an owner-scoped simulated rule" } },
+    "/automation/rules/{ruleId}": { delete: { summary: "Remove a simulated rule" } },
+    "/automation/scenario": { put: { summary: "Set owner-controlled simulated market/performance inputs" } },
+    "/demo/robots/{robotId}/outcomes": { post: { summary: "Record an owner-entered simulated realized result; not a fill" } },
     "/demo/robots/{robotId}/active": { post: { summary: "Update a robot's persisted demo operating state (owner only)" } },
     "/sandbox/robots": { post: { summary: "Register a virtual sandbox robot (owner only)" } },
     "/sandbox/funds": { post: { summary: "Move virtual sandbox capital (owner only)" } },
@@ -323,6 +329,7 @@ export function buildServer(): FastifyInstance {
           crossRobotRule: "Configured cross-robot controls",
         },
         controls: store.getControls(),
+        automation: store.getAutomation(),
         sandbox,
         ...(onChain ? { contractState: onChain } : {}),
         orders: robots.flatMap((robot) => store.getOrders(robot.id)).slice(0, 8),
@@ -448,6 +455,34 @@ export function buildServer(): FastifyInstance {
     } catch (error) {
       sendDomainError(reply, error);
     }
+  });
+
+  app.get("/v1/automation", async (_request, reply) => {
+    try { return { mode: "demo", simulated: true, automation: store.getAutomation() }; }
+    catch (error) { sendDomainError(reply, error); }
+  });
+
+  app.put("/v1/automation/rules", async (request, reply) => {
+    try { portfolioOwner(request); return { mode: "demo", simulated: true, rule: await store.upsertAutomationRule(request.body as SandboxRule) }; }
+    catch (error) { sendDomainError(reply, error); }
+  });
+
+  app.delete<{ Params: { ruleId: string } }>("/v1/automation/rules/:ruleId", async (request, reply) => {
+    try { portfolioOwner(request); await store.deleteAutomationRule(request.params.ruleId); return { mode: "demo", simulated: true, deleted: true }; }
+    catch (error) { sendDomainError(reply, error); }
+  });
+
+  app.put("/v1/automation/scenario", async (request, reply) => {
+    try { portfolioOwner(request); return { mode: "demo", simulated: true, scenario: await store.setAutomationScenario(request.body as SandboxScenario) }; }
+    catch (error) { sendDomainError(reply, error); }
+  });
+
+  app.post<{ Params: { robotId: string } }>("/v1/demo/robots/:robotId/outcomes", async (request, reply) => {
+    try {
+      portfolioOwner(request);
+      const amountUsd = Number((request.body as { amountUsd?: unknown } | null)?.amountUsd);
+      return { mode: "demo", simulated: true, robot: await store.recordSimulatedOutcome(request.params.robotId, amountUsd) };
+    } catch (error) { sendDomainError(reply, error); }
   });
 
   app.put<{ Params: { robotId: string } }>("/v1/robots/:robotId/controls", async (request, reply) => {

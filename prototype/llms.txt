@@ -4,6 +4,7 @@ OctoGate is an owner-controlled X Layer portfolio for independent spot trading r
 
 Product promise: More strategies. More freedom. One platform. Yours is to define the rules. Ours is to make it happen.
 The public /demo includes a guided $6,000 simulated portfolio and browser-local conditional-rule laboratory. Calendar, market, performance and close-request examples there are not live on-chain or TapeOut enforcement.
+The separate application sandbox persists individual robot controls and global automation; selected simulated rules affect its API order decisions. Owner-entered market/performance scenarios and realized results are not verified feeds or fills. No advanced sandbox rule is enforced against direct live executor calls.
 
 Start here: https://octogate.penipex.com/evaluation
 Public application: https://octogate.penipex.com/
