@@ -560,7 +560,7 @@ export function buildServer(): FastifyInstance {
   });
   app.get("/prototype/styles.css", async (_request, reply) => {
     const css = await readFile(join(projectRoot, "prototype/styles.css"), "utf8");
-    return reply.type("text/css").send(css);
+    return reply.header("Cache-Control", "no-store").type("text/css").send(css);
   });
   app.get("/prototype/showcase.css", async (_request, reply) => {
     const css = await readFile(join(projectRoot, "prototype/showcase.css"), "utf8");

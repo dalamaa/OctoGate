@@ -45,6 +45,9 @@ async function inspectViewport(browser, viewport) {
 
     await page.goto(`${baseUrl}/demo`, { waitUntil: "networkidle" });
     await page.locator("#demo-robots article").first().waitFor();
+    const sharedCss = await page.request.get(`${baseUrl}/prototype/styles.css?v=product-controls-2`);
+    assert(sharedCss.ok() && /no-store/i.test(sharedCss.headers()["cache-control"] || ""), "Shared stylesheet is not served fresh after release.");
+    assert((await page.locator('.skip-link').evaluate(node => getComputedStyle(node).clipPath)) === 'inset(100%)', 'Unfocused skip link overlays the demo.');
     assert((await page.locator("#demo-robots article").count()) === 3, "The public demo does not show three robots.");
     const demoBanner = await page.locator(".showcase-banner").innerText();
     assert(/simulated funds/i.test(demoBanner) && /no wallet/i.test(demoBanner), "Browser-local demo boundary is unclear.");
