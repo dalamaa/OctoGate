@@ -28,4 +28,25 @@ assert.equal(result('orion').allowed, false, 'Allow or other rule must not overr
 assert.equal(decide({ robotId: 'orion', amountCents: 5000, asset: 'WOKB', exit: true, robots, rules: options, inputs }).allowed, true, 'Qualifying exit remains allowed when entry is restricted.');
 robots.orion.revoked = true;
 assert.equal(decide({ robotId: 'orion', amountCents: 5000, asset: 'WOKB', exit: true, robots, rules: [], inputs }).allowed, false, 'Revocation blocks requests.');
-console.log(JSON.stringify({ ok: true, scope: 'browser-local conditional evaluator', checks: 18 }));
+const now = new Date('2026-12-07T12:00:00Z'); // Monday, UTC
+robots.atlas.basisCents = 100000;
+robots.atlas.protections = { minCapitalCents: 40000, maxLossFromStartPercent: 10, maxDailyLossCents: 2000, days: [2, 3, 4], startHour: 9, endHour: 17 };
+robots.atlas.outcomes = [{ amountCents: -2500, time: now.toISOString() }];
+robots.nova.protections = { minCapitalCents: 70000, maxConsecutiveLosses: 5, maxWeeklySpendCents: 10000 };
+robots.orion.revoked = false;
+robots.orion.exitOnly = false;
+robots.orion.protections = { minCapitalCents: 50000 };
+const individual = (robotId, patch = {}) => decide({ robotId, amountCents: 5000, asset: 'WOKB', exit: false, robots, rules: [], inputs: { ...inputs, ...patch }, now });
+assert(individual('atlas', { day: 'Tuesday' }).reasons.includes('Daily loss allowance reached'));
+assert(individual('atlas').reasons.includes('Outside permitted trading days'));
+assert(individual('orion').allowed, 'Atlas-only protection must not restrict Orion.');
+assert(individual('atlas', { day: 'Tuesday', hour: 17 }).reasons.includes('Outside permitted trading hours'));
+assert(individual('atlas', { day: 'Tuesday', hour: 16 }).reasons.every(reason => reason !== 'Outside permitted trading hours'));
+assert(decide({ robotId: 'atlas', amountCents: 5000, asset: 'WOKB', exit: false, robots, rules: [], inputs, scenario: { capital: { atlas: 350 } }, now }).reasons.includes('Minimum capital protection'));
+assert(individual('orion').reasons.every(reason => reason !== 'Minimum capital protection'));
+assert(decide({ robotId: 'atlas', amountCents: 5000, asset: 'WOKB', exit: true, robots, rules: [], inputs, scenario: { capital: { atlas: 350 } }, now }).allowed, 'Entry-only protections must not block a qualifying exit.');
+assert(decide({ robotId: 'atlas', amountCents: 5000, asset: 'WOKB', exit: false, robots, rules: [], inputs, scenario: { capital: { atlas: 850 } }, now }).reasons.includes('Loss from starting capital limit'));
+assert(decide({ robotId: 'nova', amountCents: 5000, asset: 'WOKB', exit: false, robots, rules: [], inputs, scenario: { streak: { nova: 5 } }, now }).reasons.includes('Consecutive losing trade limit'));
+assert(individual('nova', { weeklySpending: { nova: 60 } }).reasons.includes('Weekly spending allowance'));
+assert(individual('orion', { weeklySpending: { nova: 1000 } }).allowed, 'Nova spending must not restrict Orion.');
+console.log(JSON.stringify({ ok: true, scope: 'browser-local conditional evaluator', checks: 30 }));

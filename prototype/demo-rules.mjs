@@ -49,16 +49,47 @@ export function evaluateRule(rule, inputs, robotId, previous = null) {
   return { matched: !unknown && matched, unknown, reasons: results.filter(result => result.unknown).map(result => result.reason) };
 }
 
-export function decide({ robotId, amountCents, asset, exit, robots, rules = [], inputs, previous = null }) {
+export function decide({ robotId, amountCents, asset, exit, robots, rules = [], inputs, previous = null, scenario = {}, now = new Date() }) {
   const robot = robots[robotId];
   if (!robot) return { allowed: false, reasons: ['Robot not found'], actions: [] };
   const reasons = [];
   if (robot.revoked) reasons.push('API access revoked');
-  if (amountCents > robot.capitalCents) reasons.push('Exceeds allocated capital');
+  if (amountCents > (scenario.capital?.[robotId] === undefined ? robot.capitalCents : Math.round(Number(scenario.capital[robotId]) * 100))) reasons.push('Exceeds allocated capital');
   if (amountCents > robot.limitCents) reasons.push('Exceeds maximum trade size');
   if (robot.asset !== 'both' && asset !== robot.asset) reasons.push(`${asset} is not an allowed asset`);
   if (!exit && !robot.active) reasons.push('New trades are paused');
   if (!exit && robot.exitOnly) reasons.push('Only qualifying exits are allowed');
+  const protection = robot.protections || {};
+  const capital = scenario.capital?.[robotId] === undefined ? robot.capitalCents : Math.round(Number(scenario.capital[robotId]) * 100);
+  const basis = Math.max(0, Number(robot.basisCents ?? robot.capitalCents));
+  const outcomes = Array.isArray(robot.outcomes) ? robot.outcomes : [];
+  const dayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const weekStart = dayStart - ((now.getUTCDay() + 6) % 7) * 86400000;
+  const lossesToday = -outcomes.filter(item => Date.parse(item.time) >= dayStart && item.amountCents < 0).reduce((sum, item) => sum + item.amountCents, 0);
+  const lossesWeek = -outcomes.filter(item => Date.parse(item.time) >= weekStart && item.amountCents < 0).reduce((sum, item) => sum + item.amountCents, 0);
+  const ordered = outcomes.slice().reverse();
+  const firstNonLoss = ordered.findIndex(item => item.amountCents >= 0);
+  const streak = scenario.streak?.[robotId] ?? (firstNonLoss < 0 ? ordered.length : firstNonLoss);
+  const floor = Math.max(Number(protection.minCapitalCents || 0), basis * Number(protection.minCapitalPercent || 0) / 100);
+  const spendToday = Number(inputs.spending?.[robotId] || 0) * 100;
+  const spendWeek = Number(inputs.weeklySpending?.[robotId] || 0) * 100;
+  const scheduledDays = protection.days;
+  const hour = Number(inputs.hour);
+  const dayIndex = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexOf(inputs.day);
+  if (!exit) {
+    if (floor > 0 && capital - amountCents < floor) reasons.push('Minimum capital protection');
+    if (protection.maxLossFromStartPercent > 0 && basis > 0 && (basis - capital) / basis * 100 >= protection.maxLossFromStartPercent) reasons.push('Loss from starting capital limit');
+    if (protection.maxConsecutiveLosses > 0 && streak >= protection.maxConsecutiveLosses) reasons.push('Consecutive losing trade limit');
+    if (protection.maxDailyLossCents > 0 && lossesToday >= protection.maxDailyLossCents) reasons.push('Daily loss allowance reached');
+    if (protection.maxWeeklyLossCents > 0 && lossesWeek >= protection.maxWeeklyLossCents) reasons.push('Weekly loss allowance reached');
+    if (protection.maxDailySpendCents > 0 && spendToday + amountCents > protection.maxDailySpendCents) reasons.push('Daily spending allowance');
+    if (protection.maxWeeklySpendCents > 0 && spendWeek + amountCents > protection.maxWeeklySpendCents) reasons.push('Weekly spending allowance');
+    if (Array.isArray(scheduledDays) && scheduledDays.length && !scheduledDays.includes(dayIndex)) reasons.push('Outside permitted trading days');
+    if (protection.startHour !== undefined && protection.endHour !== undefined) {
+      if (!Number.isInteger(hour) || hour < 0 || hour > 23) reasons.push('Trading hour is unavailable');
+      else if (protection.startHour < protection.endHour ? hour < protection.startHour || hour >= protection.endHour : hour < protection.startHour && hour >= protection.endHour) reasons.push('Outside permitted trading hours');
+    }
+  }
   const actions = [];
   if (!exit) for (const rule of rules) {
     const result = evaluateRule(rule, inputs, robotId, previous);
