@@ -38,7 +38,7 @@
     "startingRobotAllocationsUsd": { "Atlas": 1000, "Nova": 1000, "Orion": 1000 },
     "startingAvailableFundsUsd": 3000,
     "capabilities": ["add and present robots", "allocate and recover simulated funds", "per-robot amount and asset decisions", "pause and qualifying-exit preview", "revocation preview", "create/edit/enable/disable/remove conditional rules", "simulated calendar, market, capital, performance and robot-activity inputs", "conditional close request preview"],
-    "enforcementBoundary": "The laboratory has separate browser-local state and does not modify persisted API sandbox orders or live contracts. No browser-laboratory rule is a live TapeOut rule; close requests are not fills. Direct executor calls bypass cooperative backend-only conditions."
+    "enforcementBoundary": "The public demo applies its own saved protections and Global automation to browser-local simulated order checks. It does not modify the separate persisted API sandbox or live contracts. No public-demo rule is a live TapeOut rule; close requests are not fills. Direct executor calls bypass cooperative backend-only conditions."
   },
   "apiSandbox": {
     "status": "persisted simulation only; not live on-chain enforcement",
@@ -95,7 +95,7 @@
     "releaseRevision": "product-controls-2026-12-05",
     "releaseRevisionScope": "Git release tag for the verified product-philosophy release and browser-local conditional-rule update; historical mainnet evidence baseline remains ce440a4",
     "evidenceBaselineRevision": "ce440a4",
-    "testResults": "This product-controls release: TypeScript build/typecheck, evidence consistency, 18 pure conditional-rule checks, local and public Playwright desktop/mobile, wallet-provider/auth harnesses, security/sandbox/robot smoke tests, and 18 controller tests passed. Public browser checks covered actual sandbox Controls read-only and a separately isolated rule laboratory, not a real wallet extension or an audit.",
+    "testResults": "This focused demo release: TypeScript build/typecheck, evidence consistency, 30 browser-local conditional-evaluator checks, local and public Playwright desktop/mobile, wallet-provider/auth harnesses, security/sandbox/automation smoke tests passed. Earlier release tests included 18 controller tests. Public browser checks covered actual sandbox Controls read-only and separately isolated browser-local rules applied to demo order checks, not a real wallet extension or an audit.",
     "deploymentStatus": "Public HTTPS release 579d79e passed desktop/mobile browser acceptance; API and PostgreSQL were healthy, broadcasting disabled and the public sandbox digest unchanged. Final documentation revision is recorded in PROGRESS.md; no blockchain transaction occurred.",
     "source": "https://github.com/dalamaa/OctoGate/blob/main/PROGRESS.md"
   },
