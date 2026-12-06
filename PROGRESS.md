@@ -1,6 +1,16 @@
 # OctoGate progress
 
-Date: 2026-12-05
+Date: 2026-12-06
+
+## Final customer-flow acceptance (2026-12-06 UTC)
+
+- Follow-up code release `1476f3f` was pushed to GitHub `main` and fast-forwarded on the VPS. Five avatar choices now render distinct inline vector robots in the guided demo and application identity surfaces, instead of colored initials. Browser-local and persisted sandbox capital moves now show a separate exact-amount/source/destination/before-and-after review. Cancel changes nothing; confirmation records the virtual move and reports updated available funds. Live deposits/withdrawals still require the owner's wallet transaction and a receipt; this follow-up initiated none.
+- Local typecheck/build, `test:automation` (15 listed checks), `test:demo-rules` (18), `test:sandbox`, `test:security`, `test:robots`, `test:wallet-auth`, `test:wallet-provider`, `test:evaluation`, 18 Solidity contract tests and Playwright `test:browser` passed. The local browser run exercised sandbox robot registration, allocation, recovery, order/activity, individual/global editors and the visitor demo at 1440×900 and 390×844. These tests use synthetic providers or isolated temporary state, not a real extension or live trade.
+- Public read-only Playwright `test:browser:public` passed at 1440×900 and 390×844 after deployment. It checked the actual application sandbox's three control sections, an unconfirmed withdrawal review, demo robot creation/avatar persistence, calendar/market/combined rules, stale-data denial, simulated closure request, evidence/evaluation pages and zero OctoGate API writes. The desktop/mobile public Controls and Demo/Laboratory screenshots were visually inspected; no horizontal overflow or overlapping fields was observed in those tested views. Screenshot paths: `/private/tmp/octogate-public-controls-{1440,390}.png`, `/private/tmp/octogate-demo-{desktop,mobile}.png`, `/private/tmp/octogate-rule-lab-{desktop,mobile}.png` (temporary local captures, not a video).
+- HTTPS shared CSS `product-controls-5` returned `200` and `Cache-Control: no-store`; public HTML referenced the same version. Only the API container was rebuilt (`409cd1b41e6c`); PostgreSQL stayed on healthy container `cbb4a4d7a608`, and `octogate-backup.timer` remained active. `/health` reported `broadcastEnabled:false`, `/v1/config` reported chain 196 and `serverBroadcastEnabled:false`, and the public `/v1/sandbox` SHA-256 remained `d83bad0dd769f56ccc33c0a179944241a7e829a848527c9365a0aae0a31861d4` before and after deployment. No production-data or blockchain write was made by verification.
+- Remaining limits: advanced calendar/market/loss/conditional-action controls are enforced only for simulated API sandbox orders or browser-local demo decisions. The guided laboratory and API sandbox have separate state. Owner-entered price/P&L scenarios are not feeds or verified fills; a closure request is not execution. Live direct executor calls are governed only by the documented on-chain controls. Real OKX/MetaMask extension sign-in, refresh, logout and live owner-controlled funding/withdrawal UI have not been rerun in this verification and remain manual acceptance; no new financial transaction is authorized. Screenshots and code do not substitute for a recorded customer demo or an independent audit.
+
+**Next action:** owner reviews the public customer walkthrough in a real wallet extension, records the under-three-minute video from the verified public pages, retains any desired screenshot copies outside temporary storage, and separately approves any submission. Do not broadcast a new financial transaction without new authorization.
 
 ## Individual robot controls and Global automation (local verification complete)
 
@@ -9,7 +19,7 @@ Date: 2026-12-05
 - Global sandbox automation supports targeted/all-robot AND/OR rules over UTC day/hour, owner-set BTC/ETH, persisted available/portfolio capital, owner-set weekly return and robot active state. Deny/only-if affect only selected simulated new-entry requests; stale/missing market or performance data blocks only-if and cannot trigger an action. Threshold-crossing close and owner notification outcomes are recorded as **requests**, never fills or delivered messages. Existing directed cross-robot rule remains separate and live implementation remains unchanged.
 - Local verification: typecheck, build, automation, demo rules, sandbox API, security, evaluation, wallet provider/auth, standalone robots, 18 contract tests and Playwright at 1440×900/390×844 passed. The loopback API/browser suites required permitted local-port access; no chain transaction or paid service was used. The deployed public release still requires read-only acceptance after the focused UI follow-up.
 
-**Next action:** deploy the focused illustrated-avatar and capital-review follow-up, then complete read-only public desktop/mobile acceptance and compare the pre-deployment sandbox snapshot hash. Do not describe sandbox automation as live financial enforcement.
+**Release state:** the focused illustrated-avatar and capital-review follow-up, read-only public desktop/mobile acceptance and sandbox snapshot comparison are complete as recorded above. Do not describe sandbox automation as live financial enforcement.
 
 ## Product philosophy and conditional-rule customer experience (released, 2026-12-06 UTC)
 

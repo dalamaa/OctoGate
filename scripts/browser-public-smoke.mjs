@@ -52,6 +52,14 @@ async function inspectViewport(browser, viewport) {
     assert((await page.locator('[data-action="add-automation-rule"]').count()) === 1, 'The actual sandbox does not expose its persisted Global automation editor.');
     assert((await page.locator('.control-section').last().innerText()).includes('they do not protect live direct contract calls'), 'The sandbox automation boundary is not disclosed.');
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Public sandbox controls overflow.');
+    await page.waitForFunction(() => !document.querySelector('#toast-region .toast'));
+    await page.screenshot({ path: `/private/tmp/octogate-public-controls-${viewport.width}.png`, fullPage: true });
+    await page.evaluate(() => window.navigate('funds'));
+    await page.locator('[data-action="withdraw-funds"]').first().click();
+    await page.locator('#sandbox-fund-amount').fill('0.01');
+    await page.getByRole('button', { name: 'Review withdrawal', exact: true }).click();
+    assert((await page.locator('#modal-root').innerText()).includes('Available funds:'), 'Public sandbox withdrawal review omits the balance impact.');
+    await page.locator('#modal-root').getByRole('button', { name: 'Cancel', exact: true }).click();
 
     await page.goto(`${baseUrl}/demo`, { waitUntil: "networkidle" });
     await page.locator("#demo-robots article").first().waitFor();
