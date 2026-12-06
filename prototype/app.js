@@ -175,7 +175,7 @@ function demoStatus() {
   if (walletState.networkMismatch) {
     const expected = liveConfig?.chain?.id || 1952;
     const actual = walletState.providerChainId == null ? 'unknown' : `chain ${walletState.providerChainId}`;
-    return `<div class="mvp-status network-status" role="alert"><span class="status-dot" style="background:var(--coral)"></span><strong>Switch network</strong><span>Your wallet is on ${escapeHtml(actual)}. OctoGate requires ${escapeHtml(liveConfig?.chain?.name || 'X Layer testnet')} (chain ${expected}).</span><button class="text-button" data-action="switch-network">Switch network</button><button class="text-button" data-action="disconnect-wallet">Disconnect</button></div>`;
+    return `<div class="mvp-status network-status" role="alert"><span class="status-dot" style="background:var(--coral)"></span><strong>Switch network</strong><span>Your wallet is on ${escapeHtml(actual)}. OctoGate requires ${escapeHtml(liveConfig?.chain?.name || 'X Layer testnet')} (chain ${expected}).</span><button class="text-button" data-action="switch-network">Switch to ${escapeHtml(liveConfig?.chain?.name || 'X Layer testnet')}</button><button class="text-button" data-action="disconnect-wallet">Disconnect</button></div>`;
   }
   if (!hasWalletSession() && walletAuthStage !== 'idle' && walletAuthStage !== 'restoring') return walletAuthStatusMarkup();
   if (isLiveMode()) {
@@ -505,7 +505,7 @@ function renderRoute() {
 function renderNetworkMismatch() {
   const expected = liveConfig?.chain?.id || 1952;
   const actual = walletState.providerChainId == null ? 'unknown' : `chain ${walletState.providerChainId}`;
-  return shell(currentRoute, `<div class="page-header"><div><p class="eyebrow">Wallet session paused</p><h1>Switch to ${escapeHtml(liveConfig?.chain?.name || 'X Layer testnet')}</h1><p class="page-description">OctoGate has paused wallet-owned reads and actions because the selected wallet network does not match the application network.</p></div><div class="button-row"><button class="button primary" data-action="switch-network">Switch network</button><button class="button secondary" data-action="disconnect-wallet">Disconnect</button></div></div><section class="empty-state-panel"><div class="empty-icon"><span class="icon">${icon('shield')}</span></div><h2>Network mismatch</h2><p>Wallet reports ${escapeHtml(actual)}. OctoGate requires ${escapeHtml(liveConfig?.chain?.name || 'X Layer testnet')} with chain ID ${expected} (0x${expected.toString(16)}).</p><div class="empty-state-actions"><button class="button primary" data-action="switch-network">Switch network</button></div></section>`);
+  return shell(currentRoute, `<div class="page-header"><div><p class="eyebrow">Wallet session paused</p><h1>Switch to ${escapeHtml(liveConfig?.chain?.name || 'X Layer testnet')}</h1><p class="page-description">OctoGate has paused wallet-owned reads and actions because the selected wallet network does not match the application network.</p></div><div class="button-row"><button class="button primary" data-action="switch-network">Switch to ${escapeHtml(liveConfig?.chain?.name || 'X Layer testnet')}</button><button class="button secondary" data-action="disconnect-wallet">Disconnect</button></div></div><section class="empty-state-panel"><div class="empty-icon"><span class="icon">${icon('shield')}</span></div><h2>Network mismatch</h2><p>Wallet reports ${escapeHtml(actual)}. OctoGate requires ${escapeHtml(liveConfig?.chain?.name || 'X Layer testnet')} with chain ID ${expected} (0x${expected.toString(16)}). Approve the switch in the selected wallet, then connect again to authenticate.</p></section>`);
 }
 
 function updateNav() {
@@ -858,8 +858,11 @@ function handleWalletChainChanged(provider, rawChainId) {
   walletDiagnostics.event(provider, 'chainChanged', rawChainId);
   const chainId = normalizeChainId(rawChainId);
   walletState.providerChainId = chainId;
-  if (!walletState.sessionToken) return;
   walletState.networkMismatch = chainId === null || chainId !== (liveConfig?.chain?.id || 1952);
+  if (!walletState.sessionToken) {
+    if (walletState.networkMismatch || walletAuthStage === 'error') renderRoute();
+    return;
+  }
   livePortfolio = null;
   livePortfolioError = walletState.networkMismatch ? chainMismatchError(chainId ?? 'unknown') : null;
   if (walletState.networkMismatch && (currentRoute === 'landing' || currentRoute === 'developers')) currentRoute = 'portfolio';
@@ -907,7 +910,8 @@ async function connectWalletWithCandidate(candidate) {
   setWalletAuthStage('connecting', { wallet: providerMeta.name });
   try {
     try {
-      await switchToConfiguredChain(provider);
+      const currentChainId = await switchToConfiguredChain(provider, { requestSwitch: false });
+      if (walletState.networkMismatch) throw chainMismatchError(currentChainId);
     } catch (error) {
       if (walletState.networkMismatch) {
         if (currentRoute === 'landing' || currentRoute === 'developers') currentRoute = 'portfolio';
@@ -922,8 +926,12 @@ async function connectWalletWithCandidate(candidate) {
     if (chainId !== liveConfig.chain.id) throw chainMismatchError(chainId);
     const challenge = await authApi('/v1/auth/nonce', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, chainId }) }, { requestChainId: chainId, provider: providerMeta.name });
     walletDiagnostics.api('/v1/auth/nonce:message', { status: 'received', responseChainId: challenge.chainId, messageChainId: typeof challenge.message === 'string' ? challenge.message.match(/Chain ID:\s*([0-9]+)/i)?.[1] : undefined });
+    const signingChainId = await readProviderChainId(provider);
+    if (signingChainId !== liveConfig.chain.id) throw chainMismatchError(signingChainId);
     setWalletAuthStage('awaiting-signature', { wallet: providerMeta.name, chainId });
     const signature = await walletRequest(provider, { method: 'personal_sign', params: [challenge.message, address] });
+    const verifiedChainId = await readProviderChainId(provider);
+    if (verifiedChainId !== liveConfig.chain.id) throw chainMismatchError(verifiedChainId);
     setWalletAuthStage('verifying', { wallet: providerMeta.name, chainId });
     const session = await authApi('/v1/auth/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ address, chainId, nonce: challenge.nonce, signature }) }, { requestChainId: chainId, signature: 'not recorded', provider: providerMeta.name });
     workspaceMode = 'account';
@@ -992,7 +1000,7 @@ async function switchNetwork() {
     setWalletAuthStage('idle', { render: false });
     renderRoute();
   }
-  showToast('Network switched', `${liveConfig.chain.name} (chain ${liveConfig.chain.id}) is now selected.`);
+  showToast('Network switched', `${liveConfig.chain.name} (chain ${liveConfig.chain.id}) is selected. Choose Connect wallet to authenticate with the same wallet.`);
 }
 async function hydrateLivePortfolio() {
   const payload = await apiJson('/v1/live/portfolio', { headers: walletHeaders() });

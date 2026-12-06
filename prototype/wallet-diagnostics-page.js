@@ -17,8 +17,10 @@
       : `Expected network: ${expectedChainName} · chain ${expectedChainId} · ${expectedChainHex}`;
     const node = document.querySelector('#diagnostic-network');
     if (node) node.textContent = text;
-    const switchButton = document.querySelector('[data-diagnostic-action="switch"]');
-    if (switchButton) switchButton.textContent = expectedChainName ? `Switch to ${expectedChainName}` : 'Switch network';
+    document.querySelectorAll('[data-diagnostic-action^="switch-"]').forEach(button => {
+      const interfaceName = button.dataset.diagnosticAction === 'switch-native' ? 'native OKX' : 'EIP-6963 OKX';
+      button.textContent = expectedChainName ? `Switch ${interfaceName} to ${expectedChainName}` : `Switch ${interfaceName}`;
+    });
   }
 
   async function loadApplicationNetwork() {
@@ -183,13 +185,26 @@
     await applicationNetworkReady;
     requireApplicationNetwork();
     if (!candidate) { setStatus('No provider found'); return; }
+    const identity = diagnostics.describeProvider(candidate.provider, candidate);
+    const before = normalizeChainId(await request(candidate, { method: 'eth_chainId' }));
+    let switchError;
     try {
       await request(candidate, { method: 'wallet_switchEthereumChain', params: [{ chainId: expectedChainHex }] });
     } catch (error) {
-      if (error?.code !== 4902) throw error;
+      if (error?.code !== 4902 && error?.data?.originalError?.code !== 4902) switchError = error;
+      else {
+        try {
           await request(candidate, { method: 'wallet_addEthereumChain', params: [{ chainId: expectedChainHex, chainName: expectedChainName, nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 }, rpcUrls: [expectedRpc], blockExplorerUrls: [expectedExplorer] }] });
+        } catch (addError) { switchError = addError; }
+      }
     }
-    await probe(candidate);
+    let after;
+    try { after = normalizeChainId(await request(candidate, { method: 'eth_chainId' })); }
+    catch (readError) { if (!switchError) switchError = readError; }
+    diagnostics.api('network-switch-result', { providerId: identity.providerId, source: candidate.source, requestedChainId: expectedChainHex, beforeChainId: before, afterChainId: after, status: switchError ? 'failed' : after === expectedChainId ? 'confirmed' : 'mismatch', error: switchError ? diagnostics.error(switchError) : undefined, note: 'chainChanged events, if emitted, appear separately in this trace.' });
+    if (switchError) throw switchError;
+    if (after !== expectedChainId) throw new Error(`The wallet did not confirm chain ${expectedChainId} after switching. Authentication remains blocked.`);
+    setStatus('Network switch confirmed', `${providerKind(candidate)} · before=${before} · after=${after}; authentication was not requested`);
   }
 
   async function signInProbe(candidate = candidateFor('selected')) {
@@ -248,7 +263,8 @@
       : action === 'probe-eip6963' ? () => probe(candidateFor('eip6963'))
         : action === 'probe-native' ? () => probe(candidateFor('native'))
           : action === 'request-accounts' ? () => requestAccounts(candidateFor('selected'))
-            : action === 'switch' ? () => switchNetwork(candidateFor('selected'))
+            : action === 'switch-eip6963' ? () => switchNetwork(candidateFor('eip6963'))
+              : action === 'switch-native' ? () => switchNetwork(candidateFor('native'))
               : action === 'sign-in' ? () => signInProbe(candidateFor('selected'))
                 : action === 'sign-in-eip6963' ? () => signInProbe(candidateFor('eip6963'))
                   : action === 'sign-in-native' ? () => signInProbe(candidateFor('native')) : null;

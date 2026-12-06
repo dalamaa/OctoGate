@@ -23,12 +23,13 @@ async function waitForServer() {
   throw new Error('server did not start');
 }
 
-async function makeContext(browser, account, { wallets = ['okx'], chainId = '1952', failSwitch = false, eip6963 = true, eipNetVersionFailure = false, staleSession = false, staleProviderAvailable = false, signDelayMs = 0, announcementDelayMs = 0, rotateEip6963Identity = false, viewport = { width: 1440, height: 900 } } = {}) {
+async function makeContext(browser, account, { wallets = ['okx'], chainId = '1952', failSwitch = false, unknownSwitchOnce = false, eip6963 = true, eipNetVersionFailure = false, staleSession = false, staleProviderAvailable = false, signDelayMs = 0, announcementDelayMs = 0, rotateEip6963Identity = false, viewport = { width: 1440, height: 900 } } = {}) {
   const context = await browser.newContext({ viewport });
   await context.exposeFunction('__octogateSignMessage', message => account.signMessage({ message }));
-  await context.addInitScript(({ address, initialWallets, initialChainId, failSwitch: initialFailSwitch, eip6963: initialEip6963, eipNetVersionFailure: initialEipNetVersionFailure, initialStaleSession, initialStaleProviderAvailable, initialSignDelayMs, initialAnnouncementDelayMs, initialRotateEip6963Identity }) => {
+  await context.addInitScript(({ address, initialWallets, initialChainId, failSwitch: initialFailSwitch, unknownSwitchOnce: initialUnknownSwitchOnce, eip6963: initialEip6963, eipNetVersionFailure: initialEipNetVersionFailure, initialStaleSession, initialStaleProviderAvailable, initialSignDelayMs, initialAnnouncementDelayMs, initialRotateEip6963Identity }) => {
     window.__fakeChainId = initialChainId;
     window.__fakeFailSwitch = initialFailSwitch;
+    window.__fakeUnknownSwitchOnce = initialUnknownSwitchOnce;
     window.__fakeRequests = [];
     window.__fakeProviderIdentities = [];
     const listenersByProvider = new WeakMap();
@@ -46,6 +47,7 @@ async function makeContext(browser, account, { wallets = ['okx'], chainId = '195
           if (method === 'eth_accounts' || method === 'eth_requestAccounts') return [address];
           if (method === 'wallet_switchEthereumChain') {
             if (window.__fakeFailSwitch) throw Object.assign(new Error('User rejected network switch'), { code: 4001 });
+            if (window.__fakeUnknownSwitchOnce) { window.__fakeUnknownSwitchOnce = false; throw Object.assign(new Error('Unknown chain'), { code: 4902 }); }
             window.__fakeChainId = params?.[0]?.chainId;
             emit(provider, 'chainChanged', window.__fakeChainId);
             return null;
@@ -83,7 +85,7 @@ async function makeContext(browser, account, { wallets = ['okx'], chainId = '195
       sessionStorage.setItem('octogate.session', 'stale-session-token');
       sessionStorage.setItem('octogate.provider', JSON.stringify({ source: 'eip6963:io.metamask', uuid: initialStaleProviderAvailable ? '00000000-0000-4000-8000-000000000002' : 'missing-wallet', brand: 'metamask' }));
     }
-  }, { address: account.address, initialWallets: wallets, initialChainId: chainId, failSwitch, eip6963, eipNetVersionFailure, initialStaleSession: staleSession, initialStaleProviderAvailable: staleProviderAvailable, initialSignDelayMs: signDelayMs, initialAnnouncementDelayMs: announcementDelayMs, initialRotateEip6963Identity: rotateEip6963Identity });
+  }, { address: account.address, initialWallets: wallets, initialChainId: chainId, failSwitch, unknownSwitchOnce, eip6963, eipNetVersionFailure, initialStaleSession: staleSession, initialStaleProviderAvailable: staleProviderAvailable, initialSignDelayMs: signDelayMs, initialAnnouncementDelayMs: announcementDelayMs, initialRotateEip6963Identity: rotateEip6963Identity });
   return context;
 }
 
@@ -336,6 +338,37 @@ async function run() {
     assert(JSON.stringify(mainnetProbe) === JSON.stringify(['eth_chainId', 'net_version', 'eth_accounts']), 'Mainnet diagnostic did not use the configured chain or continue after optional net_version failure.');
     await mainnetDiagnosticContext.close();
 
+    const mainnetSwitchContext = await makeContext(browser, account, { wallets: ['okx'], chainId: '0x7a0' });
+    const mainnetSwitchPage = await mainnetSwitchContext.newPage();
+    await mainnetSwitchPage.route('**/v1/config', async route => {
+      const response = await route.fetch();
+      const payload = await response.json();
+      payload.chain = { ...payload.chain, id: 196, name: 'X Layer mainnet', rpcUrl: 'https://rpc.xlayer.tech', explorerUrl: 'https://www.okx.com/web3/explorer/xlayer' };
+      await route.fulfill({ status: response.status(), contentType: 'application/json', body: JSON.stringify(payload) });
+    });
+    await mainnetSwitchPage.goto(`${baseUrl}/wallet-diagnostics`, { waitUntil: 'networkidle' });
+    await mainnetSwitchPage.getByRole('button', { name: 'Switch EIP-6963 OKX to X Layer mainnet' }).click();
+    await mainnetSwitchPage.getByText('Network switch confirmed').waitFor();
+    const switchRequests = await mainnetSwitchPage.evaluate(() => window.__fakeRequests.filter(request => request.provider === 'eip6963-okx').map(request => request.method));
+    assert(JSON.stringify(switchRequests) === JSON.stringify(['eth_chainId', 'wallet_switchEthereumChain', 'eth_chainId']), 'EIP-6963 diagnostic switch did not re-query the selected provider or requested authentication.');
+    assert((await mainnetSwitchPage.locator('#diagnostic-trace').innerText()).includes('network-switch-result'), 'Diagnostic trace omitted the network-switch result.');
+    await mainnetSwitchContext.close();
+
+    const nativeSwitchContext = await makeContext(browser, account, { wallets: ['okx'], chainId: '0x7a0', eip6963: false, unknownSwitchOnce: true });
+    const nativeSwitchPage = await nativeSwitchContext.newPage();
+    await nativeSwitchPage.route('**/v1/config', async route => {
+      const response = await route.fetch();
+      const payload = await response.json();
+      payload.chain = { ...payload.chain, id: 196, name: 'X Layer mainnet', rpcUrl: 'https://rpc.xlayer.tech', explorerUrl: 'https://www.okx.com/web3/explorer/xlayer' };
+      await route.fulfill({ status: response.status(), contentType: 'application/json', body: JSON.stringify(payload) });
+    });
+    await nativeSwitchPage.goto(`${baseUrl}/wallet-diagnostics`, { waitUntil: 'networkidle' });
+    await nativeSwitchPage.getByRole('button', { name: 'Switch native OKX to X Layer mainnet' }).click();
+    await nativeSwitchPage.getByText('Network switch confirmed').waitFor();
+    const nativeSwitchRequests = await nativeSwitchPage.evaluate(() => window.__fakeRequests.filter(request => request.provider === 'native-okx').map(request => request.method));
+    assert(JSON.stringify(nativeSwitchRequests) === JSON.stringify(['eth_chainId', 'wallet_switchEthereumChain', 'wallet_addEthereumChain', 'eth_chainId']), 'Native diagnostic unknown-chain flow did not add the chain and re-query the same provider.');
+    await nativeSwitchContext.close();
+
     const mismatchContext = await makeContext(browser, account, { wallets: ['okx'], eip6963: false, failSwitch: true });
     const mismatchPage = await mismatchContext.newPage();
     await mismatchPage.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
@@ -343,17 +376,27 @@ async function run() {
     await openWalletPicker(mismatchPage);
     await chooseWallet(mismatchPage, 'OKX browser provider');
     await mismatchPage.locator('button[data-action="switch-network"]').first().waitFor();
-    assert(await mismatchPage.locator('button[data-action="switch-network"]').count() >= 2, 'Genuine chain mismatch did not expose a functional Switch network action.');
+    const beforeManualSwitch = await mismatchPage.evaluate(() => window.__fakeRequests.map(request => request.method));
+    assert(!beforeManualSwitch.includes('wallet_switchEthereumChain') && !beforeManualSwitch.includes('eth_requestAccounts') && !beforeManualSwitch.includes('personal_sign'), 'Wallet selection automatically switched network or requested authentication before the explicit switch action.');
+    assert(await mismatchPage.locator('button[data-action="switch-network"]').count() >= 1, 'Genuine chain mismatch did not expose a functional Switch network action.');
     await mismatchPage.evaluate(() => { window.__fakeFailSwitch = false; });
     await mismatchPage.locator('button[data-action="switch-network"]').first().click();
     await mismatchPage.waitForTimeout(100);
     assert(await mismatchPage.locator('button[data-action="switch-network"]').count() === 0, 'Switch network action did not clear the mismatch after provider confirmation.');
+    const afterManualSwitch = await mismatchPage.evaluate(() => window.__fakeRequests.map(request => request.method));
+    assert(JSON.stringify(afterManualSwitch.slice(-3)) === JSON.stringify(['eth_chainId', 'wallet_switchEthereumChain', 'eth_chainId']), 'Main app did not switch and re-query the same selected provider.');
+    assert(!afterManualSwitch.includes('personal_sign'), 'Network switch unexpectedly requested an authentication signature.');
+    await openWalletPicker(mismatchPage);
+    await chooseWallet(mismatchPage, 'OKX browser provider');
+    await mismatchPage.waitForFunction(() => sessionStorage.getItem('octogate.session') !== null);
+    const afterAuth = await mismatchPage.evaluate(() => window.__fakeRequests.map(request => request.method));
+    assert(afterAuth.filter(method => method === 'personal_sign').length === 1, 'Authentication did not request exactly one signature after confirmed network switch.');
     await mismatchContext.close();
 
     console.log(JSON.stringify({
       ok: true,
       mode: 'multi-wallet-provider-compatibility-smoke',
-      passed: ['explicit no-wallet state', 'temporarily unavailable wallet session retained', 'expired session cleared after backend 401', 'native OKX selection', 'MetaMask EIP-6963 selection', 'legacy injected fallback', 'multiple-wallet explicit selection', 'one account request and one signature per auth', 'visible awaiting-signature and connected states', 'authenticated header state', 'session restoration without a prompt', 'delayed EIP-6963 restoration without clearing the session', 'rotating EIP-6963 UUID and provider object restoration', 'legacy persisted UUID migration', 'ambiguous stable wallet hints require explicit selection', 'authenticated no-portfolio Create portfolio onboarding', 'explicit disconnect clears session state', 'EIP-6963 optional net_version failure', 'mainnet-configured diagnostic chain', 'selected-provider network switching'],
+      passed: ['explicit no-wallet state', 'temporarily unavailable wallet session retained', 'expired session cleared after backend 401', 'native OKX selection', 'MetaMask EIP-6963 selection', 'legacy injected fallback', 'multiple-wallet explicit selection', 'one account request and one signature per auth', 'visible awaiting-signature and connected states', 'authenticated header state', 'session restoration without a prompt', 'delayed EIP-6963 restoration without clearing the session', 'rotating EIP-6963 UUID and provider object restoration', 'legacy persisted UUID migration', 'ambiguous stable wallet hints require explicit selection', 'authenticated no-portfolio Create portfolio onboarding', 'explicit disconnect clears session state', 'EIP-6963 optional net_version failure', 'mainnet-configured diagnostic chain', 'explicit EIP-6963 switch and re-query', 'native OKX unknown-chain add and re-query', 'no automatic switch or signature before direct click', 'selected-provider network switching and one post-switch signature'],
       notes: ['The provider is an ephemeral EIP-1193 harness; no wallet extension or blockchain transaction was used.', 'Backend signature verification is covered separately by npm run test:wallet-auth.'],
     }, null, 2));
   } catch (error) {

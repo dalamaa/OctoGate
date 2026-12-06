@@ -99,7 +99,7 @@ Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/dala
 ## 18. Remaining blockers
 
 - Off-device retention of the encrypted backup copies; passwords remain in macOS Keychain and no keys may be shared with OctoGate or the VPS.
-- One final real-browser owner walkthrough and customer-led recording using the retained historical activity.
+- One final real-browser owner walkthrough and customer-led recording using the retained historical activity. OKX Wallet mainnet network switching and signature authentication still require direct extension acceptance; synthetic provider tests alone are insufficient.
 - Entrant identity/eligibility/team/social/offline details, video recording/upload and submission approval.
 - Production hardening beyond the hackathon: audit, normalized ledger/migrations, reorg handling, monitoring and disaster-recovery drill.
 

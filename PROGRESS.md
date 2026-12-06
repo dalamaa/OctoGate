@@ -1,6 +1,14 @@
 # OctoGate progress
 
-Date: 2026-12-03
+Date: 2026-12-05
+
+## OKX mainnet DApp-network switch (2026-12-05)
+
+- Real owner-provided OKX traces show both the EIP-6963 and native interfaces reporting `eth_chainId = 0x7a0` (testnet) while the extension asset view shows X Layer mainnet. The public application expects `196` / `0xc4`. This is a genuine provider-facing network mismatch, not a chain-ID normalization error; `net_version` remains optional and times out on this extension. Whether the extension keeps a per-DApp chain choice is not independently established.
+- Code review found that wallet selection automatically called `wallet_switchEthereumChain` before account discovery. OKX's official documentation says switch requests should follow a direct user action. The app now stops on mismatched `eth_chainId`, shows a specific **Switch to X Layer mainnet** button, requests `0xc4` on that selected provider only when clicked, and re-reads its chain before allowing a separate connection/signature. A `4902` response invokes the documented add-chain flow; refusal or post-switch mismatch remains blocked. The selected provider's `chainChanged` event also updates the unauthenticated mismatch UI.
+- Isolated diagnostics now offer separate EIP-6963 and native OKX switch actions. Each records sanitized method/result/error, before/after `eth_chainId`, and any `chainChanged` event without recording a signature or token. Authentication also re-reads chain immediately before and after `personal_sign`.
+- Local verification: `npm run typecheck`, `npm run build`, `npm run test:wallet-provider`, `npm run test:wallet-auth`, and `npm run test:browser` passed. Synthetic tests cover direct-click switching, no premature auth, native `4902` addition, provider-bound re-query, one post-switch signature, and MetaMask. These do **not** prove a real OKX extension accepted the request.
+- Remaining: deploy this non-financial change, then have the owner run the real OKX manual switch trace. Classify its response and any remaining wallet warning from that trace before claiming compatibility. No blockchain transaction is needed or authorized.
 
 ## Final OKX compatibility review — targeted fix (2026-12-03)
 
