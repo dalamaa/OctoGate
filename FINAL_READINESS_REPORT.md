@@ -1,10 +1,12 @@
 # OctoGate final readiness report
 
-Updated: 2026-12-05. Submission is not authorized or complete.
+Updated: 2026-12-06 UTC. Submission is not authorized or complete.
 
 ## Product-philosophy release addendum
 
 The customer promise is “Yours is to define the rules. Ours is to make it happen.” OctoGate remains strategy-agnostic. Its actual live financial boundary is isolated vault capital, per-trade amount/asset/venue limits, pause/qualifying exits, a directed TapeOut-backed conflict, scoped executor/API identities and owner recovery. The browser-local guided demo and automation laboratory now illustrate broader market, calendar, performance and conditional-action concepts, but those rules do not run in the mainnet contracts and cannot constrain a direct executor call. A simulated close request is not a position fill. Optional robot avatar/description/tag presentation is local to the browser, not a server-synced registry change. No additional mainnet transaction, paid service, contract redeployment or competition submission was performed for this update.
+
+Release `579d79e` fixed the combined preset's unsupported available-funds comparison, preserved disabled rule state on edit, aligned avatars in sandbox Controls/activity, and versioned the shared stylesheet after a public cache defect. Expanded public desktop/mobile Playwright passed for the actual sandbox Controls (read-only) and separate browser-only laboratory, including stale market data and action-request boundaries. API/PostgreSQL remained healthy, the backup timer active, broadcasting disabled and the sandbox digest unchanged. The broader laboratory is **not** integrated into persisted sandbox order enforcement or live contracts. Real wallet-extension acceptance and the competition recording are still manual.
 
 ## 1. Executive summary
 

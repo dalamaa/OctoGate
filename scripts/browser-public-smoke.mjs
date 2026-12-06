@@ -43,6 +43,15 @@ async function inspectViewport(browser, viewport) {
       assert(!developerText.includes("api.octogate.dev"), "Developer documentation contains the retired placeholder host.");
     }
 
+    await page.evaluate(() => window.openSandbox());
+    await page.locator('.sandbox-status').waitFor();
+    assert((await page.locator('.sandbox-status').innerText()).includes('Simulated operations only'), 'The actual application does not mark sandbox mode.');
+    await page.evaluate(() => window.navigate('controls'));
+    await page.locator('#app-view h1', { hasText: 'Controls' }).waitFor();
+    assert((await page.locator('.control-section').count()) === 3, 'The actual application sandbox controls are unavailable.');
+    assert((await page.locator('a[href="/demo#rule-lab"]').count()) === 1, 'The actual sandbox does not expose the separate conditional-rule laboratory boundary.');
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'Public sandbox controls overflow.');
+
     await page.goto(`${baseUrl}/demo`, { waitUntil: "networkidle" });
     await page.locator("#demo-robots article").first().waitFor();
     const sharedCss = await page.request.get(`${baseUrl}/prototype/styles.css?v=product-controls-3`);

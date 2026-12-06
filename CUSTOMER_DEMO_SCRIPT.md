@@ -1,6 +1,6 @@
 # OctoGate 2:50–2:55 customer-led recording plan
 
-Prepared 2026-12-05. No video has been recorded or uploaded. Alex is fictional; the `/demo` interactions are browser-only simulations. The separate `/evidence` page indexes historical genuine X Layer mainnet receipts and a labelled deterministic replay. Atlas, Nova and Orion are standalone reference integrations, not commercial customer robots.
+Prepared 2026-12-05; public browser rehearsal verified 2026-12-06 UTC. No video has been recorded or uploaded. Alex is fictional; the `/demo` interactions are browser-only simulations. Its advanced laboratory has separate browser-local state and does not govern persisted sandbox or live orders. The separate `/evidence` page indexes historical genuine X Layer mainnet receipts and a labelled deterministic replay. Atlas, Nova and Orion are standalone reference integrations, not commercial customer robots.
 
 | Time | Exact screen action | Narration | Evidence boundary |
 |---|---|---|---|

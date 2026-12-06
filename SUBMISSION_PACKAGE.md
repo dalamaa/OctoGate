@@ -1,6 +1,6 @@
 # OctoGate competition submission package
 
-Prepared 2026-12-05. **Not submitted.** The entrant must approve the final application and provide identity, eligibility, team, social, and video information personally.
+Prepared 2026-12-05; public product-controls verification refreshed 2026-12-06 UTC. **Not submitted.** The entrant must approve the final application and provide identity, eligibility, team, social, and video information personally.
 
 ## Copy-ready project description
 
@@ -25,6 +25,8 @@ OctoGate is an owner-controlled execution and trade-management platform for inde
 **Ecosystem roles:** OKX Wallet is a customer wallet-onboarding option, not a mandatory wallet. X Layer settles real owner/executor transactions and contract-enforced restrictions, creating legitimate gas use. TapeOut Breaker #17 makes the programmable conflict-authorization decision; its circuit use is real but no per-evaluation fee revenue is claimed. OctoGate unifies the customer experience, custody boundaries, scoped API, independent execution preparation and monitoring. The direct Uniswap V3 integration creates genuine DEX activity; no wash trading or manufactured volume is proposed.
 
 **Future plans, not current promises:** Validate the free-core/future-Pro/business model with actual users; independently audit the contracts and third-party trust boundary; mature normalized accounting, reorg recovery and monitoring before any unrestricted financial use. A live general conditional-rule system needs trusted data, non-bypassable enforcement, action authority and reconciliation. The laboratory's price-triggered close is a request preview, not an actual closure. Do not describe proposed percentage/weekly drawdown/scheduling controls or 10,000-robot capacity as implemented today.
+
+**Release acceptance boundary:** Public desktop/mobile Playwright verified the actual application's sandbox Controls and the separate, browser-local conditional laboratory; it also tested calendar, market, stale-price, combined and action-request examples without an API write. The laboratory does **not** change the persisted sandbox's financial policies or live on-chain rules. Avatars and optional presentation details are local to each browser, not cross-device robot identity. Real OKX extension sign-in/refresh/logout and customer-led recording remain owner acceptance steps.
 
 **Substantial work during the competition period:** owner-owned factory/controller/vault contracts, scoped developer API and authentication, durable PostgreSQL order/reconciliation records, independent robot examples, public HTTPS deployment, controls and activity UX, genuine TapeOut/Uniswap proof, trust preflight, and browser-tested customer walkthrough. Entrant must check the project's actual timeline before making this claim in the form.
 
