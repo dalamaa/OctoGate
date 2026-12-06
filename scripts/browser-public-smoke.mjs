@@ -10,7 +10,9 @@ async function inspectViewport(browser, viewport) {
   const context = await browser.newContext({ viewport, reducedMotion: "reduce" });
   const page = await context.newPage();
   const errors = [];
+  const writes = [];
   page.on("pageerror", error => errors.push(error.message));
+  page.on("request", request => { if (!["GET", "HEAD"].includes(request.method())) writes.push(`${request.method()} ${request.url()}`); });
   try {
     await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
     await page.locator(".public-site").waitFor();
@@ -38,15 +40,26 @@ async function inspectViewport(browser, viewport) {
       assert(!developerText.includes("api.octogate.dev"), "Developer documentation contains the retired placeholder host.");
     }
 
-    await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
-    await page.locator('[data-action="open-sandbox"]').first().click();
-    await page.locator(".sandbox-status").waitFor();
-    const sandbox = await page.locator(".sandbox-status").innerText();
-    assert(await page.locator(".mvp-status").count() === 1, "Public sandbox rendered more than one banner.");
-    assert(/simulated operations only/i.test(sandbox) && /blockchain transaction/i.test(sandbox), "Sandbox boundary is unclear.");
-    assert(!(await page.locator("#app-view").innerText()).includes("Operating"), "Entry permission is presented as process operation.");
+    await page.goto(`${baseUrl}/demo`, { waitUntil: "networkidle" });
+    await page.locator("#demo-robots article").first().waitFor();
+    assert((await page.locator("#demo-robots article").count()) === 3, "The public demo does not show three robots.");
+    const demoBanner = await page.locator(".showcase-banner").innerText();
+    assert(/simulated in this browser/i.test(demoBanner) && /no wallet/i.test(demoBanner), "Browser-local demo boundary is unclear.");
+    await page.locator('#order-form button[type="submit"]').click();
+    assert(/Nova rejected: Atlas is active/i.test(await page.locator("#demo-message").innerText()), "Nova conflict did not reject.");
+    await page.locator("#order-robot").selectOption("orion");
+    await page.locator('#order-form button[type="submit"]').click();
+    assert(/Orion allowed/i.test(await page.locator("#demo-message").innerText()), "Orion did not remain independent.");
+    await page.reload({ waitUntil: "networkidle" });
+    assert((await page.locator("#demo-activity li").count()) >= 2, "Browser-local demo activity did not persist across reload.");
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "Public demo overflows.");
+    await page.goto(`${baseUrl}/evidence`, { waitUntil: "networkidle" });
+    assert((await page.locator('a[href*="0xedafd8c929370c91b0db83aa628d86ed3f616a4dc28f34efc9c024f21b2e55f0"]').count()) > 0, "Nova's actual failed receipt is missing.");
+    assert(/previous-block replay/i.test(await page.locator("#evidence-main").innerText()), "Replay evidence boundary is missing.");
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "Public evidence page overflows.");
+    assert(writes.length === 0, `Public smoke made a write request: ${writes.join(" | ")}`);
     assert(errors.length === 0, `Public page errors at ${viewport.width}px: ${errors.join(" | ")}`);
-    return { width: landing.width, scrollWidth: landing.scrollWidth, sandboxBoundary: true, developerOrigin: `${baseUrl}/v1` };
+    return { width: landing.width, scrollWidth: landing.scrollWidth, isolatedDemo: true, historicalEvidence: true, developerOrigin: `${baseUrl}/v1` };
   } finally {
     await context.close();
   }
@@ -62,7 +75,7 @@ try {
       desktop: await inspectViewport(browser, { width: 1440, height: 900 }),
       mobile: await inspectViewport(browser, { width: 390, height: 844 }),
     },
-    notes: ["Read-only public browser smoke; sandbox state was not mutated.", "No wallet or blockchain transaction was used."],
+    notes: ["Only browser-local demo state was mutated; no API write request was made.", "No wallet or blockchain transaction was used."],
   };
   console.log(JSON.stringify(results, null, 2));
 } finally {

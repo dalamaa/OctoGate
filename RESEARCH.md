@@ -1,5 +1,11 @@
 # OctoGate research and validation log
 
+## Competition requirements and evidence boundary refresh (2026-12-05)
+
+The current [official X Layer TapeOut Accelerate page](https://web3.okx.com/xlayer/build-x-series) lists a *provisional* December 7, 2026 23:59 UTC submission deadline, recommends a video of no more than three minutes, allows existing circuits, and asks for an accessible product, clear TapeOut/X Layer use, target users, acquisition, retention, revenue proposal and substantive work. The Google application form could not be read by the automated client; form-only details in [COMPETITION_COMPLIANCE.md](COMPETITION_COMPLIANCE.md) require human confirmation. No form submission, video upload or social action has been performed.
+
+The bounded mainnet evidence ledger already records three genuine TapeOut-gated Uniswap swaps and one failed Nova conflict transaction. Its failed receipt proves a reverted transaction, while the internal `step(17, 0x00, 0x0c)` deny output is shown by the documented previous-block replay, not an emitted event. The public `/demo` is a separate browser-local simulation and cannot serve as on-chain evidence.
+
 ## OKX mainnet DApp network mismatch (2026-12-05)
 
 **Real observed evidence:** The owner selected X Layer mainnet in the OKX extension, but both exposed OKX provider interfaces returned `eth_chainId = 0x7a0` (`1952`) to OctoGate. The deployed expected chain is `0xc4` (`196`). The provider response, not the extension's asset-view label, is authoritative for DApp network validation. A separate per-DApp chain state is a plausible explanation, not a verified OKX implementation fact; the actual `wallet_switchEthereumChain` response and `chainChanged` behavior still require a real extension trace.

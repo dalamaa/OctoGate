@@ -562,6 +562,22 @@ export function buildServer(): FastifyInstance {
     const css = await readFile(join(projectRoot, "prototype/styles.css"), "utf8");
     return reply.type("text/css").send(css);
   });
+  app.get("/prototype/showcase.css", async (_request, reply) => {
+    const css = await readFile(join(projectRoot, "prototype/showcase.css"), "utf8");
+    return reply.header("Cache-Control", "no-store").type("text/css").send(css);
+  });
+  app.get("/prototype/demo.js", async (_request, reply) => {
+    const script = await readFile(join(projectRoot, "prototype/demo.js"), "utf8");
+    return reply.header("Cache-Control", "no-store").type("application/javascript").send(script);
+  });
+  app.get("/demo", async (_request, reply) => {
+    const html = await readFile(join(projectRoot, "prototype/demo.html"), "utf8");
+    return reply.header("Cache-Control", "no-store").type("text/html").send(html);
+  });
+  app.get("/evidence", async (_request, reply) => {
+    const html = await readFile(join(projectRoot, "prototype/evidence.html"), "utf8");
+    return reply.header("Cache-Control", "no-store").type("text/html").send(html);
+  });
   app.get("/wallet-diagnostics", async (_request, reply) => {
     const html = await readFile(join(projectRoot, "prototype/wallet-diagnostics.html"), "utf8");
     return reply.header("Cache-Control", "no-store").type("text/html").send(html);

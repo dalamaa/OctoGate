@@ -30,8 +30,8 @@ async function metrics(page) {
     viewportWidth: window.innerWidth,
     scrollWidth: document.documentElement.scrollWidth,
     publicRoute: document.body.classList.contains("public-route"),
-    sidebar: getComputedStyle(document.querySelector(".sidebar")).display,
-    topbar: getComputedStyle(document.querySelector(".topbar")).display,
+    sidebar: document.querySelector(".sidebar") ? getComputedStyle(document.querySelector(".sidebar")).display : "absent",
+    topbar: document.querySelector(".topbar") ? getComputedStyle(document.querySelector(".topbar")).display : "absent",
     modals: document.querySelectorAll("#modal-root .modal").length,
     overflowing: [...document.querySelectorAll("body *")].map(node => {
       const box = node.getBoundingClientRect();
@@ -47,7 +47,7 @@ async function assertNoHorizontalOverflow(page, label) {
 }
 
 async function openSandbox(page) {
-  await page.locator('[data-action="open-sandbox"]').first().click();
+  await page.evaluate(() => window.openSandbox());
   await page.locator(".sandbox-status").waitFor();
   await page.locator("#app-view h1", { hasText: "Portfolio overview" }).waitFor();
 }
@@ -165,6 +165,35 @@ async function run() {
       await page.keyboard.press("Escape");
       assert(await page.locator("#modal-root .modal").count() === 0, "Escape did not close the control modal.");
 
+      const publicDemo = await desktop.newPage();
+      const publicDemoWrites = [];
+      publicDemo.on('request', request => { if (request.method() !== 'GET' && request.method() !== 'HEAD') publicDemoWrites.push(`${request.method()} ${request.url()}`); });
+      await publicDemo.goto(`${baseUrl}/demo`, { waitUntil: 'networkidle' });
+      await publicDemo.getByRole('heading', { name: 'Alex’s illustrative portfolio' }).waitFor();
+      assert((await publicDemo.locator('#demo-robots .showcase-card').count()) === 3, 'Shareable demo did not load three independent robots.');
+      await assertNoHorizontalOverflow(publicDemo, 'interactive demo desktop');
+      await publicDemo.locator('#order-form button[type="submit"]').click();
+      await publicDemo.getByText('Nova rejected: Atlas is active and Nova must wait.').waitFor();
+      await publicDemo.locator('#order-robot').selectOption('orion');
+      await publicDemo.locator('#order-form button[type="submit"]').click();
+      await publicDemo.getByText('Orion allowed in this simulated decision.').waitFor();
+      await publicDemo.locator('[data-demo-action="toggle"][data-robot="atlas"]').click();
+      await publicDemo.locator('#order-robot').selectOption('nova');
+      await publicDemo.locator('#order-form button[type="submit"]').click();
+      await publicDemo.getByText('Nova allowed in this simulated decision.').waitFor();
+      await publicDemo.locator('#capital-form button[value="allocate"]').click();
+      assert((await publicDemo.locator('#demo-activity li').count()) >= 4, 'Demo capital and order decisions were not recorded together.');
+      await publicDemo.reload({ waitUntil: 'networkidle' });
+      assert((await publicDemo.locator('#demo-activity li').count()) >= 4, 'Visitor-local demo state did not persist through reload.');
+      await publicDemo.locator('#reset-demo').click();
+      assert((await publicDemo.locator('#demo-activity li').count()) === 1, 'Reset did not clear visitor-local demo activity.');
+      assert(publicDemoWrites.length === 0, `Public interactive demo made a write request: ${publicDemoWrites.join(', ')}`);
+      await publicDemo.goto(`${baseUrl}/evidence`, { waitUntil: 'networkidle' });
+      await publicDemo.getByRole('heading', { name: 'What happened on mainnet' }).waitFor();
+      await assertNoHorizontalOverflow(publicDemo, 'public evidence desktop');
+      assert((await publicDemo.locator('a[href*="0xedafd8c929370c91"]').count()) === 1, 'Public evidence omitted Nova’s genuine denied receipt.');
+      await publicDemo.close();
+
       await desktop.close();
 
       const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
@@ -183,13 +212,19 @@ async function run() {
       const mobileDialog = await assertNoHorizontalOverflow(mobilePage, "control modal mobile");
       assert(mobileDialog.modals === 1, "Mobile control modal did not open.");
       await mobilePage.keyboard.press("Escape");
+      await mobilePage.goto(`${baseUrl}/demo`, { waitUntil: 'networkidle' });
+      await mobilePage.getByRole('heading', { name: 'Three independent robots' }).waitFor();
+      await assertNoHorizontalOverflow(mobilePage, 'interactive demo mobile');
+      await mobilePage.goto(`${baseUrl}/evidence`, { waitUntil: 'networkidle' });
+      await mobilePage.getByRole('heading', { name: 'What happened on mainnet' }).waitFor();
+      await assertNoHorizontalOverflow(mobilePage, 'public evidence mobile');
       await mobile.close();
 
       assert(errors.length === 0, `Browser page errors: ${errors.join(" | ")}`);
       console.log(JSON.stringify({
         ok: true,
         browser: "Playwright Chromium",
-        workflows: ["public landing", "diagnostic overlay exclusion", "sandbox registration", "virtual funding", "simulated order", "activity", "controls", "responsive modal"],
+        workflows: ["public landing", "diagnostic overlay exclusion", "sandbox registration", "virtual funding", "simulated order", "activity", "controls", "responsive modal", "visitor-isolated Alex demo", "Nova conflict and independent Orion", "demo reset/persistence", "public mainnet evidence"],
         viewports: { desktop: "1440x900", mobile: "390x844" },
         notes: ["No wallet or blockchain transaction was used by this smoke test.", "Sandbox state was isolated in a temporary local JSON store."],
       }, null, 2));

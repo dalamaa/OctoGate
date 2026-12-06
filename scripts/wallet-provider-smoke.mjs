@@ -23,10 +23,10 @@ async function waitForServer() {
   throw new Error('server did not start');
 }
 
-async function makeContext(browser, account, { wallets = ['okx'], chainId = '1952', failSwitch = false, unknownSwitchOnce = false, eip6963 = true, eipNetVersionFailure = false, staleSession = false, staleProviderAvailable = false, signDelayMs = 0, announcementDelayMs = 0, rotateEip6963Identity = false, viewport = { width: 1440, height: 900 } } = {}) {
+async function makeContext(browser, account, { wallets = ['okx'], chainId = '1952', failSwitch = false, unknownSwitchOnce = false, eip6963 = true, nativeOkxAlongsideEip = false, eipNetVersionFailure = false, staleSession = false, staleProviderAvailable = false, signDelayMs = 0, announcementDelayMs = 0, rotateEip6963Identity = false, viewport = { width: 1440, height: 900 } } = {}) {
   const context = await browser.newContext({ viewport });
   await context.exposeFunction('__octogateSignMessage', message => account.signMessage({ message }));
-  await context.addInitScript(({ address, initialWallets, initialChainId, failSwitch: initialFailSwitch, unknownSwitchOnce: initialUnknownSwitchOnce, eip6963: initialEip6963, eipNetVersionFailure: initialEipNetVersionFailure, initialStaleSession, initialStaleProviderAvailable, initialSignDelayMs, initialAnnouncementDelayMs, initialRotateEip6963Identity }) => {
+  await context.addInitScript(({ address, initialWallets, initialChainId, failSwitch: initialFailSwitch, unknownSwitchOnce: initialUnknownSwitchOnce, eip6963: initialEip6963, nativeOkxAlongsideEip: initialNativeOkxAlongsideEip, eipNetVersionFailure: initialEipNetVersionFailure, initialStaleSession, initialStaleProviderAvailable, initialSignDelayMs, initialAnnouncementDelayMs, initialRotateEip6963Identity }) => {
     window.__fakeChainId = initialChainId;
     window.__fakeFailSwitch = initialFailSwitch;
     window.__fakeUnknownSwitchOnce = initialUnknownSwitchOnce;
@@ -77,6 +77,7 @@ async function makeContext(browser, account, { wallets = ['okx'], chainId = '195
           else announce();
         });
       }
+      if (initialEip6963 && brand === 'okx' && initialNativeOkxAlongsideEip) window.okxwallet = makeProvider('native-okx', 'okx', false);
       if (!initialEip6963 && brand === 'okx') window.okxwallet = provider;
       if (!initialEip6963 && brand === 'metamask') window.ethereum = provider;
     }
@@ -85,7 +86,7 @@ async function makeContext(browser, account, { wallets = ['okx'], chainId = '195
       sessionStorage.setItem('octogate.session', 'stale-session-token');
       sessionStorage.setItem('octogate.provider', JSON.stringify({ source: 'eip6963:io.metamask', uuid: initialStaleProviderAvailable ? '00000000-0000-4000-8000-000000000002' : 'missing-wallet', brand: 'metamask' }));
     }
-  }, { address: account.address, initialWallets: wallets, initialChainId: chainId, failSwitch, unknownSwitchOnce, eip6963, eipNetVersionFailure, initialStaleSession: staleSession, initialStaleProviderAvailable: staleProviderAvailable, initialSignDelayMs: signDelayMs, initialAnnouncementDelayMs: announcementDelayMs, initialRotateEip6963Identity: rotateEip6963Identity });
+  }, { address: account.address, initialWallets: wallets, initialChainId: chainId, failSwitch, unknownSwitchOnce, eip6963, nativeOkxAlongsideEip, eipNetVersionFailure, initialStaleSession: staleSession, initialStaleProviderAvailable: staleProviderAvailable, initialSignDelayMs: signDelayMs, initialAnnouncementDelayMs: announcementDelayMs, initialRotateEip6963Identity: rotateEip6963Identity });
   return context;
 }
 
@@ -158,7 +159,7 @@ async function run() {
     await openWalletPicker(nativePage);
     assert(await nativePage.getByRole('dialog').getByText('OKX Wallet').count() === 1, 'Native OKX provider was not shown in the wallet picker.');
     const nativeChallenge = nativePage.waitForRequest(request => request.url().endsWith('/v1/auth/nonce') && request.method() === 'POST');
-    await chooseWallet(nativePage, 'OKX browser provider');
+    await chooseWallet(nativePage, 'OKX Wallet');
     await nativePage.getByText('Awaiting wallet signature', { exact: false }).waitFor();
     await nativePage.waitForFunction(() => sessionStorage.getItem('octogate.session') !== null);
     assert(JSON.parse((await nativeChallenge).postData()).chainId === 1952, 'Native wallet challenge did not use chain 1952.');
@@ -277,7 +278,7 @@ async function run() {
     await legacyPage.route('**/v1/live/portfolio', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'LIVE_PORTFOLIO_NOT_FOUND', message: 'No portfolio in provider compatibility smoke.' } }) }));
     await legacyPage.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
     await openWalletPicker(legacyPage);
-    await chooseWallet(legacyPage, 'Browser injection');
+    await chooseWallet(legacyPage, 'MetaMask');
     await legacyPage.waitForFunction(() => sessionStorage.getItem('octogate.session') !== null);
     assert((await legacyPage.evaluate(() => window.__fakeRequests)).every(request => request.provider === 'legacy-metamask'), 'Legacy injected provider fallback did not stay selected.');
     await legacyContext.close();
@@ -296,12 +297,14 @@ async function run() {
     assert(multiRequests.filter(request => request.method === 'eth_requestAccounts').length === 1 && multiRequests.filter(request => request.method === 'personal_sign').length === 1, 'Multiple-wallet selection caused duplicate auth prompts.');
     await multiContext.close();
 
-    const eipContext = await makeContext(browser, account, { wallets: ['okx'], eipNetVersionFailure: true });
+    const eipContext = await makeContext(browser, account, { wallets: ['okx'], eipNetVersionFailure: true, nativeOkxAlongsideEip: true });
     const eipPage = await eipContext.newPage();
     await eipPage.route('**/v1/live/portfolio', route => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: { code: 'LIVE_PORTFOLIO_NOT_FOUND', message: 'No portfolio in provider compatibility smoke.' } }) }));
     await eipPage.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
     await openWalletPicker(eipPage);
-    await chooseWallet(eipPage, 'EIP-6963 provider');
+    assert(await eipPage.locator('[data-action="select-wallet"]').count() === 1, 'One OKX installation exposed duplicate customer wallet choices.');
+    assert(!(await eipPage.getByRole('dialog', { name: 'Connect a wallet' }).innerText()).includes('EIP-6963'), 'Customer wallet picker leaked provider discovery terminology.');
+    await chooseWallet(eipPage, 'OKX Wallet');
     await eipPage.waitForFunction(() => sessionStorage.getItem('octogate.session') !== null);
     const eipRequests = await eipPage.evaluate(() => window.__fakeRequests);
     assert(eipRequests.every(request => request.provider === 'eip6963-okx'), 'EIP-6963 authentication mixed native and EIP-6963 provider instances.');
@@ -374,7 +377,7 @@ async function run() {
     await mismatchPage.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
     await mismatchPage.evaluate(() => { window.__fakeChainId = '0xc4'; });
     await openWalletPicker(mismatchPage);
-    await chooseWallet(mismatchPage, 'OKX browser provider');
+    await chooseWallet(mismatchPage, 'OKX Wallet');
     await mismatchPage.locator('button[data-action="switch-network"]').first().waitFor();
     const beforeManualSwitch = await mismatchPage.evaluate(() => window.__fakeRequests.map(request => request.method));
     assert(!beforeManualSwitch.includes('wallet_switchEthereumChain') && !beforeManualSwitch.includes('eth_requestAccounts') && !beforeManualSwitch.includes('personal_sign'), 'Wallet selection automatically switched network or requested authentication before the explicit switch action.');
@@ -391,7 +394,7 @@ async function run() {
     assert(JSON.stringify(afterManualSwitch.slice(-3)) === JSON.stringify(['eth_chainId', 'wallet_switchEthereumChain', 'eth_chainId']), 'Main app did not switch and re-query the same selected provider.');
     assert(!afterManualSwitch.includes('personal_sign'), 'Network switch unexpectedly requested an authentication signature.');
     await openWalletPicker(mismatchPage);
-    await chooseWallet(mismatchPage, 'OKX browser provider');
+    await chooseWallet(mismatchPage, 'OKX Wallet');
     await mismatchPage.waitForFunction(() => sessionStorage.getItem('octogate.session') !== null);
     const afterAuth = await mismatchPage.evaluate(() => window.__fakeRequests.map(request => request.method));
     assert(afterAuth.filter(method => method === 'personal_sign').length === 1, 'Authentication did not request exactly one signature after confirmed network switch.');

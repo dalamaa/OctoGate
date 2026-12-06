@@ -1,6 +1,6 @@
 # X Layer TapeOut Accelerate compliance matrix
 
-Verified: 2026-12-01
+Reviewed: 2026-12-05. Submission has not been authorized or made.
 
 Primary official source: [X Layer TapeOut Accelerate](https://web3.okx.com/xlayer/build-x-series). The Google registration form currently returns HTTP 401 to the automated read-only client, so form-only fields below are based on the supplied form text and must be checked manually before submission.
 
@@ -9,7 +9,7 @@ Primary official source: [X Layer TapeOut Accelerate](https://web3.okx.com/xlaye
 | Use TapeOut circuits, contracts or on-chain data on X Layer | Official event page | Genuine processor `0x57F3…A355` and Breaker #17 allowed three X Layer mainnet swaps and denied Nova's conflicting entry | Meets with live receipts | Show the hashes and denial replay in `MAINNET_DEMONSTRATION_EVIDENCE.md`; retain the unsealed-factory disclosure. |
 | Provide access link | Official event page | `https://octogate.penipex.com` | Meets | Keep public health, HTTPS and backups operational through judging. |
 | Explain product, target users, acquisition, revenue and retention | Official event page | [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md) and [SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md) | Meets as proposal | No customers or revenue are claimed. Keep `$15/month` explicitly illustrative. |
-| Explain TapeOut use and relevant addresses | Official event page | Breaker #17 meaning, processor, circuit ID, trust boundary and Uniswap dependencies are documented | Meets | Add live OctoGate addresses and hashes only if deployment is authorized. |
+| Explain TapeOut use and relevant addresses | Official event page | [Public evidence](https://octogate.penipex.com/evidence) and [ledger](MAINNET_DEMONSTRATION_EVIDENCE.md) identify actual deployed addresses, receipts, and the denial replay boundary | Meets | Do not imply the reverted receipt alone exposes the circuit output. |
 | Identify substantial new work during the event | Official event page | Factory, isolated vaults, scoped API/auth, PostgreSQL recovery, reference robots, public VPS, responsive workflows, TapeOut/Uniswap fork proof and trust gate | Prepared | Entrant must confirm project history and describe only event-period work accurately. |
 | Submit before deadline | Official event page | Page lists December 7, 2026 at 23:59 UTC and calls it provisional | Not submitted | Owner must verify the page and submit explicitly. |
 | Eligibility | Official event terms linked from event page | Entrant must be of legal age/entity, not restricted and able to complete required checks | User confirmation required | Do not infer nationality, residency or eligibility. |
@@ -18,12 +18,12 @@ Primary official source: [X Layer TapeOut Accelerate](https://web3.okx.com/xlaye
 | User value and commercial potential | Official judging criteria | Solves fragmented multi-robot wallets, capital and permissions; freemium hypothesis and developer-led acquisition | Strong narrative; market validation pending | Avoid unsupported market size or willingness-to-pay claims. |
 | Innovation | Official judging criteria | Isolated robot custody, owner-offline execution, cross-robot authorization and reusable TapeOut logic | Strong technical differentiation | Explain why Breaker #17 changes authorization and is not decorative. |
 | Ecosystem integration | Official judging criteria | X Layer custody/execution, TapeOut Breaker #17 and genuine Uniswap V3 receipts | Strong bounded live evidence | Demonstrate customer value and do not extrapolate the proof into a production-safety claim. |
-| Product readiness and UX | Official judging criteria | Public HTTPS product, wallet auth, onboarding, sandbox, controls, activity, API and responsive browser coverage | Substantial; manual owner flow pending | Complete one real MetaMask create/fund/configure/revoke/withdraw pass. Disclose OKX warning. |
-| Demo video no longer than three minutes | Official event page and supplied registration form | A 2:55 customer-led script and recording checklist are in [SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md) | Prepared, not recorded | Verify final export duration and show explorer receipts only if genuine. |
+| Product readiness and UX | Official judging criteria | Public HTTPS product, wallet auth, onboarding, [visitor-isolated demo](https://octogate.penipex.com/demo), controls, activity and API | Substantial; manual wallet acceptance pending | Validate current OKX authentication, refresh, navigation and disconnect with the real extension. The earlier chain-mismatch warning did not recur after the user-confirmed mainnet switch; that is not yet full OKX acceptance. Do not repeat already completed mainnet transactions. |
+| Demo video no longer than three minutes | Official event page and supplied registration form | A 2:50–2:55 customer-led script is in [CUSTOMER_DEMO_SCRIPT.md](CUSTOMER_DEMO_SCRIPT.md) | Prepared, not recorded | Verify final export duration and distinguish the local demo from historical mainnet evidence. |
 | Project logo 256×256 and under 10 MB | Supplied registration form; form unavailable to automated reader | `assets/octogate-logo-256.png` is 256×256 and 6,297 bytes | Prepared | Confirm appearance and requirement in the live form. |
 | Team size maximum four | Supplied registration form; form unavailable to automated reader | No team roster inferred | User confirmation required | List no more than four actual contributors. |
 | Offline finale | Supplied form; official page references offline Demo Day | No availability inferred | User planning required | Confirm availability/logistics only if shortlisted. |
-| Follow official X accounts / join Telegram | Supplied form guidance; official page links Telegram support | No social action taken | User action | Complete only through the user's own accounts. |
+| Follow official X accounts / join Telegram | Supplied form guidance; official page links community support | No social action taken | Form-only obligation unverified | Confirm current exact account/channel requirements in the live form; complete only through the entrant's own accounts. |
 
 ## Form fields that must come from the user
 
@@ -35,3 +35,5 @@ Primary official source: [X Layer TapeOut Accelerate](https://web3.okx.com/xlaye
 - final video URL and explicit approval to submit.
 
 No form has been submitted.
+
+The official page presents the deadline as provisional. The form could not be inspected with the read-only client, so its logo, team, social, video, and personal fields require a final human form check. No social post, application, or competition submission is authorized by this document.

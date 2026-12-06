@@ -194,7 +194,7 @@ function shell(page, content) {
   return `${demoStatus()}${content}`;
 }
 function publicShell(content) {
-  return `<div class="public-site"><header class="public-header"><button class="brand-button" data-route="landing" aria-label="OctoGate home"><span class="brand-mark"><span></span><span></span><span></span></span><span class="brand-name">OctoGate</span></button><nav class="public-nav" aria-label="Public navigation"><button class="text-button" data-route="landing">Product</button><button class="text-button" data-route="developers">Developers</button><button class="button secondary small" data-action="open-sandbox">Open sandbox</button><button class="button primary small" data-action="connect-wallet">${escapeHtml(walletHeaderLabel())}</button></nav></header>${walletAuthStatusMarkup()}${content}<footer class="public-footer"><span>OctoGate · More strategies. More freedom. One platform.</span><span>Execution infrastructure, not a strategy marketplace.</span></footer></div>`;
+  return `<div class="public-site"><header class="public-header"><button class="brand-button" data-route="landing" aria-label="OctoGate home"><span class="brand-mark"><span></span><span></span><span></span></span><span class="brand-name">OctoGate</span></button><nav class="public-nav" aria-label="Public navigation"><button class="text-button" data-route="landing">Product</button><button class="text-button" data-route="developers">Developers</button><a class="button secondary small" href="/demo">Interactive demo</a><a class="text-button" href="/evidence">Mainnet evidence</a><button class="button primary small" data-action="connect-wallet">${escapeHtml(walletHeaderLabel())}</button></nav></header>${walletAuthStatusMarkup()}${content}<footer class="public-footer"><span>OctoGate · More strategies. More freedom. One platform.</span><span>Execution infrastructure, not a strategy marketplace.</span></footer></div>`;
 }
 function button(label, action, kind = 'secondary', extra = '') {
   return `<button class="button ${kind} ${extra}" data-action="${action}">${label}</button>`;
@@ -213,9 +213,9 @@ function robotCard(robot) {
 
 function renderLanding() {
   return publicShell(`<section class="hero">
-    <div class="hero-copy-block"><p class="eyebrow">Sophisticated control. Simple experience.</p><h1>More strategies.<br><span>More freedom.</span><br>One platform.</h1><p class="hero-copy">Discover new possibilities in automated trading. Bring your favourite compatible robots together, explore different strategies, coordinate their operation and manage your capital from one intuitive platform.</p><div class="button-row">${button('Launch app', 'open-portfolio', 'primary')}<button class="button secondary" data-route="developers">Developer docs <span class="icon">${icon('arrow')}</span></button></div><div class="hero-proof"><span><span class="status-dot teal"></span> Wallet-owned accounts</span><span><span class="status-dot teal"></span> Scoped robot access</span><span><span class="status-dot"></span> X Layer</span></div></div>
+    <div class="hero-copy-block"><p class="eyebrow">Sophisticated control. Simple experience.</p><h1>More strategies.<br><span>More freedom.</span><br>One platform.</h1><p class="hero-copy">Try compatible automated strategies without juggling separate balances and dashboards. OctoGate brings independent robots together while you choose each robot’s capital, permissions and coordination rules.</p><div class="button-row"><a class="button primary" href="/demo">Explore interactive demo</a>${hasWalletSession() ? button('Open portfolio', 'open-portfolio', 'secondary') : button('Connect wallet', 'connect-wallet', 'secondary')}<a class="button secondary" href="/evidence">View verified mainnet evidence</a></div><div class="hero-proof"><span><span class="status-dot teal"></span> Wallet-owned accounts</span><span><span class="status-dot teal"></span> Scoped robot access</span><span><span class="status-dot"></span> X Layer</span></div></div>
     <div class="hero-preview" aria-label="OctoGate operating model"><div class="preview-top"><strong>How OctoGate works</strong><span>Control stays with you</span></div><div class="preview-balance"><small>One portfolio boundary</small><strong>Clear ownership</strong><span>Every robot operates inside its own account.</span></div><div class="preview-rows"><div class="preview-row"><span class="preview-step">01</span><div><strong>Connect your wallet</strong><span>Discover or create a portfolio you own.</span></div><span class="preview-state">Owner</span></div><div class="preview-row"><span class="preview-step">02</span><div><strong>Register a robot</strong><span>Give one executor one scoped credential.</span></div><span class="preview-state">Isolated</span></div><div class="preview-row"><span class="preview-step">03</span><div><strong>Set the rules</strong><span>Choose approved assets, trade limits, and robot conflicts.</span></div><span class="preview-state">Explicit</span></div><div class="preview-row"><span class="preview-step">04</span><div><strong>Review activity</strong><span>Follow requests from preparation to receipt.</span></div><span class="preview-state">Traceable</span></div></div></div>
-  </section><section class="split-section"><article class="proposition"><p class="eyebrow">For traders</p><h2>Try more strategies without juggling more accounts.</h2><p>Manage independent robot capital and permissions from one place. Pause one robot without interrupting the rest, and withdraw without asking the robot.</p><button class="text-button" data-route="portfolio">Explore the app <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></button></article><article class="proposition"><p class="eyebrow">For developers</p><h2>Build the strategy. We'll handle the infrastructure.</h2><p>Use a scoped API for order preparation, transaction attachment, and execution status. Your robot keeps its strategy and signer while OctoGate enforces the owner's boundaries.</p><button class="text-button" data-route="developers">Open quick start <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></button></article></section><section class="landing-footnote"><strong>Explore freely. Automate confidently. Stay in control.</strong><span>OctoGate provides the operating boundary, not the strategy.</span><button class="text-button" data-action="open-sandbox">Open the sandbox</button></section>`);
+  </section><section class="split-section"><article class="proposition"><p class="eyebrow">For traders</p><h2>Try more strategies without juggling more accounts.</h2><p>Manage independent robot capital and permissions from one place. Pause one robot without interrupting the rest, and withdraw without asking the robot.</p><a class="text-button" href="/demo">Explore Alex’s interactive demo <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></a></article><article class="proposition"><p class="eyebrow">For developers</p><h2>Build the strategy. We'll handle the infrastructure.</h2><p>Use a scoped API for order preparation, transaction attachment, and execution status. Your robot keeps its strategy and signer while OctoGate enforces the owner's boundaries.</p><button class="text-button" data-route="developers">Open quick start <span class="icon" style="display:inline-flex;vertical-align:middle">${icon('arrow')}</span></button></article></section><section class="landing-footnote"><strong>Explore freely. Automate confidently. Stay in control.</strong><span>OctoGate provides the operating boundary, not the strategy.</span><a class="text-button" href="/evidence">Review verified mainnet evidence</a></section>`);
 }
 
 function renderPortfolio() {
@@ -651,12 +651,24 @@ function injectedWalletProviders() {
   return candidates;
 }
 
-function walletCandidatesForSelection() {
+function walletCandidatesForRestoration() {
   const seenProviders = new WeakSet();
   return injectedWalletProviders().filter(candidate => {
     if (!candidate.provider || seenProviders.has(candidate.provider)) return false;
     seenProviders.add(candidate.provider);
     return true;
+  });
+}
+
+function walletCandidatesForSelection() {
+  const candidates = walletCandidatesForRestoration();
+  return candidates.filter(candidate => {
+    const brand = providerBrand(candidate);
+    if (brand !== 'okx' && brand !== 'metamask') return true;
+    const announced = candidates.filter(other => providerBrand(other) === brand && other.source.startsWith('eip6963:'));
+    // An unambiguous announcement is the customer-facing choice; keep all interfaces
+    // available for exact restoration and diagnostics. Never combine two announcements.
+    return announced.length !== 1 || candidate === announced[0];
   });
 }
 
@@ -714,7 +726,7 @@ function assessStoredWalletCandidate(stored, candidate, index) {
 }
 
 function evaluateStoredWalletCandidates(stored) {
-  const assessments = walletCandidatesForSelection().map((candidate, index) => assessStoredWalletCandidate(stored, candidate, index));
+  const assessments = walletCandidatesForRestoration().map((candidate, index) => assessStoredWalletCandidate(stored, candidate, index));
   const matches = assessments.filter(assessment => assessment.matches);
   return {
     status: matches.length === 1 ? 'matched' : matches.length > 1 ? 'ambiguous' : 'unavailable',
@@ -776,8 +788,10 @@ function walletPickerMarkup(candidates) {
   return `<div class="wallet-provider-list" role="list" aria-label="Available wallets">${candidates.map((candidate, index) => {
     const name = providerDisplayName(candidate);
     const initials = name.split(/\s+/).map(part => part[0]).join('').slice(0, 2).toUpperCase();
-    return `<button type="button" class="wallet-provider-option" data-action="select-wallet" data-provider-index="${index}"><span class="wallet-provider-icon" aria-hidden="true">${escapeHtml(initials)}</span><span class="wallet-provider-copy"><strong>${escapeHtml(name)}</strong><small>${escapeHtml(providerSourceLabel(candidate))}</small></span><span class="wallet-provider-arrow" aria-hidden="true">${icon('arrow')}</span></button>`;
-  }).join('')}</div><p class="wallet-picker-note">The selected wallet will be used for account discovery, network checks, and the authentication signature.</p>`;
+    const sameNameCount = candidates.filter(other => providerDisplayName(other) === name).length;
+    const friendlyLabel = sameNameCount > 1 ? `${name} ${index + 1}` : name;
+    return `<button type="button" class="wallet-provider-option" data-action="select-wallet" data-provider-index="${index}"><span class="wallet-provider-icon" aria-hidden="true">${escapeHtml(initials)}</span><span class="wallet-provider-copy"><strong>${escapeHtml(friendlyLabel)}</strong><small>Installed wallet</small></span><span class="wallet-provider-arrow" aria-hidden="true">${icon('arrow')}</span></button>`;
+  }).join('')}</div><p class="wallet-picker-note">Choose the wallet you want to use. OctoGate will not switch to another wallet automatically. <a href="/wallet-diagnostics">Wallet diagnostics</a></p>`;
 }
 
 function requestEip6963Providers() {

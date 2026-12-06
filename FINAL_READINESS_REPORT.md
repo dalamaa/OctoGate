@@ -1,6 +1,6 @@
 # OctoGate final readiness report
 
-Date: 2026-12-03
+Updated: 2026-12-05. Submission is not authorized or complete.
 
 ## 1. Executive summary
 
@@ -56,7 +56,7 @@ Atlas momentum, Nova mean-reversion and Orion periodic-buy ran as separate proce
 
 ## 10. User experience improvements
 
-The public copy leads with user benefit, unsupported live-control claims were removed from current product messaging, and robot access management now clearly separates API credentials from on-chain authority. Destructive actions use explicit custom confirmations and one-time secrets are shown once. The approved palette and typography were preserved; no general redesign was performed.
+The public copy leads with user benefit, unsupported live-control claims were removed from current product messaging, and robot access management separates API credentials from on-chain authority. A wallet-free `/demo` now lets a visitor explore fictional Alex's isolated virtual capital, individual rules, Nova/Atlas conflict, Orion's independent decision, and browser-local activity. It makes no API or blockchain writes and does not portray allowed decisions as fills. A separate read-only `/evidence` page presents historical genuine mainnet receipts, the TapeOut replay boundary, revocations, withdrawals, zero final vault balances and trust disclosure. The approved palette and typography were preserved; no general redesign was performed.
 
 ## 11. Commercial positioning and monetization
 
@@ -76,7 +76,7 @@ OctoGate can create legitimate X Layer gas use, DEX volume and developer/user on
 
 ## 15. Demonstration video readiness
 
-[CUSTOMER_DEMO_SCRIPT.md](CUSTOMER_DEMO_SCRIPT.md) contains exact timed narration, screen actions and recording rules for fictional trader Alex. Its genuine-mainnet evidence gate is now satisfied by the explorer-confirmed receipts and Nova denial replay in [MAINNET_DEMONSTRATION_EVIDENCE.md](MAINNET_DEMONSTRATION_EVIDENCE.md). The video has not been recorded or uploaded.
+[CUSTOMER_DEMO_SCRIPT.md](CUSTOMER_DEMO_SCRIPT.md) contains a 2:50–2:55 customer-led sequence using the separate simulated demo and historical evidence pages. Its genuine-mainnet evidence gate is satisfied by the explorer-confirmed receipts and Nova denial replay in [MAINNET_DEMONSTRATION_EVIDENCE.md](MAINNET_DEMONSTRATION_EVIDENCE.md). The video has not been recorded or uploaded.
 
 ## 16. Test and verification evidence
 
@@ -90,7 +90,7 @@ OctoGate can create legitimate X Layer gas use, DEX volume and developer/user on
 - Interrupted dependency investigation completed: `viem@2.58.8` brought production transitive `ws@8.21.0`, affected by `GHSA-37g9-w4hg-h9qr` (memory-exhaustion denial of service through queued WebSocket pong frames). OctoGate uses Viem HTTP transports and does not expose a `ws` server, so that path was not reachable in the deployed configuration, but the vulnerable package was still shipped. A compatible override now resolves `ws@8.23.1`; the installed graph and lockfile agree and `npm audit --omit=dev` reports zero known advisories. This does not establish that OctoGate is vulnerability-free.
 - The production image now uses Node 22, matching the resolved cookie dependency's declared engine instead of retaining the previous Node 20 engine warning.
 
-Automated wallet harnesses are not real extension acceptance. The public MetaMask flow and owner actions still require one final manual pass.
+Automated wallet harnesses are not real extension acceptance. The user confirmed OKX's selected-provider network switch from chain 1952 to 196 and absence of the former mismatch warning after switching. OKX signature authentication, refresh/navigation session restoration, and disconnect remain unverified with the real extension. The public MetaMask owner journey also requires a final manual pass; no new financial transaction should be made for this acceptance.
 
 ## 17. Public deployment and revision
 
@@ -99,13 +99,13 @@ Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/dala
 ## 18. Remaining blockers
 
 - Off-device retention of the encrypted backup copies; passwords remain in macOS Keychain and no keys may be shared with OctoGate or the VPS.
-- One final real-browser owner walkthrough and customer-led recording using the retained historical activity. OKX Wallet mainnet network switching and signature authentication still require direct extension acceptance; synthetic provider tests alone are insufficient.
+- One final real-browser owner walkthrough and customer-led recording using retained historical activity. OKX mainnet switching was manually observed; signature authentication, session refresh/navigation and disconnection still require direct extension acceptance. Synthetic provider tests alone are insufficient.
 - Entrant identity/eligibility/team/social/offline details, video recording/upload and submission approval.
 - Production hardening beyond the hackathon: audit, normalized ledger/migrations, reorg handling, monitoring and disaster-recovery drill.
 
 ## 19. Exact user actions required
 
-Retain an encrypted off-device copy of the verified backup directory. Run the manual owner/browser checklist against the public chain-196 application, record the customer-led video using the retained receipts and activity, supply entrant form fields, review the final claims and explicitly authorize submission.
+Retain an encrypted off-device copy of the verified backup directory. Run the read-only wallet/browser checklist against the public chain-196 application, record the customer-led video using the separate `/demo` and `/evidence` pages, supply entrant form fields, review the final claims and explicitly authorize submission. Do not recreate the completed mainnet transaction sequence.
 
 ## 20. Decisions requiring explicit approval
 
