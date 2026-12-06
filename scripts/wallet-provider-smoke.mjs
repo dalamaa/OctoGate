@@ -379,6 +379,10 @@ async function run() {
     const beforeManualSwitch = await mismatchPage.evaluate(() => window.__fakeRequests.map(request => request.method));
     assert(!beforeManualSwitch.includes('wallet_switchEthereumChain') && !beforeManualSwitch.includes('eth_requestAccounts') && !beforeManualSwitch.includes('personal_sign'), 'Wallet selection automatically switched network or requested authentication before the explicit switch action.');
     assert(await mismatchPage.locator('button[data-action="switch-network"]').count() >= 1, 'Genuine chain mismatch did not expose a functional Switch network action.');
+    await mismatchPage.locator('button[data-action="switch-network"]').first().click();
+    await mismatchPage.getByText('Network switch failed').waitFor();
+    assert(await mismatchPage.locator('button[data-action="switch-network"]').count() >= 1, 'A rejected switch cleared the mismatch despite no provider confirmation.');
+    assert(!(await mismatchPage.evaluate(() => window.__fakeRequests.map(request => request.method))).includes('personal_sign'), 'A rejected switch proceeded to authentication.');
     await mismatchPage.evaluate(() => { window.__fakeFailSwitch = false; });
     await mismatchPage.locator('button[data-action="switch-network"]').first().click();
     await mismatchPage.waitForTimeout(100);
@@ -396,7 +400,7 @@ async function run() {
     console.log(JSON.stringify({
       ok: true,
       mode: 'multi-wallet-provider-compatibility-smoke',
-      passed: ['explicit no-wallet state', 'temporarily unavailable wallet session retained', 'expired session cleared after backend 401', 'native OKX selection', 'MetaMask EIP-6963 selection', 'legacy injected fallback', 'multiple-wallet explicit selection', 'one account request and one signature per auth', 'visible awaiting-signature and connected states', 'authenticated header state', 'session restoration without a prompt', 'delayed EIP-6963 restoration without clearing the session', 'rotating EIP-6963 UUID and provider object restoration', 'legacy persisted UUID migration', 'ambiguous stable wallet hints require explicit selection', 'authenticated no-portfolio Create portfolio onboarding', 'explicit disconnect clears session state', 'EIP-6963 optional net_version failure', 'mainnet-configured diagnostic chain', 'explicit EIP-6963 switch and re-query', 'native OKX unknown-chain add and re-query', 'no automatic switch or signature before direct click', 'selected-provider network switching and one post-switch signature'],
+      passed: ['explicit no-wallet state', 'temporarily unavailable wallet session retained', 'expired session cleared after backend 401', 'native OKX selection', 'MetaMask EIP-6963 selection', 'legacy injected fallback', 'multiple-wallet explicit selection', 'one account request and one signature per auth', 'visible awaiting-signature and connected states', 'authenticated header state', 'session restoration without a prompt', 'delayed EIP-6963 restoration without clearing the session', 'rotating EIP-6963 UUID and provider object restoration', 'legacy persisted UUID migration', 'ambiguous stable wallet hints require explicit selection', 'authenticated no-portfolio Create portfolio onboarding', 'explicit disconnect clears session state', 'EIP-6963 optional net_version failure', 'mainnet-configured diagnostic chain', 'explicit EIP-6963 switch and re-query', 'native OKX unknown-chain add and re-query', 'no automatic switch or signature before direct click', 'rejected switch remains blocked', 'selected-provider network switching and one post-switch signature'],
       notes: ['The provider is an ephemeral EIP-1193 harness; no wallet extension or blockchain transaction was used.', 'Backend signature verification is covered separately by npm run test:wallet-auth.'],
     }, null, 2));
   } catch (error) {
