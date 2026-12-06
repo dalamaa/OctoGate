@@ -63,14 +63,16 @@ async function inspectViewport(browser, viewport) {
     await page.goto(`${baseUrl}/evaluation`, { waitUntil: "networkidle" });
     await page.getByRole("heading", { name: "One portfolio for independent trading robots." }).waitFor();
     assert((await page.locator(".evaluation-table tbody tr").count()) === 4, "Evaluation criteria mapping is incomplete.");
-    assert((await page.locator("script").count()) === 0, "Evaluation content depends on JavaScript.");
+    const evaluationHtml = await (await page.request.get(`${baseUrl}/evaluation`)).text();
+    assert(evaluationHtml.includes("One portfolio for independent trading robots.") && !/<script\b/i.test(evaluationHtml), "Initial evaluation HTML is missing content or depends on JavaScript.");
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "Public evaluation page overflows.");
     const evaluationResponse = await page.request.get(`${baseUrl}/evaluation.json`);
     assert(evaluationResponse.ok(), "Public evaluation JSON is unavailable.");
     const evaluation = await evaluationResponse.json();
     assert(evaluation.architecture.chainId === 196 && evaluation.mainnetProof.tapeOutCircuitId === 17, "Public evaluation structured data has wrong network or circuit.");
     assert((await page.request.get(`${baseUrl}/llms.txt`)).ok(), "Public llms.txt is unavailable.");
-    assert((await page.request.get(`${baseUrl}/robots.txt`)).ok(), "Public robots.txt is unavailable.");
+    const robotsResponse = await page.request.get(`${baseUrl}/robots.txt`);
+    assert(robotsResponse.ok() && (await robotsResponse.text()).includes("Allow: /v1/openapi.json"), "Public crawler guidance or developer schema allowance is missing.");
     assert(writes.length === 0, `Public smoke made an OctoGate API write request: ${writes.join(" | ")}`);
     assert(errors.length === 0, `Public page errors at ${viewport.width}px: ${errors.join(" | ")}`);
     return { width: landing.width, scrollWidth: landing.scrollWidth, isolatedDemo: true, historicalEvidence: true, evaluation: true, developerOrigin: `${baseUrl}/v1` };

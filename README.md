@@ -27,7 +27,7 @@ To review without funds: (1) use the [browser-only Alex demo](https://octogate.p
 
 The release has separate experiences: a browser-local [simulated demo](https://octogate.penipex.com/demo), the authenticated owner application, a read-only [historical mainnet evidence page](https://octogate.penipex.com/evidence), and a [read-only evaluation guide](https://octogate.penipex.com/evaluation). Wallet mode uses explicit EIP-6963/legacy selection and strict chain-196 authentication. The historical chain-1952 testnet proof used synthetic components; fork tests are not live transactions. The bounded mainnet lifecycle is complete, but contracts are unaudited and the official TapeOut factory is unsealed with a documented implementation-provenance mismatch. Full real-OKX extension authentication, refresh and logout remain manual acceptance items. No paid service, customer traction, revenue or production-safety guarantee is claimed.
 
-## Prototype
+## Run locally
 
 Public release: [https://octogate.penipex.com](https://octogate.penipex.com). The public instance uses X Layer mainnet chain 196 for authenticated wallet mode; wallet transactions remain user- or executor-signed, and server broadcasting is disabled. The separate public `/demo` does not call the API or blockchain.
 
@@ -56,18 +56,7 @@ forge test \
   --fork-url https://rpc.xlayer.tech
 ```
 
-The testnet-only deployment script is explicit and synthetic; it requires a funded testnet wallet and must never be pointed at mainnet:
-
-```bash
-ETH_PASSWORD='your-keystore-password' \
-DEPLOYER_ADDRESS='0x...' \
-forge script contracts/script/DeployTestnet.s.sol:DeployTestnet \
-  --rpc-url https://testrpc.xlayer.tech/terigon \
-  --keystore /path/to/testnet-only-keystore --password-file /path/to/password \
-  --broadcast --non-interactive
-```
-
-The prototype covers Landing, Portfolio, Robots, Robot details, Controls, Funds, Activity, and Developers. All figures are labelled simulation data.
+The separate testnet deployment harness is synthetic and must never be pointed at mainnet. Consult the runbook and scope guards before any authorized network operation. The local sandbox labels its virtual figures; authenticated wallet mode reads owner-scoped live state rather than substituting those figures.
 
 Repeatable no-broadcast acceptance scripts:
 
@@ -98,7 +87,7 @@ npm run test:robots
 OCTOGATE_API_ORIGIN=https://api.example npm run build:static
 ```
 
-Both scripts use only local demo credentials and simulated orders. They do not use a signer, RPC write client, testnet funds, or a live provider.
+The local smoke and reference-robot tests above use only test credentials and no funded signer. The read-only preflight may query a live RPC but cannot broadcast. A prepared order is not an on-chain fill.
 
 Wallet-mode API additions are documented in `backend/README.md` and `/v1/openapi.json`: nonce/signature authentication, authenticated live state, transaction preparation, one-time robot credential registration/rotation/revocation, independent robot swap preparation, transaction-hash attachment, and read-only reconciliation. A prepared transaction is not a confirmed transaction; the robot or connected wallet must sign and submit it, then attach the resulting hash. The testnet-only `OCTOGATE_SYNTHETIC_V2_ROUTER=true` branch is reserved for the deployed V2-shaped mock router; live/mainnet preparation remains V3-only.
 

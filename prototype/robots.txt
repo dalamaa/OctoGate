@@ -1,5 +1,6 @@
 User-agent: *
 Allow: /
+Allow: /v1/openapi.json
 Disallow: /v1/
 Disallow: /wallet-diagnostics
 

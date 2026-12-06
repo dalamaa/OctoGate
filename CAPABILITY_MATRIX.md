@@ -1,6 +1,6 @@
 # OctoGate capability matrix
 
-Date: 2026-12-01
+Updated: 2026-12-05
 
 This matrix is the advertising boundary for the competition release. “On-chain” means the latest `PortfolioFactory`, `PortfolioController`, and `RobotVault` source. Sandbox-only behavior must not be described as a live financial control.
 
