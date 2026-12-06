@@ -185,6 +185,12 @@ async function run() {
       assert((await publicDemo.locator('#demo-activity li').count()) >= 4, 'Demo capital and order decisions were not recorded together.');
       await publicDemo.reload({ waitUntil: 'networkidle' });
       assert((await publicDemo.locator('#demo-activity li').count()) >= 4, 'Visitor-local demo state did not persist through reload.');
+      const otherVisitor = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const otherVisitorPage = await otherVisitor.newPage();
+      await otherVisitorPage.goto(`${baseUrl}/demo`, { waitUntil: 'networkidle' });
+      assert((await otherVisitorPage.locator('#demo-activity li').count()) === 1, 'A second visitor inherited the first visitor’s demo activity.');
+      assert((await otherVisitorPage.locator('#rule-state').innerText()).includes('Rule active'), 'A second visitor inherited changed demo controls.');
+      await otherVisitor.close();
       await publicDemo.locator('#reset-demo').click();
       assert((await publicDemo.locator('#demo-activity li').count()) === 1, 'Reset did not clear visitor-local demo activity.');
       assert(publicDemoWrites.length === 0, `Public interactive demo made a write request: ${publicDemoWrites.join(', ')}`);

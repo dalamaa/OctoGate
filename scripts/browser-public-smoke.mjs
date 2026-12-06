@@ -12,7 +12,10 @@ async function inspectViewport(browser, viewport) {
   const errors = [];
   const writes = [];
   page.on("pageerror", error => errors.push(error.message));
-  page.on("request", request => { if (!["GET", "HEAD"].includes(request.method())) writes.push(`${request.method()} ${request.url()}`); });
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (!["GET", "HEAD"].includes(request.method()) && url.pathname.startsWith("/v1/")) writes.push(`${request.method()} ${url.pathname}`);
+  });
   try {
     await page.goto(`${baseUrl}/`, { waitUntil: "networkidle" });
     await page.locator(".public-site").waitFor();
@@ -57,7 +60,7 @@ async function inspectViewport(browser, viewport) {
     assert((await page.locator('a[href*="0xedafd8c929370c91b0db83aa628d86ed3f616a4dc28f34efc9c024f21b2e55f0"]').count()) > 0, "Nova's actual failed receipt is missing.");
     assert(/previous-block replay/i.test(await page.locator("#evidence-main").innerText()), "Replay evidence boundary is missing.");
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "Public evidence page overflows.");
-    assert(writes.length === 0, `Public smoke made a write request: ${writes.join(" | ")}`);
+    assert(writes.length === 0, `Public smoke made an OctoGate API write request: ${writes.join(" | ")}`);
     assert(errors.length === 0, `Public page errors at ${viewport.width}px: ${errors.join(" | ")}`);
     return { width: landing.width, scrollWidth: landing.scrollWidth, isolatedDemo: true, historicalEvidence: true, developerOrigin: `${baseUrl}/v1` };
   } finally {

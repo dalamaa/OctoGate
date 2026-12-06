@@ -83,7 +83,7 @@ OctoGate can create legitimate X Layer gas use, DEX volume and developer/user on
 - TypeScript typecheck/build and JavaScript syntax/diff checks: passed.
 - Controller contracts: 18/18 passed.
 - X Layer mainnet fork: 5/5 passed with Solc `0.8.24`; genuine Breaker vectors, policy gating, Uniswap path, three proof swaps, revocation and withdrawals.
-- Security, sandbox, wallet-auth, multi-wallet/session restoration, standalone Atlas/Nova/Orion processes and local Playwright desktop/mobile: passed.
+- Security, sandbox, wallet-auth, multi-wallet/session restoration, standalone Atlas/Nova/Orion processes and local Playwright desktop/mobile: passed. The final public Playwright check passed at 1440×900 and 390×844, exercised the isolated `/demo` and read-only `/evidence` pages, and observed no OctoGate API write.
 - PostgreSQL smoke: not rerun on this Mac because no database URL is configured and Docker is not running; the persistence code was unchanged and prior isolated/local and VPS evidence remains documented.
 - Final read-only preflight at block `77,525,175`: passed the owner-accepted trust gate, with only the disclosed unsealed-factory warning. Processor/beacon pins, Breaker vectors, DEX liquidity/quote and deployed OctoGate addresses matched.
 - Genuine mainnet receipts: three successful independent robot fills, one genuine TapeOut conflict denial, one owner eligibility transition, three executor revocations, three withdrawals and three residual-return transfers were reconciled.
@@ -94,7 +94,7 @@ Automated wallet harnesses are not real extension acceptance. The user confirmed
 
 ## 17. Public deployment and revision
 
-Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/dalamaa/OctoGate`. Mainnet configuration revision `e06e263` was pushed and deployed after checksum-backed PostgreSQL backup `octogate-postgres-20261203T101047Z.dump`. The API and private PostgreSQL remained healthy, synthetic routing is disabled, server broadcasting is false, and public chain/factory/controller/router/token values match the confirmed deployment. Public Playwright passed at 1440×900 and 390×844 with no horizontal overflow. The final evidence/client-fix revision is recorded in `PROGRESS.md` after synchronization.
+Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/dalamaa/OctoGate`. Mainnet configuration revision `e06e263` was deployed after checksum-backed PostgreSQL backup `octogate-postgres-20261203T101047Z.dump`. Customer-showcase revision `5a3c5ec` was later pushed and deployed by rebuilding **only** the API container. The API and private PostgreSQL remained healthy, the backup timer active, synthetic routing is disabled, server broadcasting is false, and public chain/factory/controller/router/token values match the confirmed deployment. Public Playwright passed at 1440×900 and 390×844 with no horizontal overflow. The pre-existing public sandbox response hash was unchanged after deployment. The current evidence and any later test-only revision are recorded in `PROGRESS.md`.
 
 ## 18. Remaining blockers
 
