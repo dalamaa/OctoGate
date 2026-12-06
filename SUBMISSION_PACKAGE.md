@@ -31,11 +31,14 @@ OctoGate is an owner-controlled execution and trade-management platform for inde
 - Application: <https://octogate.penipex.com>
 - Wallet-free interactive Alex demo (simulated only, per-visitor browser storage): <https://octogate.penipex.com/demo>
 - Historical X Layer mainnet evidence: <https://octogate.penipex.com/evidence>
+- Read-only human/AI evaluation guide: <https://octogate.penipex.com/evaluation>
+- Machine-readable evidence: <https://octogate.penipex.com/evaluation.json> and <https://octogate.penipex.com/llms.txt>
 - Repository: <https://github.com/dalamaa/OctoGate>
 - Developer API: <https://octogate.penipex.com/v1/openapi.json>
 - Project logo file: [`assets/octogate-logo-256.png`](assets/octogate-logo-256.png) (256×256 PNG, 6,297 bytes).
 - Demo video URL: **[ENTRANT TO ADD AFTER RECORDING AND UPLOAD]**.
 - Full [mainnet evidence ledger](MAINNET_DEMONSTRATION_EVIDENCE.md), [trust disclosure](TAPEOUT_TRUST_DECISION.md), [judge acceptance](JUDGE_ACCEPTANCE.md), [compliance matrix](COMPETITION_COMPLIANCE.md), and [customer-led video script](CUSTOMER_DEMO_SCRIPT.md).
+- The [planned narration transcript](CUSTOMER_DEMO_SCRIPT.md#planned-narration-transcript) is text for accessibility and review; no video has been recorded or uploaded.
 
 | Genuine mainnet component | Address / transaction |
 |---|---|

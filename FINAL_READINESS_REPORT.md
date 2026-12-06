@@ -110,3 +110,7 @@ Retain an encrypted off-device copy of the verified backup directory. Run the re
 ## 20. Decisions requiring explicit approval
 
 The bounded mainnet lifecycle is complete. No additional mainnet transaction, unrestricted production activity or competition form submission is authorized. Any further financial action requires new explicit approval; submission remains separately approval-gated.
+
+## 21. Evaluation discovery update
+
+The read-only `/evaluation` page, `/evaluation.json` and `/llms.txt` summarize product value, genuine chain-196 receipts, the separately reproduced TapeOut denial, current capabilities, commercial hypotheses and security limitations. The README now opens with a concise architecture and reproducible walkthrough. The official criteria-to-feature/benefit/implementation/evidence map is in [COMPETITION_COMPLIANCE.md](COMPETITION_COMPLIANCE.md); published weights and any AI-review method are unknown. [CUSTOMER_DEMO_SCRIPT.md](CUSTOMER_DEMO_SCRIPT.md) includes a planned, narration-matched text transcript; no recording or submission is claimed. The evaluation release test and public deployment outcome must be checked in [PROGRESS.md](PROGRESS.md); real OKX extension authentication remains an owner acceptance step.

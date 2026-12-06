@@ -1,0 +1,19 @@
+# OctoGate
+
+OctoGate is an owner-controlled X Layer portfolio for independent spot trading robots. It is not a trading bot, AI strategy, marketplace or promise of returns.
+
+Start here: https://octogate.penipex.com/evaluation
+Public application: https://octogate.penipex.com/
+Interactive customer walkthrough (simulated, browser-local): https://octogate.penipex.com/demo
+Historical genuine X Layer mainnet receipts and TapeOut replay boundary: https://octogate.penipex.com/evidence
+Machine-readable evidence and limitations: https://octogate.penipex.com/evaluation.json
+Source code: https://github.com/dalamaa/OctoGate
+Complete mainnet evidence ledger: https://github.com/dalamaa/OctoGate/blob/main/MAINNET_DEMONSTRATION_EVIDENCE.md
+Trust disclosure: https://github.com/dalamaa/OctoGate/blob/main/TAPEOUT_TRUST_DECISION.md
+Feature boundary: https://github.com/dalamaa/OctoGate/blob/main/CAPABILITY_MATRIX.md
+Independent robot examples: https://github.com/dalamaa/OctoGate/tree/main/examples/robots
+Developer API schema: https://octogate.penipex.com/v1/openapi.json
+Commercial thesis, not traction: https://github.com/dalamaa/OctoGate/blob/main/COMMERCIAL_READINESS.md
+Official TapeOut Accelerate criteria: https://web3.okx.com/xlayer/build-x-series
+
+Evidence classes must not be conflated. The /demo state is simulated. The historical testnet proof used synthetic components. The mainnet receipts are genuine, but the internal TapeOut result for Nova's reverted transaction is visible through a separately documented deterministic previous-block replay, not the receipt alone. All three proof vaults are now empty; executors and API credentials were revoked. Contracts are unaudited and the official TapeOut factory remains unsealed with a documented provenance mismatch. No live customer adoption, revenue or full real-OKX extension acceptance is claimed. No competition submission has been made.

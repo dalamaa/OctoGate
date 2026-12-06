@@ -2,6 +2,18 @@
 
 Date: 2026-12-05
 
+## Human and AI evaluation discovery release (2026-12-05)
+
+- Added a read-only, initially server-rendered `/evaluation` page, structured `/evaluation.json`, concise `/llms.txt`, advisory `/robots.txt`, and one unobtrusive public-footer link. No authenticated route, owner data or credential was exposed. The historical mainnet, simulated visitor demo, synthetic testnet and deterministic replay remain distinct.
+- Updated the README opening with the customer/developer value, architecture, verified three-robot path and reproducible read-only review. Added a published-criteria-to-feature/benefit/implementation/evidence map and corrected the capability matrix's stale owner-offline row against the later mainnet receipts.
+- Updated the under-three-minute recording script and added a narration-matched planned transcript. No video was recorded, uploaded or submitted. The official TapeOut Accelerate page publishes user value/commercial potential, innovation, ecosystem integration and product readiness/UX; it does not publish weights or AI-review procedures. Form-only fields remain unverified.
+- Local verification: `npm run test:evaluation`, `npm run typecheck`, `npm run build`, `npm run test:browser` at 1440×900 and 390×844, `npm run test:wallet-provider`, `npm run test:wallet-auth`, `npm run test:security`, `npm run test:sandbox` and `npm run test:robots` passed. The first sandboxed browser/server runs failed on macOS `EPERM`; the same suites passed with permitted local-port/Chromium execution. None used a real wallet extension, mainnet transaction or paid service.
+- A fresh **read-only** X Layer RPC receipt check matched the ledger's five key historical hashes and statuses: Atlas success, Nova conflict revert, Orion success, Atlas deactivation success and Nova later success. The explorer pages themselves were not readable by the web client, so this independent RPC result is the current status check; the previous-block TapeOut replay remains the distinct internal-decision evidence.
+- Before release, the VPS ran source `ce440a4`; API and PostgreSQL containers were healthy, the backup timer was active, `/health` reported `broadcastEnabled=false`, and the public sandbox response SHA-256 was `d83bad0dd769f56ccc33c0a179944241a7e829a848527c9365a0aae0a31861d4`.
+- Deployment and public acceptance: **pending at this entry**. Confirm the final Git tag/revision, HTTPS resources, public desktop/mobile browser, private PostgreSQL, backups, broadcast-disabled config and preserved sandbox snapshot before marking released.
+
+**Next action:** perform the focused non-financial GitHub/VPS release and public checks; then hand off real OKX extension acceptance, encrypted off-device backup custody, video recording and entrant-only form/submission to the owner. No mainnet transaction is authorized.
+
 ## Final customer experience and competition readiness (2026-12-05)
 
 - The owner has now confirmed a real OKX Wallet EIP-6963 switch from X Layer testnet `1952` to mainnet `196` via the selected provider, with no subsequent network-mismatch warning in the main application. This resolves the earlier observed DApp-chain mismatch for that switch, **not** the remaining real OKX signature, navigation, refresh, session restoration and logout acceptance. No wallet signature or financial transaction was initiated by this release work.

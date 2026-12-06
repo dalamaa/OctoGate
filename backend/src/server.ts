@@ -578,6 +578,22 @@ export function buildServer(): FastifyInstance {
     const html = await readFile(join(projectRoot, "prototype/evidence.html"), "utf8");
     return reply.header("Cache-Control", "no-store").type("text/html").send(html);
   });
+  app.get("/evaluation", async (_request, reply) => {
+    const html = await readFile(join(projectRoot, "prototype/evaluation.html"), "utf8");
+    return reply.header("Cache-Control", "no-store").type("text/html").send(html);
+  });
+  app.get("/evaluation.json", async (_request, reply) => {
+    const data = await readFile(join(projectRoot, "prototype/evaluation.json"), "utf8");
+    return reply.header("Cache-Control", "no-store").type("application/json").send(data);
+  });
+  app.get("/llms.txt", async (_request, reply) => {
+    const data = await readFile(join(projectRoot, "prototype/llms.txt"), "utf8");
+    return reply.header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send(data);
+  });
+  app.get("/robots.txt", async (_request, reply) => {
+    const data = await readFile(join(projectRoot, "prototype/robots.txt"), "utf8");
+    return reply.header("Cache-Control", "no-store").type("text/plain; charset=utf-8").send(data);
+  });
   app.get("/wallet-diagnostics", async (_request, reply) => {
     const html = await readFile(join(projectRoot, "prototype/wallet-diagnostics.html"), "utf8");
     return reply.header("Cache-Control", "no-store").type("text/html").send(html);

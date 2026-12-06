@@ -1,0 +1,104 @@
+{
+  "schemaVersion": 1,
+  "product": {
+    "name": "OctoGate",
+    "tagline": "More strategies. More freedom. One platform.",
+    "description": "Owner-controlled X Layer execution and trade-management infrastructure for multiple independent spot trading robots.",
+    "customerProblem": "Experimenting with several independent robots fragments capital, permissions, monitoring and coordination across wallets and dashboards.",
+    "valueProposition": "One owner-controlled portfolio gives each compatible robot an isolated capital boundary and scoped execution while unifying control and activity.",
+    "audiences": ["portfolio owners experimenting with multiple compatible robots", "independent robot developers retaining their strategies and signers"],
+    "secondaryAudiencesHypothesis": ["experienced automated trading teams", "AI-agent developers bringing existing strategy logic"],
+    "not": ["AI trading bot", "strategy marketplace", "guaranteed-return product"]
+  },
+  "links": {
+    "application": "https://octogate.penipex.com/",
+    "evaluation": "https://octogate.penipex.com/evaluation",
+    "simulatedDemo": "https://octogate.penipex.com/demo",
+    "historicalEvidence": "https://octogate.penipex.com/evidence",
+    "repository": "https://github.com/dalamaa/OctoGate",
+    "developerApi": "https://octogate.penipex.com/v1/openapi.json",
+    "developerExamples": "https://github.com/dalamaa/OctoGate/tree/main/examples/robots",
+    "evidenceLedger": "https://github.com/dalamaa/OctoGate/blob/main/MAINNET_DEMONSTRATION_EVIDENCE.md",
+    "trustDisclosure": "https://github.com/dalamaa/OctoGate/blob/main/TAPEOUT_TRUST_DECISION.md",
+    "capabilityMatrix": "https://github.com/dalamaa/OctoGate/blob/main/CAPABILITY_MATRIX.md",
+    "commercialReadiness": "https://github.com/dalamaa/OctoGate/blob/main/COMMERCIAL_READINESS.md",
+    "competitionRules": "https://web3.okx.com/xlayer/build-x-series"
+  },
+  "evidenceClasses": {
+    "simulated": "The /demo walkthrough is browser-local and makes no API or blockchain write.",
+    "syntheticTestnet": "Historical chain-1952 proof used synthetic policy and router components; it is not the genuine mainnet proof.",
+    "forkReplay": "A deterministic previous-block replay of a failed mainnet transaction exposes the internal TapeOut deny result; the reverted receipt alone does not.",
+    "genuineMainnet": "Historical chain-196 receipts record the bounded, owner-authorized contract, swap, revocation and withdrawal lifecycle. No robot vault remains funded."
+  },
+  "architecture": {
+    "network": "X Layer mainnet",
+    "chainId": 196,
+    "components": ["owner-signed factory/controller actions", "three isolated RobotVault contracts", "robot-scoped API credentials", "independent executor signers", "Fastify preparation API", "PostgreSQL durable records", "receipt reconciliation worker", "Uniswap V3 spot execution", "TapeOut Breaker #17 entry authorization"],
+    "serverHasOwnerOrExecutorKeys": false,
+    "serverBroadcastsTransactions": false,
+    "source": "https://github.com/dalamaa/OctoGate/blob/main/ARCHITECTURE.md"
+  },
+  "mainnetProof": {
+    "status": "completed historical bounded demonstration; all executor permissions and scoped API credentials revoked and vaults emptied",
+    "contracts": {
+      "portfolioFactory": "0xCC103a1e5B4Efc392f5a703abe9B4aCB32Ee080c",
+      "portfolioController": "0x02F6498885FEd94c67e0507841D2d2e2AA387958",
+      "atlasVault": "0x69301cFfbD0162644281483f2ea529C454B0E697",
+      "novaVault": "0x7Fc65B7540068c6e68fAB5Eed7dF55A1A3B2d048",
+      "orionVault": "0x2139f736b0F029f140f32Db2D83DCC1EA422436D",
+      "tapeOutProcessor": "0x57F319CF056F72F48cF1dbb670F2A3DB007Aa355",
+      "uniswapV3Router": "0x4f0C28f5926AFDA16bf2506D5D9e57Ea190f9bcA"
+    },
+    "tapeOutCircuitId": 17,
+    "transactions": {
+      "atlasSwap": "0x783d16ac749354863d1c4629109d03e62c65717fd83dff96d9ca5ffe5f4499e9",
+      "novaDenied": "0xedafd8c929370c91b0db83aa628d86ed3f616a4dc28f34efc9c024f21b2e55f0",
+      "orionSwap": "0x73d88e0163f66da5dd2a9ddae19aebae5f3b412e35adf8f2d3e098e4209a72e8",
+      "atlasDeactivated": "0xb51909d4e6a76af6d7cb7d7fc48198c2c3f546fa742fab9d69e1ee22feb10b94",
+      "novaSwap": "0x2a78e2ac2dd0088cdc11fd32b5aef2a8466b65cd9de1381cc381dc55fab8d4da"
+    },
+    "transactionEvidence": [
+      { "robot": "Atlas", "outcome": "confirmed swap", "hash": "0x783d16ac749354863d1c4629109d03e62c65717fd83dff96d9ca5ffe5f4499e9", "explorerUrl": "https://www.oklink.com/x-layer/evm/tx/0x783d16ac749354863d1c4629109d03e62c65717fd83dff96d9ca5ffe5f4499e9", "evidenceStatus": "genuine mainnet receipt" },
+      { "robot": "Nova", "outcome": "conflicting entry reverted; no fill", "hash": "0xedafd8c929370c91b0db83aa628d86ed3f616a4dc28f34efc9c024f21b2e55f0", "explorerUrl": "https://www.oklink.com/x-layer/evm/tx/0xedafd8c929370c91b0db83aa628d86ed3f616a4dc28f34efc9c024f21b2e55f0", "evidenceStatus": "genuine failed receipt; TapeOut output separately shown by previous-block replay" },
+      { "robot": "Orion", "outcome": "confirmed independent swap", "hash": "0x73d88e0163f66da5dd2a9ddae19aebae5f3b412e35adf8f2d3e098e4209a72e8", "explorerUrl": "https://www.oklink.com/x-layer/evm/tx/0x73d88e0163f66da5dd2a9ddae19aebae5f3b412e35adf8f2d3e098e4209a72e8", "evidenceStatus": "genuine mainnet receipt" },
+      { "robot": "owner", "outcome": "Atlas marked inactive", "hash": "0xb51909d4e6a76af6d7cb7d7fc48198c2c3f546fa742fab9d69e1ee22feb10b94", "explorerUrl": "https://www.oklink.com/x-layer/evm/tx/0xb51909d4e6a76af6d7cb7d7fc48198c2c3f546fa742fab9d69e1ee22feb10b94", "evidenceStatus": "genuine mainnet receipt" },
+      { "robot": "Nova", "outcome": "confirmed swap after Atlas became inactive", "hash": "0x2a78e2ac2dd0088cdc11fd32b5aef2a8466b65cd9de1381cc381dc55fab8d4da", "explorerUrl": "https://www.oklink.com/x-layer/evm/tx/0x2a78e2ac2dd0088cdc11fd32b5aef2a8466b65cd9de1381cc381dc55fab8d4da", "evidenceStatus": "genuine mainnet receipt" }
+    ],
+    "denialEvidence": "Nova's failed mainnet receipt plus a separate previous-block replay of step(17, 0x00, 0x0c) returning deny 0x00 and PolicyDenied before the router.",
+    "finalVaultBalances": "0 OKB, 0 WOKB and 0 USDT0 in each of three vaults",
+    "withdrawnOutput": "12,130 USDT0 base units returned to owner",
+    "source": "https://github.com/dalamaa/OctoGate/blob/main/MAINNET_DEMONSTRATION_EVIDENCE.md"
+  },
+  "implementedCapabilities": ["owner-controlled portfolio discovery and creation", "three independent robot vaults in the bounded proof", "fixed-token allocation and token-unit trade limits", "asset and router allowlists", "pause and exit-only controls", "directed cross-robot entry conflict", "scoped credentials and executor revocation", "owner-only withdrawals", "durable order states and receipt reconciliation"],
+  "unsupportedOrUnverified": ["percentage allocation or spend controls", "weekly drawdown or loss limits", "execution schedules", "audited or production-safe contracts", "verified paying customers or revenue", "full real-OKX extension sign-in, refresh and disconnect acceptance"],
+  "plannedCapabilities": ["independent contract security review", "stronger normalized accounting and reorg handling", "real-user wallet and customer validation", "possible paid convenience and scale features after validation"],
+  "verification": {
+    "evidenceVerifiedDate": "2026-12-05",
+    "releaseRevision": "evaluation-2026-12-05",
+    "releaseRevisionScope": "Git release tag for this evaluation update; prior customer walkthrough/evidence baseline was ce440a4",
+    "evidenceBaselineRevision": "ce440a4",
+    "testResults": "This evaluation release: TypeScript build/typecheck, evidence consistency, and local Playwright desktop/mobile passed. Prior product release: wallet-provider and wallet-auth harnesses, security/sandbox/robot smoke tests, 18 controller tests, and public desktop/mobile Playwright passed. These are not a substitute for real extension acceptance or an audit.",
+    "deploymentStatus": "Public HTTPS deployment status and exact Git revision are recorded in PROGRESS.md after release verification; no blockchain transaction is required.",
+    "source": "https://github.com/dalamaa/OctoGate/blob/main/PROGRESS.md"
+  },
+  "security": {
+    "trustAssumptions": ["OctoGate and integrated contracts are unaudited", "official TapeOut factory remains unsealed", "official factory implementation differs from published TAP-21 reference", "bounded proof relied on processor/beacon code and implementation pins, not an immutability claim"],
+    "ownerRecovery": "TapeOut failure does not gate owner-only withdrawal; the three proof vaults were withdrawn to zero.",
+    "source": "https://github.com/dalamaa/OctoGate/blob/main/TAPEOUT_TRUST_DECISION.md"
+  },
+  "commercial": {
+    "status": "hypothesis, not launched commercial traction",
+    "acquisition": "Open-source integrations and developer/partner discovery are proposed channels.",
+    "retention": "Recurring monitoring, allocations, controls and credential operations are proposed drivers.",
+    "monetization": "Free essential controls with possible future paid convenience/scale features; no payments or customers claimed.",
+    "source": "https://github.com/dalamaa/OctoGate/blob/main/COMMERCIAL_READINESS.md"
+  },
+  "competition": {
+    "publishedCriteria": ["user value and commercial potential", "innovation", "ecosystem integration", "product readiness and UX"],
+    "weightsPublished": false,
+    "aiEvaluationProcedurePublished": false,
+    "registrationFormFieldsIndependentlyVerified": false,
+    "submitted": false,
+    "source": "https://web3.okx.com/xlayer/build-x-series"
+  }
+}

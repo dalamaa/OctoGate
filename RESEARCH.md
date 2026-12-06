@@ -4,6 +4,8 @@
 
 The current [official X Layer TapeOut Accelerate page](https://web3.okx.com/xlayer/build-x-series) lists a *provisional* December 7, 2026 23:59 UTC submission deadline, recommends a video of no more than three minutes, allows existing circuits, and asks for an accessible product, clear TapeOut/X Layer use, target users, acquisition, retention, revenue proposal and substantive work. The Google application form could not be read by the automated client; form-only details in [COMPETITION_COMPLIANCE.md](COMPETITION_COMPLIANCE.md) require human confirmation. No form submission, video upload or social action has been performed.
 
+The published judging criteria are user value/commercial potential, innovation, ecosystem integration and product readiness/user experience. The same page says an app may reuse an existing processor/circuit and need not already generate revenue. It does not publish criterion weights, a scoring formula or an AI-review procedure; none is inferred. The criteria-to-feature/customer-benefit/implementation/evidence map is in [COMPETITION_COMPLIANCE.md](COMPETITION_COMPLIANCE.md).
+
 The bounded mainnet evidence ledger already records three genuine TapeOut-gated Uniswap swaps and one failed Nova conflict transaction. Its failed receipt proves a reverted transaction, while the internal `step(17, 0x00, 0x0c)` deny output is shown by the documented previous-block replay, not an emitted event. The public `/demo` is a separate browser-local simulation and cannot serve as on-chain evidence.
 
 ## OKX mainnet DApp network mismatch (2026-12-05)

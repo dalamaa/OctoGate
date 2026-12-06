@@ -26,6 +26,17 @@ Primary official source: [X Layer TapeOut Accelerate](https://web3.okx.com/xlaye
 | Follow official X accounts / join Telegram | Supplied form guidance; official page links community support | No social action taken | Form-only obligation unverified | Confirm current exact account/channel requirements in the live form; complete only through the entrant's own accounts. |
 | Project X account, announcement or required mentions | Registration form unavailable to automated client | An unsent X draft is in [SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md) | Unverified | Confirm whether an account, post, tags or mentions are mandatory; owner must publish only after approval. |
 
+## Published judging criteria: feature-to-evidence map
+
+The official [TapeOut Accelerate page](https://web3.okx.com/xlayer/build-x-series) publishes the four criteria below. It does **not** publish criterion weights, a scoring formula or an AI-evaluation procedure. The registration form's additional fields remain unverified by our read-only client.
+
+| Published criterion | OctoGate feature | Customer benefit | Implementation | Checkable evidence and limit |
+|---|---|---|---|---|
+| User value and commercial potential | One owner view across isolated robot accounts | Experiment with multiple strategies without fragmented capital and oversight | Factory/controller/vaults; scoped API; wallet onboarding | [Interactive simulated journey](https://octogate.penipex.com/demo), [commercial thesis](COMMERCIAL_READINESS.md); no customers or revenue claimed |
+| Innovation | Stateful cross-robot entry coordination | Nova can wait while Atlas operates; Orion remains independent | Genuine Breaker #17 processor result gates vault entry, with independent conflict and financial checks | [Mainnet ledger](MAINNET_DEMONSTRATION_EVIDENCE.md) contains receipts and a separately reproducible denial replay; no audit claim |
+| Ecosystem integration | X Layer custody/execution, TapeOut authorization, Uniswap V3 venue | One on-chain operating boundary for external robot signers | Chain-196 controller and three vaults, OrderGuard processor `0x57F…A355`, V3 router | [Historical evidence](https://octogate.penipex.com/evidence); synthetic testnet and fork evidence are separate |
+| Product readiness and UX | Public owner application, wallet-free introduction, documented developer API | Owners can inspect controls and history; developers can integrate existing robots | Fastify/PostgreSQL worker, explicit wallet selection, three reference processes | [Public application](https://octogate.penipex.com), [reference examples](examples/robots/README.md), [capability matrix](CAPABILITY_MATRIX.md); real OKX sign-in/refresh/logout still require human acceptance |
+
 ## Form fields that must come from the user
 
 - legal name, age/eligibility and nationality or jurisdiction;

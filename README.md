@@ -2,15 +2,30 @@
 
 **More strategies. More freedom. One platform.**
 
-OctoGate is a unified operating platform for independent automated trading strategies on X Layer. Bring compatible robots from different developers into one portfolio, experiment with different approaches, coordinate how they operate, and manage their independent capital and activity in one place.
+OctoGate is an owner-controlled X Layer portfolio for independent spot trading robots. It is for traders who want to experiment with multiple compatible strategies without juggling separate capital, permissions and activity, and for developers who want to keep their own strategy and transaction signer. Each robot uses an isolated vault, scoped credential and executor; the owner sets supported financial boundaries and can revoke access or withdraw. TapeOut Breaker #17 makes a consequential cross-robot entry decision before genuine Uniswap V3 execution.
 
 **Explore freely. Automate confidently. Stay in control.**
 
-For robot developers: **Build the strategy. We'll handle the infrastructure.** Your process keeps its strategy logic and signer. OctoGate provides scoped authorization, isolated custody, transaction preparation and reconciliation. It is not a trading bot, AI agent platform or strategy marketplace, and robots do not need to be AI-powered.
+For robot developers: **Build the strategy. We'll handle the infrastructure.** OctoGate is not a trading bot, AI agent platform, strategy marketplace or promise of returns.
+
+Start with the [public application](https://octogate.penipex.com), [simulated interactive demo](https://octogate.penipex.com/demo), [historical genuine mainnet evidence](https://octogate.penipex.com/evidence), or [public evaluation guide](https://octogate.penipex.com/evaluation). For technical review: [architecture](ARCHITECTURE.md), [mainnet evidence ledger](MAINNET_DEMONSTRATION_EVIDENCE.md), [capability matrix](CAPABILITY_MATRIX.md), [TapeOut trust decision](TAPEOUT_TRUST_DECISION.md), and [developer integration examples](examples/robots/README.md).
+
+```text
+Owner wallet ──signs setup, controls, funding, withdrawals──> PortfolioController
+                                                         ├─ Atlas vault ─ Atlas executor
+                                                         ├─ Nova vault  ─ Nova executor
+                                                         └─ Orion vault ─ Orion executor
+Standalone robot ─scoped API─> Fastify/PostgreSQL ─prepares & reconciles─> signed transaction
+RobotVault ─entry authorization─> genuine TapeOut Breaker #17 ─allow/deny─> Uniswap V3 swap or revert
+```
+
+The server neither holds owner/executor keys nor broadcasts. TapeOut decides the Breaker entry signal; OctoGate contracts independently enforce executor scope, vault isolation, assets, configured venue, amount, pause/exit and owner-only withdrawal. For a conflicting Nova entry, a [failed mainnet receipt](https://www.oklink.com/x-layer/evm/tx/0xedafd8c929370c91b0db83aa628d86ed3f616a4dc28f34efc9c024f21b2e55f0) proves the revert, while a **separate deterministic previous-block replay** shows `step(17, 0x00, 0x0c) → deny 0x00`, then `PolicyDenied()` before the router. The receipt alone cannot reveal the discarded internal circuit output.
+
+To review without funds: (1) use the [browser-only Alex demo](https://octogate.penipex.com/demo) to allocate virtual capital and try Nova’s simulated conflict; (2) compare the [historical mainnet receipts](https://octogate.penipex.com/evidence) for Atlas’s swap, Nova’s denied entry, Orion’s independent swap, Atlas’s deactivation and Nova’s later swap; (3) reproduce the denial with the [ledger’s replay procedure](MAINNET_DEMONSTRATION_EVIDENCE.md#tapeout-decision-evidence); (4) inspect or run the [three standalone robot examples](examples/robots/README.md). Atlas, Nova and Orion were OctoGate reference integrations, **not independent commercial products**. All three proof vaults are now empty and executors revoked.
 
 ## Current milestone
 
-The public release has three explicitly separated experiences: a browser-local, wallet-free [interactive Alex demo](https://octogate.penipex.com/demo) with simulated balances and decisions; the authenticated owner application; and a read-only [historical X Layer mainnet evidence page](https://octogate.penipex.com/evidence). Wallet mode supports explicit EIP-6963/legacy wallet selection, strict chain-196 authentication, owner-signed portfolio actions, scoped robot credentials, independent executor-signed transactions, and receipt reconciliation. A bounded owner-authorized demonstration deployed one `PortfolioFactory`, one `PortfolioController`, and three isolated `RobotVault`s, with genuine TapeOut Breaker #17 authorization and Uniswap V3 swaps. The separate chain-1952 historical testnet proof used synthetic policy/router components. The server stores no owner or executor private keys and never broadcasts. The contracts are unaudited; the official TapeOut factory remains unsealed with a documented provenance mismatch. See [MAINNET_DEMONSTRATION_EVIDENCE.md](MAINNET_DEMONSTRATION_EVIDENCE.md) and [TAPEOUT_TRUST_DECISION.md](TAPEOUT_TRUST_DECISION.md).
+The release has separate experiences: a browser-local [simulated demo](https://octogate.penipex.com/demo), the authenticated owner application, a read-only [historical mainnet evidence page](https://octogate.penipex.com/evidence), and a [read-only evaluation guide](https://octogate.penipex.com/evaluation). Wallet mode uses explicit EIP-6963/legacy selection and strict chain-196 authentication. The historical chain-1952 testnet proof used synthetic components; fork tests are not live transactions. The bounded mainnet lifecycle is complete, but contracts are unaudited and the official TapeOut factory is unsealed with a documented implementation-provenance mismatch. Full real-OKX extension authentication, refresh and logout remain manual acceptance items. No paid service, customer traction, revenue or production-safety guarantee is claimed.
 
 ## Prototype
 

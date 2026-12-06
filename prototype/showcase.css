@@ -41,5 +41,10 @@
 .evidence-list a, .showcase-panel a { overflow-wrap: anywhere; }
 .evidence-note { padding: 16px; border-left: 3px solid var(--amber); background: var(--surface-2); }
 .evidence-address { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+.evaluation-table { width: 100%; table-layout: fixed; border-collapse: collapse; background: var(--surface); }
+.evaluation-table caption { text-align: left; margin-bottom: 8px; color: var(--muted); }
+.evaluation-table th, .evaluation-table td { padding: 14px; border: 1px solid var(--line); vertical-align: top; text-align: left; overflow-wrap: anywhere; }
+.evaluation-table th:first-child { width: 34%; }
+.evaluation-table tbody th { font-weight: 650; }
 @media (max-width: 780px) { .showcase-grid { grid-template-columns: 1fr; } .showcase-columns { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .showcase { width: min(100% - 24px, 1140px); } .showcase .public-header { align-items: flex-start; } .showcase-nav { width: 100%; } .showcase-nav .button { flex: 1 1 auto; } .showcase-banner button { margin-left: 0; } }

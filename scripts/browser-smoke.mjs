@@ -198,6 +198,17 @@ async function run() {
       await publicDemo.getByRole('heading', { name: 'What happened on mainnet' }).waitFor();
       await assertNoHorizontalOverflow(publicDemo, 'public evidence desktop');
       assert((await publicDemo.locator('a[href*="0xedafd8c929370c91"]').count()) === 1, 'Public evidence omitted Nova’s genuine denied receipt.');
+      await publicDemo.goto(`${baseUrl}/evaluation`, { waitUntil: 'networkidle' });
+      await publicDemo.getByRole('heading', { name: 'One portfolio for independent trading robots.' }).waitFor();
+      await assertNoHorizontalOverflow(publicDemo, 'evaluation desktop');
+      assert(await publicDemo.locator('table.evaluation-table caption').count() === 1, 'Evaluation criteria table lacks a caption.');
+      assert((await publicDemo.locator('table.evaluation-table tbody tr').count()) === 4, 'Evaluation criteria mapping is incomplete.');
+      assert((await publicDemo.locator('script').count()) === 0, 'Evaluation HTML unexpectedly depends on JavaScript.');
+      const evaluationJson = await (await fetch(`${baseUrl}/evaluation.json`)).json();
+      assert(evaluationJson.mainnetProof.tapeOutCircuitId === 17, 'Evaluation JSON has the wrong circuit.');
+      assert(evaluationJson.architecture.chainId === 196, 'Evaluation JSON has the wrong chain.');
+      assert((await (await fetch(`${baseUrl}/llms.txt`)).text()).includes('/evaluation'), 'Machine reading guide is missing.');
+      assert((await (await fetch(`${baseUrl}/robots.txt`)).text()).includes('Disallow: /v1/'), 'Crawler guidance does not exclude private API routes.');
       await publicDemo.close();
 
       await desktop.close();
@@ -224,13 +235,16 @@ async function run() {
       await mobilePage.goto(`${baseUrl}/evidence`, { waitUntil: 'networkidle' });
       await mobilePage.getByRole('heading', { name: 'What happened on mainnet' }).waitFor();
       await assertNoHorizontalOverflow(mobilePage, 'public evidence mobile');
+      await mobilePage.goto(`${baseUrl}/evaluation`, { waitUntil: 'networkidle' });
+      await mobilePage.getByRole('heading', { name: 'One portfolio for independent trading robots.' }).waitFor();
+      await assertNoHorizontalOverflow(mobilePage, 'evaluation mobile');
       await mobile.close();
 
       assert(errors.length === 0, `Browser page errors: ${errors.join(" | ")}`);
       console.log(JSON.stringify({
         ok: true,
         browser: "Playwright Chromium",
-        workflows: ["public landing", "diagnostic overlay exclusion", "sandbox registration", "virtual funding", "simulated order", "activity", "controls", "responsive modal", "visitor-isolated Alex demo", "Nova conflict and independent Orion", "demo reset/persistence", "public mainnet evidence"],
+        workflows: ["public landing", "diagnostic overlay exclusion", "sandbox registration", "virtual funding", "simulated order", "activity", "controls", "responsive modal", "visitor-isolated Alex demo", "Nova conflict and independent Orion", "demo reset/persistence", "public mainnet evidence", "read-only evaluation and machine resources"],
         viewports: { desktop: "1440x900", mobile: "390x844" },
         notes: ["No wallet or blockchain transaction was used by this smoke test.", "Sandbox state was isolated in a temporary local JSON store."],
       }, null, 2));

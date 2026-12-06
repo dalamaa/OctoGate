@@ -60,9 +60,20 @@ async function inspectViewport(browser, viewport) {
     assert((await page.locator('a[href*="0xedafd8c929370c91b0db83aa628d86ed3f616a4dc28f34efc9c024f21b2e55f0"]').count()) > 0, "Nova's actual failed receipt is missing.");
     assert(/previous-block replay/i.test(await page.locator("#evidence-main").innerText()), "Replay evidence boundary is missing.");
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "Public evidence page overflows.");
+    await page.goto(`${baseUrl}/evaluation`, { waitUntil: "networkidle" });
+    await page.getByRole("heading", { name: "One portfolio for independent trading robots." }).waitFor();
+    assert((await page.locator(".evaluation-table tbody tr").count()) === 4, "Evaluation criteria mapping is incomplete.");
+    assert((await page.locator("script").count()) === 0, "Evaluation content depends on JavaScript.");
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "Public evaluation page overflows.");
+    const evaluationResponse = await page.request.get(`${baseUrl}/evaluation.json`);
+    assert(evaluationResponse.ok(), "Public evaluation JSON is unavailable.");
+    const evaluation = await evaluationResponse.json();
+    assert(evaluation.architecture.chainId === 196 && evaluation.mainnetProof.tapeOutCircuitId === 17, "Public evaluation structured data has wrong network or circuit.");
+    assert((await page.request.get(`${baseUrl}/llms.txt`)).ok(), "Public llms.txt is unavailable.");
+    assert((await page.request.get(`${baseUrl}/robots.txt`)).ok(), "Public robots.txt is unavailable.");
     assert(writes.length === 0, `Public smoke made an OctoGate API write request: ${writes.join(" | ")}`);
     assert(errors.length === 0, `Public page errors at ${viewport.width}px: ${errors.join(" | ")}`);
-    return { width: landing.width, scrollWidth: landing.scrollWidth, isolatedDemo: true, historicalEvidence: true, developerOrigin: `${baseUrl}/v1` };
+    return { width: landing.width, scrollWidth: landing.scrollWidth, isolatedDemo: true, historicalEvidence: true, evaluation: true, developerOrigin: `${baseUrl}/v1` };
   } finally {
     await context.close();
   }
