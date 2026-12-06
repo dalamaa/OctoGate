@@ -2,7 +2,7 @@
 
 Reviewed: 2026-12-05. Submission has not been authorized or made.
 
-Primary official source: [X Layer TapeOut Accelerate](https://web3.okx.com/xlayer/build-x-series). The Google registration form currently returns HTTP 401 to the automated read-only client, so form-only fields below are based on the supplied form text and must be checked manually before submission.
+Primary official source: [X Layer TapeOut Accelerate](https://web3.okx.com/xlayer/build-x-series). The [registration form supplied by the entrant](https://docs.google.com/forms/d/e/1FAIpQLScyVnDmyzxRyBxszLUWbwV5kVbpmZJ3JS6oyOxqjALRvhR1kg/viewform) could not be read by the automated read-only client, so form-only fields below must be checked manually before submission. Earlier Build X seasons must not be treated as this TapeOut round's rules.
 
 | Requirement or criterion | Official source | OctoGate evidence | Status | Weakness and action |
 |---|---|---|---|---|
@@ -24,6 +24,7 @@ Primary official source: [X Layer TapeOut Accelerate](https://web3.okx.com/xlaye
 | Team size maximum four | Supplied registration form; form unavailable to automated reader | No team roster inferred | User confirmation required | List no more than four actual contributors. |
 | Offline finale | Supplied form; official page references offline Demo Day | No availability inferred | User planning required | Confirm availability/logistics only if shortlisted. |
 | Follow official X accounts / join Telegram | Supplied form guidance; official page links community support | No social action taken | Form-only obligation unverified | Confirm current exact account/channel requirements in the live form; complete only through the entrant's own accounts. |
+| Project X account, announcement or required mentions | Registration form unavailable to automated client | An unsent X draft is in [SUBMISSION_PACKAGE.md](SUBMISSION_PACKAGE.md) | Unverified | Confirm whether an account, post, tags or mentions are mandatory; owner must publish only after approval. |
 
 ## Form fields that must come from the user
 

@@ -15,6 +15,8 @@ Prepared 2026-12-05. No video has been recorded or uploaded. Alex is fictional; 
 
 ## Recording gates
 
+Pre-open the public [product](https://octogate.penipex.com), [interactive demo](https://octogate.penipex.com/demo), [historical evidence](https://octogate.penipex.com/evidence), and [full ledger](https://github.com/dalamaa/OctoGate/blob/main/MAINNET_DEMONSTRATION_EVIDENCE.md). From the evidence page, pre-open the linked Atlas, Nova-denial, Orion, Atlas-deactivation, Nova-success, revocation and withdrawal explorer receipts. Verify the browser tabs' chain and hash before capture; do not open unrelated wallet tabs or credential-bearing terminals.
+
 - Rehearse the live public screens and verify every linked receipt before recording. A recording of local or staging UI is not a public-product demonstration.
 - Keep the `/demo` banner visible while using fictional balances. Never cut from a simulated allowed order directly to a historical receipt as if they were the same event.
 - Do not display keys, credentials, tokens, signatures, session storage, browser extensions' unrelated accounts, or server environment values. No new transaction is needed.

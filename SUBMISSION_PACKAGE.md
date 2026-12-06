@@ -10,11 +10,19 @@ Prepared 2026-12-05. **Not submitted.** The entrant must approve the final appli
 
 **Supporting line:** Explore freely. Automate confidently. Stay in control.
 
+**Elevator pitch:** One owner-controlled X Layer portfolio for multiple independent trading robots, with isolated capital, scoped execution and TapeOut-powered strategy coordination.
+
 OctoGate is an owner-controlled execution and trade-management platform for independent spot trading robots on X Layer. Experimenting with several strategies normally fragments capital, permissions, and activity across wallets and dashboards. OctoGate brings those robots into one portfolio while isolating each robot's capital in its own vault. Owners set per-robot limits, allowed assets, pause and exit controls, and cross-robot coordination rules; they can revoke access and withdraw independently. Developers keep their own strategies and executor signers, authenticate through scoped credentials, and submit transactions outside the owner's browser. OctoGate is not a trading bot, strategy marketplace, or AI prediction service.
 
 **TapeOut's meaningful role:** The genuine X Layer OrderGuard processor evaluates existing Breaker circuit #17 before a vault can enter a Uniswap V3 swap. During the bounded mainnet demonstration, Nova's active conflict produced a failed on-chain transaction; a deterministic previous-block replay shows the processor returning deny `0x00` and no router call. Atlas and Orion executed independently, and Nova later executed after Atlas became inactive. OctoGate repeats the known conflict condition and independently enforces custody, executor scope, allowlists, limits, deadlines, duplicate protection, and owner-only withdrawals. No TapeOut container or new circuit was purchased. The failed receipt alone does **not** expose the internal circuit result; the replay and preflight vectors are separate evidence.
 
 **Target users:** Portfolio owners experimenting with multiple compatible robots, and existing robot developers needing owner-defined financial boundaries without surrendering strategy or signing control. **Differentiation:** one owner portfolio with independently funded vaults and robot-specific credentials, plus a verifiable TapeOut coordination decision. **Acquisition:** open-source examples, developer documentation and ecosystem discovery are proposed channels, not measured traction. **Retention:** owners would return to monitor activity and adjust allocations/permissions; no retention statistics are claimed. **Revenue hypothesis:** a free essential tier, with future paid convenience, capacity and organizational support; emergency controls, revocation and withdrawals stay free. No paying customers, revenue or price validation is claimed.
+
+**Secondary audiences:** Experienced automated traders, AI-agent developers who already own their strategy logic, trading teams and automation platforms. A single-bot dashboard shows one strategy; separate accounts fragment capital and oversight. OctoGate's value is the shared owner experience with independent robot boundaries, not strategy creation.
+
+**Ecosystem roles:** OKX Wallet is a customer wallet-onboarding option, not a mandatory wallet. X Layer settles real owner/executor transactions and contract-enforced restrictions, creating legitimate gas use. TapeOut Breaker #17 makes the programmable conflict-authorization decision; its circuit use is real but no per-evaluation fee revenue is claimed. OctoGate unifies the customer experience, custody boundaries, scoped API, independent execution preparation and monitoring. The direct Uniswap V3 integration creates genuine DEX activity; no wash trading or manufactured volume is proposed.
+
+**Future plans, not current promises:** Validate the free-core/future-Pro/business model with actual users; independently audit the contracts and third-party trust boundary; mature normalized accounting, reorg recovery and monitoring before any unrestricted financial use. Do not describe proposed percentage/weekly drawdown/scheduling controls as implemented today.
 
 **Substantial work during the competition period:** owner-owned factory/controller/vault contracts, scoped developer API and authentication, durable PostgreSQL order/reconciliation records, independent robot examples, public HTTPS deployment, controls and activity UX, genuine TapeOut/Uniswap proof, trust preflight, and browser-tested customer walkthrough. Entrant must check the project's actual timeline before making this claim in the form.
 
@@ -25,6 +33,8 @@ OctoGate is an owner-controlled execution and trade-management platform for inde
 - Historical X Layer mainnet evidence: <https://octogate.penipex.com/evidence>
 - Repository: <https://github.com/dalamaa/OctoGate>
 - Developer API: <https://octogate.penipex.com/v1/openapi.json>
+- Project logo file: [`assets/octogate-logo-256.png`](assets/octogate-logo-256.png) (256×256 PNG, 6,297 bytes).
+- Demo video URL: **[ENTRANT TO ADD AFTER RECORDING AND UPLOAD]**.
 - Full [mainnet evidence ledger](MAINNET_DEMONSTRATION_EVIDENCE.md), [trust disclosure](TAPEOUT_TRUST_DECISION.md), [judge acceptance](JUDGE_ACCEPTANCE.md), [compliance matrix](COMPETITION_COMPLIANCE.md), and [customer-led video script](CUSTOMER_DEMO_SCRIPT.md).
 
 | Genuine mainnet component | Address / transaction |
