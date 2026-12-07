@@ -4,7 +4,7 @@ Date: 2026-12-07
 
 ## Repository ownership migration housekeeping (2026-12-07)
 
-- Updated all canonical `https://github.com/dalamaa/OctoGate` links in the documentation, submission material, public evidence pages and machine-readable evaluation resources to `https://github.com/milinames/OctoGate`. Historical commits, contributor attribution and product behavior were preserved. `npm run test:evaluation` passed and no old canonical URL remains in the source tree.
+- Updated all canonical repository links for the former owner in the documentation, submission material, public evidence pages and machine-readable evaluation resources to `https://github.com/milinames/OctoGate`. Historical commits, contributor attribution and product behavior were preserved. `npm run test:evaluation` passed and no old canonical URL remains in the source tree.
 - OctoGate's local `origin` uses `git@github-milinames:milinames/OctoGate.git` with repository-local author `milinames <milinames03@gmail.com>`; the global `dalamaa <lammics001@gmail.com>` identity is unchanged. Documentation commit `8298855` was pushed to `main` without a deployment command.
 - The existing OVH checkout at `/opt/octogate` now uses the transferred HTTPS repository URL. Its checkout remains at the previously deployed commit `f20ac19`; `octogate-backup.timer` is active and `octogate-api-1` remains running and healthy. No Mac private key was copied to the VPS, and no service was restarted.
 - Read-only verification returned HTTP 200 for the public health and config endpoints, with chain 196 reported. Local and remote branch synchronization is 9/9 with a clean worktree. The live evidence/evaluation pages still serve the pre-housekeeping links because no redeployment was performed.
