@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { openStateStore, type AsyncStateStore } from "../persistence/state-store.js";
-import { evaluateAutomation, validateRule, type SandboxRule, type SandboxScenario } from "./sandbox-automation.js";
+import { evaluateAutomation, validateRule, type RobotAutomationObservations, type SandboxRule, type SandboxScenario } from "./sandbox-automation.js";
 
 export type OrderSide = "buy" | "sell";
 export type OrderStatus = "confirmed" | "rejected";
@@ -325,10 +325,38 @@ export class DemoStore {
     return { rules: structuredClone(this.automationRules), scenario: { ...this.automationScenario } };
   }
 
+  private automationRobotObservations(now: Date): RobotAutomationObservations {
+    const dayStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    const weekStart = dayStart - ((now.getUTCDay() + 6) % 7) * 86_400_000;
+    const robots = [...this.robots.values()];
+    const spend = (robotId: string, start: number) => [...this.orders.values()]
+      .filter(order => order.robotId === robotId && order.status === "confirmed" && !order.exitOrder && Date.parse(order.receivedAt) >= start)
+      .reduce((sum, order) => sum + (order.quoteAmount ?? order.quantity ?? 0), 0);
+    return Object.fromEntries(robots.map(robot => {
+      const outcomes = this.simulatedOutcomes.filter(item => item.robotId === robot.id);
+      const lossesSince = (start: number) => -outcomes.filter(item => Date.parse(item.recordedAt) >= start && item.amountUsd < 0).reduce((sum, item) => sum + item.amountUsd, 0);
+      const recent = outcomes.slice().reverse();
+      const firstNonLoss = recent.findIndex(item => item.amountUsd >= 0);
+      const basis = this.capitalBasisUsd.get(robot.id) ?? robot.equityUsd;
+      const peak = this.peakEquityUsd.get(robot.id) ?? robot.equityUsd;
+      return [robot.id, {
+        capital: robot.availableUsd,
+        capitalPercent: basis > 0 ? robot.availableUsd / basis * 100 : 0,
+        lossFromStart: basis > 0 ? Math.max(0, (basis - robot.equityUsd) / basis * 100) : 0,
+        consecutiveLosses: firstNonLoss < 0 ? recent.length : firstNonLoss,
+        dailyLoss: lossesSince(dayStart),
+        weeklyLoss: lossesSince(weekStart),
+        dailySpending: spend(robot.id, dayStart),
+        weeklySpending: spend(robot.id, weekStart),
+        drawdown: peak > 0 ? Math.max(0, (peak - robot.equityUsd) / peak * 100) : 0,
+      }];
+    }));
+  }
+
   async upsertAutomationRule(input: SandboxRule): Promise<SandboxRule> {
     const error = validateRule(input, [...this.robots.keys()]);
     if (error) throw new DomainError(422, "AUTOMATION_RULE_INVALID", error);
-    const next: SandboxRule = { id: input.id, name: input.name.trim(), targets: [...input.targets], effect: input.effect, match: input.match, enabled: input.enabled, conditions: input.conditions.map(condition => ({ type: condition.type, operator: condition.operator, value: condition.value })) };
+    const next: SandboxRule = { id: input.id, name: input.name.trim(), targets: [...input.targets], effect: input.effect, match: input.match, enabled: input.enabled, conditions: input.conditions.map(condition => ({ type: condition.type, operator: condition.operator, value: condition.value, ...(condition.robotId ? { robotId: condition.robotId } : {}) })) };
     this.automationRules = [...this.automationRules.filter(rule => rule.id !== next.id), next];
     await this.persist();
     return next;
@@ -359,7 +387,7 @@ export class DemoStore {
     const now = new Date();
     const robots = [...this.robots.values()];
     for (const robot of robots) {
-      const result = evaluateAutomation(this.automationRules, robot.id, this.automationScenario, now, this.sandboxReserveUsd, this.sandboxReserveUsd + robots.reduce((sum, candidate) => sum + candidate.equityUsd, 0), Object.fromEntries(robots.map(candidate => [candidate.id, candidate.active])));
+      const result = evaluateAutomation(this.automationRules, robot.id, this.automationScenario, now, this.sandboxReserveUsd, this.sandboxReserveUsd + robots.reduce((sum, candidate) => sum + candidate.equityUsd, 0), Object.fromEntries(robots.map(candidate => [candidate.id, candidate.active])), true, this.automationRobotObservations(now));
       for (const detail of result.actions) this.recordActivity({ type: "automation", robotId: robot.id, amountUsd: 0, status: "confirmed", detail: `${robot.name}: ${detail}. Simulated request only.` });
     }
     await this.persist();
@@ -575,7 +603,7 @@ export class DemoStore {
     const hourBlocked = robot.controls.startHourUtc !== undefined && robot.controls.endHourUtc !== undefined && (robot.controls.startHourUtc <= robot.controls.endHourUtc
       ? nowDate.getUTCHours() < robot.controls.startHourUtc || nowDate.getUTCHours() >= robot.controls.endHourUtc
       : nowDate.getUTCHours() < robot.controls.startHourUtc && nowDate.getUTCHours() >= robot.controls.endHourUtc);
-    const automation = evaluateAutomation(this.automationRules, robot.id, this.automationScenario, nowDate, this.sandboxReserveUsd, this.sandboxReserveUsd + allRobots.reduce((sum, candidate) => sum + candidate.equityUsd, 0), Object.fromEntries(allRobots.map(candidate => [candidate.id, candidate.active])), false);
+    const automation = evaluateAutomation(this.automationRules, robot.id, this.automationScenario, nowDate, this.sandboxReserveUsd, this.sandboxReserveUsd + allRobots.reduce((sum, candidate) => sum + candidate.equityUsd, 0), Object.fromEntries(allRobots.map(candidate => [candidate.id, candidate.active])), false, this.automationRobotObservations(nowDate));
     const conflict = this.crossRobotControls.some((rule) => rule.enabled && rule.targetRobotId === robot.id && this.robots.get(rule.sourceRobotId)?.active === true);
     const rejected = (robot.status !== "active" && !exitOrder) || (robot.controls.exitOnly && !exitOrder)
       || (dailyLossLimitHit && !exitOrder) || (weeklyLossHit && !exitOrder) || (lossStreakHit && !exitOrder)

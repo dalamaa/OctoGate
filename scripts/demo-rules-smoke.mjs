@@ -20,6 +20,11 @@ assert.equal(conditionResult({ type: 'available', operator: 'below', value: 2000
 assert.equal(conditionResult({ type: 'weeklyReturn', operator: 'above', value: 20 }, { ...inputs, weeklyReturn: 20 }, 'atlas').matched, false);
 assert.equal(conditionResult({ type: 'btc', operator: 'above', value: 80000 }, { ...inputs, btc: 90000, priceAgeMinutes: 6 }, 'nova').unknown, true);
 assert.equal(evaluateRule(options.find(rule => rule.id === 'market'), { ...inputs, btc: 90000, priceAgeMinutes: 6 }, 'nova').matched, false);
+const monitoredFacts = { ...inputs, robotFacts: { atlas: { capital: 350, capitalPercent: 35, lossFromStart: 20, consecutiveLosses: 5, dailyLoss: 200, weeklyLoss: 200, drawdown: 20, spending: 100, weeklySpending: 100 }, nova: { capital: 1000, capitalPercent: 100, lossFromStart: 0, consecutiveLosses: 0, dailyLoss: 0, weeklyLoss: 0, drawdown: 0, spending: 0, weeklySpending: 0 } } };
+const monitoredOr = { id: 'monitored_or', name: 'Atlas loss guard', targets: ['nova'], enabled: true, effect: 'deny', match: 'any', conditions: [{ type: 'lossFromStart', operator: 'at-least', value: 20, monitoredRobotId: 'atlas' }, { type: 'capital', operator: 'below', value: 400, monitoredRobotId: 'atlas' }, { type: 'consecutiveLosses', operator: 'at-least', value: 5, monitoredRobotId: 'atlas' }] };
+assert.equal(evaluateRule(monitoredOr, monitoredFacts, 'nova').matched, true, 'OR composition did not use the monitored robot independently from the affected robot.');
+assert.equal(evaluateRule({ ...monitoredOr, match: 'all' }, monitoredFacts, 'nova').matched, true, 'AND composition did not require all monitored conditions when all were true.');
+assert.equal(evaluateRule({ ...monitoredOr, match: 'all' }, { ...monitoredFacts, robotFacts: { ...monitoredFacts.robotFacts, atlas: { ...monitoredFacts.robotFacts.atlas, consecutiveLosses: 4 } } }, 'nova').matched, false, 'AND composition matched after one monitored condition became false.');
 assert.equal(result('nova', [options.find(rule => rule.id === 'market')], { btc: 90000, priceAgeMinutes: 6 }).allowed, false, 'Stale data must fail closed for an ONLY IF rule.');
 assert.equal(decide({ robotId: 'orion', amountCents: 30000, asset: 'WOKB', exit: false, robots, rules: [], inputs }).allowed, false);
 assert.equal(decide({ robotId: 'orion', amountCents: 5000, asset: 'USDT0', exit: false, robots, rules: [], inputs }).allowed, false);
@@ -49,4 +54,4 @@ assert(decide({ robotId: 'atlas', amountCents: 5000, asset: 'WOKB', exit: false,
 assert(decide({ robotId: 'nova', amountCents: 5000, asset: 'WOKB', exit: false, robots, rules: [], inputs, scenario: { streak: { nova: 5 } }, now }).reasons.includes('Consecutive losing trade limit'));
 assert(individual('nova', { weeklySpending: { nova: 60 } }).reasons.includes('Weekly spending allowance'));
 assert(individual('orion', { weeklySpending: { nova: 1000 } }).allowed, 'Nova spending must not restrict Orion.');
-console.log(JSON.stringify({ ok: true, scope: 'browser-local conditional evaluator', checks: 30 }));
+console.log(JSON.stringify({ ok: true, scope: 'browser-local conditional evaluator', checks: 33 }));

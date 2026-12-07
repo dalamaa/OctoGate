@@ -57,6 +57,9 @@ try {
   await store.setRobotActive(atlas.id, false);
   const combinedAllowed = await order(orion, 1);
   check(combinedAllowed.status === 'confirmed', `Combined rule did not allow after both conditions passed: ${combinedAllowed.rejectionCode} ${combinedAllowed.automationReasons}`);
+  const financial = { id: 'atlas_financial', name: 'Atlas financial guard', targets: [orion.id], effect: 'deny', match: 'any', enabled: true, conditions: [{ type: 'dailyLoss', operator: 'at-least', value: 10, robotId: atlas.id }, { type: 'capital', operator: 'below', value: 95, robotId: atlas.id }, { type: 'consecutiveLosses', operator: 'at-least', value: 1, robotId: atlas.id }] };
+  await store.upsertAutomationRule(financial);
+  check((await order(orion, 1)).rejectionCode === 'AUTOMATION_RULE_RESTRICTED', 'Robot-specific financial observations did not restrict the affected robot independently.');
   const self = { ...combined, id: 'self', conditions: [{ type: 'active', operator: 'is', value: orion.id }] };
   try { await store.upsertAutomationRule(self); throw new Error('self-reference accepted'); } catch (error) { check(error.code === 'AUTOMATION_RULE_INVALID', 'Unexpected self-reference error'); }
   const action = { id: 'close_atlas', name: 'BTC crossing', targets: [atlas.id], effect: 'request-close', match: 'all', enabled: true, conditions: [{ type: 'btc', operator: 'crosses-below', value: 80000 }] };
@@ -72,8 +75,8 @@ try {
   check(!evaluateAutomation([{ ...mondayRule, enabled: false }], nova.id, { day: 'Monday' }, new Date(), 100, 1000, {}).rejection, 'Disabled rule still restricted a robot');
   await store.close();
   store = await DemoStore.create(path);
-  check(store.getAutomation().rules.length === 3 && store.getRobot(atlas.id).equityUsd === 90, 'Automation or outcome did not survive restart');
-  console.log(JSON.stringify({ passed: ['individual isolation', 'capital floor', 'spending vs trade size', 'explicit outcome loss', 'streak reset', 'deposit reference', 'UTC calendar', 'market fail-closed', 'combined conditions', 'all-robot OR and disabled state', 'source self-reference', 'crossing action request', 'stale data', 'restart persistence', 'no invented fill'], simulated: true, broadcast: false }, null, 2));
+  check(store.getAutomation().rules.length === 4 && store.getRobot(atlas.id).equityUsd === 90, 'Automation or outcome did not survive restart');
+  console.log(JSON.stringify({ passed: ['individual isolation', 'capital floor', 'spending vs trade size', 'explicit outcome loss', 'streak reset', 'deposit reference', 'UTC calendar', 'market fail-closed', 'combined conditions', 'robot financial observations', 'all-robot OR and disabled state', 'source self-reference', 'crossing action request', 'stale data', 'restart persistence', 'no invented fill'], simulated: true, broadcast: false }, null, 2));
 } finally {
   if (store) await store.close();
   rmSync(dir, { recursive: true, force: true });

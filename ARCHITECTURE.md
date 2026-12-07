@@ -57,6 +57,12 @@ The live processor's factory is unsealed, and the current read also fails the TA
 - `worker`: durable queue table, bounded concurrency, backoff, and unknown-status resolution.
 - `web`: vanilla HTML/CSS/JS prototype now; production UI may stay framework-free unless a demonstrated need appears.
 
+## Simulated rule composition boundary
+
+The public `/demo` and authenticated application sandbox use explicit rule-wide `AND`/`OR` composition. A rule stores its affected robot IDs separately from each condition's monitored robot ID, so a persisted rule can observe Atlas while restricting Nova. The public demo derives browser-local robot facts from its recorded simulated outcomes, allocations and owner-entered spending observations. The API sandbox derives the equivalent facts from its persisted simulated ledger at evaluation time: capital, capital percentage, loss from starting capital, consecutive losses, daily/weekly loss, daily/weekly spending and drawdown. Calendar, market, portfolio and active-state observations remain separate supported condition sources.
+
+Nested groups and mixed operator precedence are intentionally not represented. This keeps the stored rule model and evaluator deterministic and comprehensible; the builder exposes only the implemented rule-wide `AND`/`OR` selector. All of these rules remain sandbox/demo authorization decisions. They are not passed to the live controller, vault or TapeOut path, and they do not authorize signing, fills, position closure or notification delivery.
+
 ## Wallet and live transaction boundary
 
 The browser uses an EIP-1193 provider for account access, X Layer chain switching, personal-sign authentication, and user-confirmed transaction submission. `WalletSessionStore` issues a short-lived nonce, recovers the signer, consumes the nonce exactly once, stores only a SHA-256 session-token hash, and persists expiry metadata. The frontend treats an authenticated wallet session and live portfolio hydration as separate states: a valid session remains connected even when no owner portfolio is discovered yet. A wallet session authenticates owner reads and transaction preparation; it does not authorize a transaction by itself.

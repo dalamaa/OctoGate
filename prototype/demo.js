@@ -79,9 +79,15 @@ import { CONDITION_TYPES, decide, presets } from './demo-rules.mjs';
       if (ids.includes(selected)) select.value = selected;
     }
     const targets = $('#lab-targets'); const selected = [...targets.querySelectorAll('input:checked')].map(option => option.value);
-    targets.innerHTML = `<label><input type="checkbox" value="all" ${selected.includes('all') ? 'checked' : ''}> All robots</label>` + ids.map(id => `<label><input type="checkbox" value="${id}" ${selected.includes(id) ? 'checked' : ''}> ${safe(names[id])}</label>`).join('');
+    targets.innerHTML = `<label class="robot-choice"><input type="checkbox" value="all" ${selected.includes('all') ? 'checked' : ''}><span class="robot-choice-copy"><span class="showcase-avatar avatar-1" aria-hidden="true">${avatarArt(1)}</span><span><strong>All robots</strong><small>Every current robot</small></span></span></label>` + ids.map(id => `<label class="robot-choice"><input type="checkbox" value="${id}" ${selected.includes(id) ? 'checked' : ''}><span class="robot-choice-copy"><span class="showcase-avatar avatar-${Number(state.robots[id].avatar) || 1}" aria-hidden="true">${avatarArt(state.robots[id].avatar)}</span><span><strong>${safe(names[id])}</strong><small>${safe(strategies[id] || 'Independent strategy')}</small></span></span></label>`).join('');
   }
   refreshOptions();
+  $('#lab-targets').addEventListener('change', event => {
+    if (!event.target.matches('input')) return;
+    const all = $('#lab-targets input[value="all"]');
+    if (event.target.value === 'all' && event.target.checked) $('#lab-targets input:not([value="all"])').forEach(input => { input.checked = false; });
+    if (event.target.value !== 'all' && event.target.checked && all) all.checked = false;
+  });
   document.querySelector('#order-robot').value = 'nova';
   const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   $('#controls-days').innerHTML = weekdays.map((day, index) => `<label><input type="checkbox" name="day:${index}" value="${index}"> ${day}</label>`).join('');
@@ -98,7 +104,7 @@ import { CONDITION_TYPES, decide, presets } from './demo-rules.mjs';
     form.elements.endHour.value = p.endHour === undefined ? '' : String(p.endHour);
     weekdays.forEach((_, index) => { form.elements[`day:${index}`].checked = p.days?.includes(index) ?? false; });
     const configured = [p.minCapitalCents && `Minimum capital ${money(p.minCapitalCents)}`, p.minCapitalPercent && `Minimum capital ${p.minCapitalPercent}% of net contributions`, p.maxLossFromStartPercent && `Loss from start ${p.maxLossFromStartPercent}%`, p.maxConsecutiveLosses && `${p.maxConsecutiveLosses} consecutive losses`, p.maxDailyLossCents && `Daily loss ${money(p.maxDailyLossCents)}`, p.maxWeeklyLossCents && `Weekly loss ${money(p.maxWeeklyLossCents)}`, p.maxDailySpendCents && `Daily spending ${money(p.maxDailySpendCents)}`, p.maxWeeklySpendCents && `Weekly spending ${money(p.maxWeeklySpendCents)}`, p.days?.length && `Trading days: ${p.days.map(day => weekdays[day]).join(', ')}`, p.startHour !== undefined && `Hours ${p.startHour}:00–${p.endHour}:00 UTC`].filter(Boolean);
-    $('#controls-summary').textContent = `${names[form.elements.robot.value]} · ${money(robot.capitalCents)} allocated · Maximum trade size ${money(robot.limitCents)} · ${robot.asset === 'both' ? 'WOKB and USDT0' : robot.asset}. ${configured.length ? configured.join(' · ') : 'No additional protections set.'}`;
+    $('#controls-summary').innerHTML = `<div class="demo-summary-identity"><span class="showcase-avatar avatar-${Number(robot.avatar) || 1}" aria-hidden="true">${avatarArt(robot.avatar)}</span><div><strong>${safe(names[form.elements.robot.value])}</strong><span>${safe(strategies[form.elements.robot.value] || 'Independent strategy')}</span></div></div><div class="demo-summary-metrics"><span><small>Allocated capital</small><strong>${money(robot.capitalCents)}</strong></span><span><small>Current simulated capital</small><strong>${money(robot.capitalCents)}</strong></span><span><small>Protection status</small><strong>${configured.length ? 'Configured' : 'Open'}</strong></span></div><p class="field-help">${configured.length ? safe(configured.join(' · ')) : 'No additional protections set.'} Capital floors use net contributions as the reference.</p>`;
   }
   document.querySelector('#controls-robot').addEventListener('change', showControls);
   document.querySelector('#capital-form').addEventListener('submit', event => {
@@ -221,19 +227,23 @@ import { CONDITION_TYPES, decide, presets } from './demo-rules.mjs';
     form.elements.amount.value = step === 'oversized' ? '300' : '50'; form.elements.asset.value = step === 'asset' ? 'USDT0' : 'WOKB'; form.elements.exit.checked = step === 'exit'; form.requestSubmit(); $('#order-feedback').scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 
-  const labFields = [['day', 'Day of week', 'select'], ['hour', 'Hour (UTC)', 'number'], ['btc', 'BTC price (USD)', 'number'], ['eth', 'ETH price (USD)', 'number'], ['available', 'Available funds (USD)', 'number'], ['portfolio', 'Total portfolio (USD)', 'number'], ['weeklyReturn', 'Weekly return (%)', 'number'], ['priceAgeMinutes', 'Market data age (minutes)', 'number'], ['valuationAgeMinutes', 'Valuation age (minutes)', 'number']];
+  const labFields = [['day', 'Day', 'select'], ['hour', 'Hour (UTC)', 'number'], ['btc', 'BTC price ($)', 'number'], ['eth', 'ETH price ($)', 'number'], ['available', 'Available funds ($)', 'number'], ['portfolio', 'Portfolio value ($)', 'number'], ['weeklyReturn', 'Weekly return (%)', 'number'], ['priceAgeMinutes', 'Market data age (minutes)', 'number'], ['valuationAgeMinutes', 'Valuation age (minutes)', 'number']];
   function renderLabInputs() {
     const field = ([key, label, type]) => `<label>${label}${type === 'select' ? `<select name="${key}">${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => `<option ${state.inputs.day === day ? 'selected' : ''}>${day}</option>`).join('')}</select>` : `<input name="${key}" type="number" step="any" value="${Number(state.inputs[key]) || 0}">`}</label>`;
-    $('#lab-inputs').innerHTML = labFields.slice(0, 7).map(field).join('') + ids.map(id => `<fieldset class="showcase-lab-robot"><legend>${safe(names[id])}</legend><label>Simulated realized outcome in USD (optional)<input type="number" step="0.01" name="outcome:${id}" placeholder="e.g. -50 for a loss"></label><label>Observed spending today in USD<input type="number" min="0" step="0.01" name="spending:${id}" value="${Number(state.inputs.spending?.[id]) || 0}"></label><label>Observed spending this week in USD<input type="number" min="0" step="0.01" name="weeklySpending:${id}" value="${Number(state.inputs.weeklySpending?.[id]) || 0}"></label><label class="inline-check"><input type="checkbox" name="active:${id}" ${state.inputs.active?.[id] ?? state.robots[id].active ? 'checked' : ''}> Active for coordination</label></fieldset>`).join('');
+    $('#lab-portfolio-inputs').innerHTML = labFields.slice(0, 7).map(field).join('');
+    $('#lab-robot-inputs').innerHTML = ids.map(id => `<fieldset class="showcase-lab-robot"><legend><span class="showcase-avatar avatar-${Number(state.robots[id].avatar) || 1}" aria-hidden="true">${avatarArt(state.robots[id].avatar)}</span><span>${safe(names[id])}</span></legend><label>Realized profit / loss ($)<input type="number" step="0.01" name="outcome:${id}" placeholder="Optional"></label><label>Spent today ($)<input type="number" min="0" step="0.01" name="spending:${id}" value="${Number(state.inputs.spending?.[id]) || 0}"></label><label>Spent this week ($)<input type="number" min="0" step="0.01" name="weeklySpending:${id}" value="${Number(state.inputs.weeklySpending?.[id]) || 0}"></label><label class="inline-check"><input type="checkbox" name="active:${id}" ${state.inputs.active?.[id] ?? state.robots[id].active ? 'checked' : ''}> Active for coordination</label></fieldset>`).join('');
     $('#lab-advanced-inputs').innerHTML = labFields.slice(7).map(field).join('') + `<label>Previous BTC price (USD)<input name="previousBtc" type="number" step="any" value="${Number(state.previous.btc) || 0}"></label>` + ids.map(id => `<label>${safe(names[id])} drawdown observation (%)<input type="number" step="any" name="drawdown:${id}" value="${Number(state.inputs.drawdown?.[id]) || 0}"></label>`).join('');
   }
   function addConditionRow(condition = { type: 'day', operator: 'is', value: 'Monday' }) {
     const row = document.createElement('div'); row.className = 'showcase-condition-row';
-    row.innerHTML = `<label>IF condition<select class="condition-type">${Object.entries(CONDITION_TYPES).map(([key, spec]) => `<option value="${key}" ${condition.type === key ? 'selected' : ''}>${spec.label}</option>`).join('')}</select></label><label>Comparison<select class="condition-operator"></select></label><label>Value<span class="condition-value-wrap"></span></label><button class="button ghost" type="button" data-remove-condition>Remove</button>`;
+    row.innerHTML = `<label>Observation<select class="condition-type">${Object.entries(CONDITION_TYPES).map(([key, spec]) => `<option value="${key}" ${condition.type === key ? 'selected' : ''}>${spec.label}</option>`).join('')}</select></label><span class="condition-source-wrap"></span><label>Comparison<select class="condition-operator"></select></label><label>Threshold<span class="condition-value-wrap"></span></label><button class="button ghost" type="button" data-remove-condition>Remove</button>`;
     $('#lab-condition-rows').appendChild(row);
     function sync(value = condition.value, operator = condition.operator) {
       const spec = CONDITION_TYPES[row.querySelector('.condition-type').value];
       const op = row.querySelector('.condition-operator'); op.innerHTML = spec.operators.map(item => `<option value="${item}">${item.replaceAll('-', ' ')}</option>`).join(''); op.value = spec.operators.includes(operator) ? operator : spec.operators[0];
+      const sourceWrap = row.querySelector('.condition-source-wrap');
+      if (spec.source === 'robot' && row.querySelector('.condition-type').value !== 'active') sourceWrap.innerHTML = `<label>Monitored robot<select class="condition-source">${ids.map(id => `<option value="${id}" ${condition.monitoredRobotId === id ? 'selected' : ''}>${safe(names[id])}</option>`).join('')}</select></label>`;
+      else sourceWrap.innerHTML = '';
       const wrap = row.querySelector('.condition-value-wrap');
       if (spec.unit === 'day') wrap.innerHTML = `<select class="condition-value">${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => `<option>${day}</option>`).join('')}</select>`;
       else if (spec.unit === 'robot') wrap.innerHTML = `<select class="condition-value">${ids.map(id => `<option value="${id}">${safe(names[id])}</option>`).join('')}</select>`;
@@ -242,16 +252,29 @@ import { CONDITION_TYPES, decide, presets } from './demo-rules.mjs';
       previewRule();
     }
     row.querySelector('.condition-type').addEventListener('change', () => sync()); sync();
+    row.addEventListener('change', previewRule);
   }
   function ruleFromForm() {
     const form = $('#lab-rule-form');
     const existing = state.rules.find(rule => rule.id === form.elements.editId.value);
     const selected = [...$('#lab-targets').querySelectorAll('input:checked')].map(input => input.value);
-    return { id: form.elements.editId.value || crypto.randomUUID(), name: form.elements.name.value.trim(), targets: selected.includes('all') ? [...ids] : selected, effect: form.elements.effect.value, match: form.elements.match.value, enabled: existing?.enabled ?? true, conditions: [...$('#lab-condition-rows').children].map(row => ({ type: row.querySelector('.condition-type').value, operator: row.querySelector('.condition-operator').value, value: row.querySelector('.condition-value').value })) };
+    return { id: form.elements.editId.value || crypto.randomUUID(), name: form.elements.name.value.trim(), targets: selected.includes('all') ? [...ids] : selected, effect: form.elements.effect.value, match: form.elements.match.value, enabled: existing?.enabled ?? true, conditions: [...$('#lab-condition-rows').children].map(row => ({ type: row.querySelector('.condition-type').value, operator: row.querySelector('.condition-operator').value, value: row.querySelector('.condition-value').value, ...(row.querySelector('.condition-source') ? { monitoredRobotId: row.querySelector('.condition-source').value } : {}) })) };
+  }
+  function describeCondition(condition) {
+    const spec = CONDITION_TYPES[condition.type];
+    if (!spec) return condition.type;
+    const operator = { is: 'is', 'is-not': 'is not', 'at-least': 'reaches', above: 'is above', below: 'is below', 'crosses-below': 'crosses below' }[condition.operator] || condition.operator;
+    if (condition.type === 'active') return `${names[condition.value] || condition.value} ${condition.operator === 'is-not' ? 'is inactive' : 'is active'}`;
+    const monitored = spec.source === 'robot' ? `${names[condition.monitoredRobotId] || condition.monitoredRobotId || 'selected robot'}’s ` : '';
+    const value = spec.unit === 'usd' ? money(Number(condition.value) * 100) : spec.unit === 'percent' ? `${condition.value}%` : condition.value;
+    return `${monitored}${spec.label.replace(/^Robot /, '')} ${operator} ${value}`;
   }
   function previewRule() {
     const rule = ruleFromForm();
-    $('#lab-preview').textContent = rule.name && rule.targets.length && rule.conditions.length ? `For ${rule.targets.map(id => names[id]).join(', ')}: ${rule.effect === 'deny' ? 'restrict new trades' : rule.effect === 'only-if' ? 'only allow new trades' : 'request compatible position closure'} ${rule.effect === 'only-if' ? 'ONLY IF' : 'WHEN'} ${rule.conditions.map(item => `${CONDITION_TYPES[item.type]?.label || item.type} ${item.operator.replaceAll('-', ' ')} ${item.value}`).join(rule.match === 'any' ? ' OR ' : ' AND ')}. Other financial protections always apply.` : 'Add a name, affected robot and condition to preview the rule.';
+    const targets = rule.targets.map(id => names[id] || id).join(' and ');
+    const joiner = rule.match === 'any' ? ' OR ' : ' AND ';
+    const action = rule.effect === 'deny' ? 'restrict new trades' : rule.effect === 'only-if' ? 'permit new trades only' : 'request compatible position closure';
+    $('#lab-preview').textContent = rule.name && rule.targets.length && rule.conditions.length ? `${rule.effect === 'only-if' ? 'Only permit' : 'When'} ${rule.conditions.map(describeCondition).join(joiner)}, ${action} for ${targets}. Other financial protections always apply.` : 'Add a name, affected robot and condition to preview the rule.';
   }
   function renderLab() {
     $('#lab-rules').innerHTML = state.rules.length ? state.rules.map(rule => `<article class="showcase-rule"><div><strong>${safe(rule.name)}</strong><p>${safe(rule.targets.map(id => names[id] || id).join(', '))} · ${rule.effect === 'request-close' ? 'Action request, not fill' : rule.effect === 'only-if' ? 'Only if' : 'Restrict'} · ${rule.match.toUpperCase()} conditions · ${rule.enabled ? 'Enabled' : 'Disabled'}</p></div><div class="button-row"><button class="button secondary" type="button" data-rule-action="edit" data-rule-id="${safe(rule.id)}">Edit</button><button class="button secondary" type="button" data-rule-action="toggle" data-rule-id="${safe(rule.id)}">${rule.enabled ? 'Disable' : 'Enable'}</button><button class="button ghost" type="button" data-rule-action="remove" data-rule-id="${safe(rule.id)}">Remove</button></div></article>`).join('') : '<p>No global rules yet. Add an example or create your own.</p>';
@@ -266,6 +289,18 @@ import { CONDITION_TYPES, decide, presets } from './demo-rules.mjs';
     if (testScenario === 'atlas-capital') scenario.capital = { atlas: 350 };
     if (testScenario === 'nova-losses') scenario.streak = { nova: 5 };
     if (testScenario === 'weekly-return') inputs.weeklyReturn = 21;
+    inputs.robotFacts = Object.fromEntries(ids.map(id => {
+      const robot = state.robots[id];
+      const outcomes = Array.isArray(robot.outcomes) ? robot.outcomes : [];
+      const dayStart = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate());
+      const weekStart = dayStart - ((new Date().getUTCDay() + 6) % 7) * 86400000;
+      const lossesSince = start => -outcomes.filter(item => Date.parse(item.time) >= start && item.amountCents < 0).reduce((sum, item) => sum + item.amountCents, 0) / 100;
+      const ordered = outcomes.slice().reverse();
+      const firstNonLoss = ordered.findIndex(item => item.amountCents >= 0);
+      const capital = scenario.capital?.[id] ?? robot.capitalCents / 100;
+      const basis = Math.max(0, Number(robot.basisCents ?? robot.capitalCents) / 100);
+      return [id, { capital, capitalPercent: basis ? capital / basis * 100 : 0, lossFromStart: basis ? Math.max(0, (basis - capital) / basis * 100) : 0, consecutiveLosses: scenario.streak?.[id] ?? (firstNonLoss < 0 ? ordered.length : firstNonLoss), dailyLoss: lossesSince(dayStart), weeklyLoss: lossesSince(weekStart), drawdown: Number(inputs.drawdown?.[id] || 0), spending: Number(inputs.spending?.[id] || 0), weeklySpending: Number(inputs.weeklySpending?.[id] || 0) }];
+    }));
     return { inputs, scenario };
   }
   function initLab() {

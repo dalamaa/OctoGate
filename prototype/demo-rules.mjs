@@ -7,15 +7,25 @@ export const CONDITION_TYPES = Object.freeze({
   available: { label: 'Available funds (USD)', unit: 'usd', operators: ['at-least', 'above', 'below'] },
   portfolio: { label: 'Total portfolio (USD)', unit: 'usd', operators: ['at-least', 'below'] },
   weeklyReturn: { label: 'Weekly portfolio return (%)', unit: 'percent', operators: ['above', 'below'] },
-  drawdown: { label: 'Robot drawdown (%)', unit: 'percent', operators: ['at-least', 'above'] },
-  spending: { label: 'Robot spending today (USD)', unit: 'usd', operators: ['at-least', 'above'] },
+  capital: { label: 'Robot capital (USD)', unit: 'usd', source: 'robot', operators: ['at-least', 'above', 'below'] },
+  capitalPercent: { label: 'Capital remaining (%)', unit: 'percent', source: 'robot', operators: ['at-least', 'above', 'below'] },
+  lossFromStart: { label: 'Loss from starting capital (%)', unit: 'percent', source: 'robot', operators: ['at-least', 'above'] },
+  consecutiveLosses: { label: 'Consecutive losses', unit: 'count', source: 'robot', operators: ['at-least', 'above'] },
+  dailyLoss: { label: 'Daily loss (USD)', unit: 'usd', source: 'robot', operators: ['at-least', 'above'] },
+  weeklyLoss: { label: 'Weekly loss (USD)', unit: 'usd', source: 'robot', operators: ['at-least', 'above'] },
+  drawdown: { label: 'Robot drawdown (%)', unit: 'percent', source: 'robot', operators: ['at-least', 'above'] },
+  spending: { label: 'Daily spending (USD)', unit: 'usd', source: 'robot', operators: ['at-least', 'above'] },
+  weeklySpending: { label: 'Weekly spending (USD)', unit: 'usd', source: 'robot', operators: ['at-least', 'above'] },
   active: { label: 'Another robot is active', unit: 'robot', operators: ['is', 'is-not'] }
 });
 
 export function conditionResult(condition, inputs, robotId, previous = null) {
   const spec = CONDITION_TYPES[condition.type];
   if (!spec || !spec.operators.includes(condition.operator)) return { matched: false, unknown: true, reason: 'Unsupported condition' };
-  const source = condition.type === 'drawdown' ? inputs.drawdown?.[robotId] : condition.type === 'spending' ? inputs.spending?.[robotId] : condition.type === 'active' ? inputs.active?.[condition.value] : inputs[condition.type];
+  const monitoredRobotId = condition.monitoredRobotId || robotId;
+  const source = spec.source === 'robot'
+    ? inputs.robotFacts?.[monitoredRobotId]?.[condition.type]
+    : condition.type === 'active' ? inputs.active?.[condition.value] : inputs[condition.type];
   if (source === undefined || source === null || source === '') return { matched: false, unknown: true, reason: `${spec.label} is unavailable` };
   if (['btc', 'eth'].includes(condition.type) && (inputs.priceAgeMinutes > 5 || !Number.isFinite(inputs.priceAgeMinutes))) return { matched: false, unknown: true, reason: 'Market price is stale' };
   if (['weeklyReturn', 'drawdown', 'portfolio'].includes(condition.type) && inputs.valuationAgeMinutes > 5) return { matched: false, unknown: true, reason: 'Valuation is stale' };
