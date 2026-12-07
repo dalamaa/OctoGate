@@ -1,8 +1,8 @@
 # OctoGate progress
 
-Date: 2026-12-06
+Date: 2026-12-07
 
-## Final UI/UX and composable rule-builder correction (local verification complete)
+## Final UI/UX and composable rule-builder correction (public deployment and acceptance complete)
 
 - Corrected the shared demo form language and hierarchy. Individual protections now use a robot summary plus Capital protection, Loss protection, Spending limits, Trading permissions and Trading conditions groups. Long labels are shortened without changing accounting semantics; labels are 13px/regular-medium, values are 14px/regular, inputs are 43px with stable aligned label rows, and helper text is kept outside the alignment calculation.
 - Corrected Test your rules into separate Portfolio and market conditions and Individual robot conditions sections. Robot cards use actual illustrated avatars, equal-width responsive columns, dynamic robot counts and no portfolio fields inside the robot grid. Desktop, intermediate CSS breakpoints and mobile layouts avoid horizontal overflow.
@@ -10,7 +10,11 @@ Date: 2026-12-06
 - Extended the existing evaluators, without changing live contract behavior. Browser-local composed rules now support robot capital, capital remaining percentage, loss from starting capital, consecutive losses, daily/weekly loss, daily/weekly spending, drawdown, active state, portfolio/market/calendar facts and existing actions. Persisted sandbox composed rules derive the robot observations from its simulated ledger and support rule-wide AND/OR. Mixed nested groups are not implemented; no ambiguous precedence is exposed.
 - Added explicit monitored-robot OR/AND truth-table assertions and persisted-sandbox robot-financial-observation coverage. Local typecheck, build, `test:demo-rules` (33 checks), `test:automation`, `test:sandbox`, `test:security` and escalated Playwright `test:browser` all passed. Browser verification used 1440×900 and 390×844, confirmed the actual sandbox and visitor-isolated public demo workflows, and made no wallet, API public-demo or blockchain write.
 - Visually inspected `/private/tmp/octogate-demo-protections-{desktop,mobile}.png`, `/private/tmp/octogate-demo-automation-{desktop,mobile}.png`, `/private/tmp/octogate-demo-test-{desktop,mobile}.png`, `/private/tmp/octogate-rule-builder-{desktop,mobile}.png`, and `/private/tmp/octogate-controls-{desktop,mobile}.png`. These are temporary local captures, not a recording or submission asset.
-- No public deployment, VPS synchronization, production-data mutation or financial transaction was initiated in this pass. The release is ready for owner review and a deliberate deploy/recording decision; live enforcement remains limited to the previously documented on-chain controls, and all new composition is simulated.
+- Commit `f149d7e` was pushed to GitHub `main` and deployed to the existing OVH VPS. Only the API/frontend image was rebuilt; PostgreSQL container `cbb4a4d7a608` and its volume were preserved, and `octogate-backup.timer` remained active. VPS source, GitHub `main`, and the deployed runtime now match the release commit.
+- Public HTTPS acceptance passed with `npm run test:browser:public` at 1440×900 and 390×844. `/demo`, versioned `prototype/showcase.css?v=workspace-2`, and `prototype/demo.js?v=workspace-2` returned 200 with `Cache-Control: no-store`; the new robot-condition markers were present. Public health/config reported PostgreSQL persistence, chain 196 and `broadcastEnabled:false` / `serverBroadcastEnabled:false`.
+- Focused deployed screenshots were captured and visually inspected: `/private/tmp/octogate-release-protections-{desktop,mobile}.png`, `/private/tmp/octogate-release-conditions-{desktop,mobile}.png`, `/private/tmp/octogate-release-rule-{or,and}-{desktop,mobile}.png`. They show aligned protections, separate portfolio/robot grids with Atlas/Nova/Orion, affected Nova versus monitored Atlas, three-condition OR and AND builders, and natural-language previews. Both viewports had no horizontal overflow.
+- The deployed browser-local authorization check saved a three-condition OR rule, recorded an Atlas simulated loss, rejected Nova's simulated order with `Atlas loss guard`, and kept Orion allowed. Persisted sandbox composed-rule enforcement remains covered by local `test:automation`; no production API write, wallet action, blockchain transaction or production-data mutation was used.
+- Composition is explicit rule-wide `AND` or `OR` only. Nested groups and mixed AND/OR precedence are not supported. Live enforcement remains limited to the previously documented on-chain controls, and all new composition is simulated.
 
 ## Focused demo workspace correction (2026-12-06, publicly verified)
 
