@@ -1,6 +1,6 @@
-# OctoGate 2:50–2:55 customer-led recording plan
+# OctoGate archived 2:50–2:55 customer-led recording plan
 
-Prepared 2026-12-05; final public desktop/mobile workspace acceptance verified 2026-12-06 UTC. No video has been recorded or uploaded. Alex is fictional; the `/demo` interactions are browser-only simulations. Its individual protections and Global automation rules govern only its own simulated order checks, not the persisted API sandbox or live orders. The separate `/evidence` page indexes historical genuine X Layer mainnet receipts and a labelled deterministic replay. Atlas, Nova and Orion are standalone reference integrations, not commercial customer robots.
+This is a superseded planning artifact, preserved for development history. It does **not** describe the final narration or timeline. The approved [V4 demonstration](https://youtu.be/v2EjqGCWVhw) runs 2:24.20; see its [acceptance record](VIDEO_V4_ACCEPTANCE.md). Alex is fictional; the simulated customer decisions are not live enforcement. The separate `/evidence` page indexes historical genuine X Layer mainnet receipts and a labelled deterministic replay. Atlas, Nova and Orion are standalone reference integrations, not commercial customer robots.
 
 | Time | Exact screen action | Narration | Evidence boundary |
 |---|---|---|---|

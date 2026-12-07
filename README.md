@@ -10,7 +10,7 @@ OctoGate is an owner-controlled X Layer portfolio for independent spot trading r
 
 For robot developers: **Build the strategy. We'll handle the infrastructure.** OctoGate is not a trading bot, AI agent platform, strategy marketplace or promise of returns.
 
-Start with the [public application](https://octogate.penipex.com), [simulated interactive demo](https://octogate.penipex.com/demo), [historical genuine mainnet evidence](https://octogate.penipex.com/evidence), or [public evaluation guide](https://octogate.penipex.com/evaluation). For technical review: [architecture](ARCHITECTURE.md), [mainnet evidence ledger](MAINNET_DEMONSTRATION_EVIDENCE.md), [capability matrix](CAPABILITY_MATRIX.md), [TapeOut trust decision](TAPEOUT_TRUST_DECISION.md), and [developer integration examples](examples/robots/README.md).
+Explore the [public application](https://octogate.penipex.com), [interactive demo](https://octogate.penipex.com/demo), [mainnet and TapeOut evidence](https://octogate.penipex.com/evidence), and [technical evaluation](https://octogate.penipex.com/evaluation). Watch the [final V4 demonstration video (2:24.20)](https://youtu.be/v2EjqGCWVhw). This is the [canonical public GitHub repository](https://github.com/milinames/OctoGate). For technical review: [architecture](ARCHITECTURE.md), [mainnet evidence ledger](MAINNET_DEMONSTRATION_EVIDENCE.md), [capability matrix](CAPABILITY_MATRIX.md), [TapeOut trust decision](TAPEOUT_TRUST_DECISION.md), and [developer integration examples](examples/robots/README.md).
 
 ```text
 Owner wallet ──signs setup, controls, funding, withdrawals──> PortfolioController

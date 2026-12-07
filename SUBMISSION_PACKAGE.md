@@ -1,6 +1,6 @@
 # OctoGate competition submission package
 
-Prepared 2026-12-05; public product-controls verification refreshed 2026-12-06 UTC. **Not submitted.** The entrant must approve the final application and provide identity, eligibility, team, social, and video information personally.
+Prepared 2026-12-05; final video and links updated 2026-12-07. **Not submitted.** The V4 demonstration is approved and public; the entrant must still approve the application and provide identity, eligibility, team, and social information personally.
 
 ## Copy-ready project description
 
@@ -26,7 +26,7 @@ OctoGate is an owner-controlled execution and trade-management platform for inde
 
 **Future plans, not current promises:** Validate the free-core/future-Pro/business model with actual users; independently audit the contracts and third-party trust boundary; mature normalized accounting, reorg recovery and monitoring before any unrestricted financial use. A live general conditional-rule system needs trusted data, non-bypassable enforcement, action authority and reconciliation. The demo's price-triggered close is a request preview, not an actual closure. Do not describe proposed percentage/weekly drawdown/scheduling controls or 10,000-robot capacity as implemented today.
 
-**Release acceptance boundary:** The public `/demo` remains browser-local. Its focused Overview/Robots/Allocation/Individual protections/Trading conditions/Global automation/Test/Activity journey applies saved browser-local protections and rules to its own simulated order checks, not just outcome cards. The application's separate persisted sandbox has individually configurable robot protections and a Global automation editor whose simulated rules affect API sandbox order decisions; composed rules can monitor persisted robot financial observations independently from their affected targets using explicit rule-wide AND/OR semantics. These two simulations do not share state. Owner-set price/performance scenarios and realized outcomes are not live feeds or verified fills. None of these advanced rules are enforced against direct live executor calls. Five illustrated avatar choices and optional presentation details are local to each browser, not cross-device robot identity. Simulated allocation/recovery requires review and confirmation, but no real funds move. Commit `f149d7e` was synchronized to GitHub `main` and the existing VPS; public HTTPS Playwright and focused desktop/mobile screenshot acceptance passed with no public-demo API writes or horizontal overflow. Live OKX extension sign-in/refresh/logout and customer-led recording remain owner acceptance steps.
+**Release acceptance boundary:** The public `/demo` remains browser-local. Its focused Overview/Robots/Allocation/Individual protections/Trading conditions/Global automation/Test/Activity journey applies saved browser-local protections and rules to its own simulated order checks, not just outcome cards. The application's separate persisted sandbox has individually configurable robot protections and a Global automation editor whose simulated rules affect API sandbox order decisions; composed rules can monitor persisted robot financial observations independently from their affected targets using explicit rule-wide AND/OR semantics. These two simulations do not share state. Owner-set price/performance scenarios and realized outcomes are not live feeds or verified fills. None of these advanced rules are enforced against direct live executor calls. Five illustrated avatar choices and optional presentation details are local to each browser, not cross-device robot identity. Simulated allocation/recovery requires review and confirmation, but no real funds move. Commit `f149d7e` was synchronized to GitHub `main` and the existing VPS; public HTTPS Playwright and focused desktop/mobile screenshot acceptance passed with no public-demo API writes or horizontal overflow. Live OKX extension sign-in/refresh/logout remains an owner acceptance step; the customer-led V4 recording is complete.
 
 **Substantial work during the competition period:** owner-owned factory/controller/vault contracts, scoped developer API and authentication, durable PostgreSQL order/reconciliation records, independent robot examples, public HTTPS deployment, controls and activity UX, genuine TapeOut/Uniswap proof, trust preflight, and browser-tested customer walkthrough. Entrant must check the project's actual timeline before making this claim in the form.
 
@@ -40,9 +40,9 @@ OctoGate is an owner-controlled execution and trade-management platform for inde
 - Repository: <https://github.com/milinames/OctoGate>
 - Developer API: <https://octogate.penipex.com/v1/openapi.json>
 - Project logo file: [`assets/octogate-logo-256.png`](assets/octogate-logo-256.png) (256×256 PNG, 6,297 bytes).
-- Demo video URL: **[ENTRANT TO ADD AFTER RECORDING AND UPLOAD]**.
-- Full [mainnet evidence ledger](MAINNET_DEMONSTRATION_EVIDENCE.md), [trust disclosure](TAPEOUT_TRUST_DECISION.md), [judge acceptance](JUDGE_ACCEPTANCE.md), [compliance matrix](COMPETITION_COMPLIANCE.md), and [customer-led video script](CUSTOMER_DEMO_SCRIPT.md).
-- The [planned narration transcript](CUSTOMER_DEMO_SCRIPT.md#planned-narration-transcript) is text for accessibility and review; no video has been recorded or uploaded.
+- Final approved V4 demonstration video (2:24.20): <https://youtu.be/v2EjqGCWVhw>.
+- Full [mainnet evidence ledger](MAINNET_DEMONSTRATION_EVIDENCE.md), [trust disclosure](TAPEOUT_TRUST_DECISION.md), [judge acceptance](JUDGE_ACCEPTANCE.md), [compliance matrix](COMPETITION_COMPLIANCE.md), and [V4 video acceptance record](VIDEO_V4_ACCEPTANCE.md).
+- [CUSTOMER_DEMO_SCRIPT.md](CUSTOMER_DEMO_SCRIPT.md) is an archived earlier recording plan, not the final video's transcript.
 
 | Genuine mainnet component | Address / transaction |
 |---|---|
@@ -69,6 +69,6 @@ This draft claims no revenue, customers, audits, guaranteed returns or current f
 
 1. Open the [official TapeOut Accelerate page](https://web3.okx.com/xlayer/build-x-series) and live application form. The page currently lists **2026-12-07 23:59 UTC** as a *provisional* deadline; confirm it immediately before submission. Form-only requirements could not be independently read by the automated client.
 2. Confirm legal eligibility, code/logo/video rights, project history, team size/roles, contact details, recipient wallet, project X/Telegram details, and any offline-finale availability. Do not invent these fields.
-3. Record and review a 2:50–2:55 video using [CUSTOMER_DEMO_SCRIPT.md](CUSTOMER_DEMO_SCRIPT.md). Keep the simulated Alex demo visually distinct from genuine explorer receipts and the labelled denial replay. Verify final video URL, duration and audio.
+3. Use the approved [V4 video](https://youtu.be/v2EjqGCWVhw) (2:24.20) and [acceptance record](VIDEO_V4_ACCEPTANCE.md). Confirm the link plays and that the simulated Alex story remains distinct from historical explorer receipts and the labelled circuit replay.
 4. Check `assets/octogate-logo-256.png` (256×256, 6,297 bytes) against the live form. Confirm any current social-follow or channel obligations in the form; no account action has been taken here.
-5. Recheck public links, wallet acceptance and disclosures. The owner must explicitly approve submission; no form, video upload, social post or competition entry has been made.
+5. Recheck public links, wallet acceptance and disclosures. The owner must explicitly approve submission; the video is public, but no form, social post or competition entry has been made by this documentation pass.

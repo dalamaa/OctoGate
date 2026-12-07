@@ -68,13 +68,15 @@ The public copy leads with user benefit, unsupported live-control claims were re
 
 [COMMERCIAL_READINESS.md](COMMERCIAL_READINESS.md) defines a proposed free Starter tier, a future Professional convenience/scale tier with illustrative `$15/month` validation pricing, and a future Business tier. Safety, pause, recovery and withdrawals are never paywalled. Developer-led growth, open-source examples, ecosystem partnerships and recurring portfolio operations form the acquisition/retention thesis. No revenue, customer or adoption claim is made.
 
+**Submission update (2026-12-07):** This report retains its original technical evaluation snapshot. Its former video-recording action is complete: the [approved V4 demonstration](https://youtu.be/v2EjqGCWVhw) is public (2:24.20), with a [targeted acceptance record](VIDEO_V4_ACCEPTANCE.md). Competition submission, entrant form details and real-extension wallet acceptance remain separate owner actions.
+
 ## 12. Verified ecosystem contribution
 
 OctoGate can create legitimate X Layer gas use, DEX volume and developer/user onboarding. It demonstrates a meaningful reusable TapeOut authorization case because circuit output gates execution; it does not claim TapeOut earns a fee on every evaluation. DEXs receive legitimate volume/fees, and robot developers avoid rebuilding custody boundaries, authorization and reconciliation. Artificial volume and wash trading are explicitly rejected.
 
 ## 13. Competition compliance
 
-[COMPETITION_COMPLIANCE.md](COMPETITION_COMPLIANCE.md) maps official requirements and judging criteria to evidence and weaknesses. Genuine mainnet deployment, execution, TapeOut denial, revocation and withdrawal receipts now exist. The remaining judge-facing item is a customer-led real-browser walkthrough and video using those receipts. Eligibility, team, IP, social and offline-finale items require entrant confirmation.
+[COMPETITION_COMPLIANCE.md](COMPETITION_COMPLIANCE.md) maps official requirements and judging criteria to evidence and weaknesses. Genuine mainnet deployment, execution, TapeOut denial, revocation and withdrawal receipts exist, and the [final customer-led V4 video](https://youtu.be/v2EjqGCWVhw) is public. Eligibility, team, IP, social and offline-finale items require entrant confirmation.
 
 ## 14. Submission package readiness
 
@@ -82,7 +84,7 @@ OctoGate can create legitimate X Layer gas use, DEX volume and developer/user on
 
 ## 15. Demonstration video readiness
 
-[CUSTOMER_DEMO_SCRIPT.md](CUSTOMER_DEMO_SCRIPT.md) contains a 2:50–2:55 customer-led sequence using the separate simulated demo and historical evidence pages. Its genuine-mainnet evidence gate is satisfied by the explorer-confirmed receipts and Nova denial replay in [MAINNET_DEMONSTRATION_EVIDENCE.md](MAINNET_DEMONSTRATION_EVIDENCE.md). The video has not been recorded or uploaded.
+The [approved V4 demonstration](https://youtu.be/v2EjqGCWVhw) is 2:24.20 and uses the separate simulated customer journey and historical mainnet evidence. The [V4 acceptance record](VIDEO_V4_ACCEPTANCE.md) documents its timing, authorization results and replay distinction. [CUSTOMER_DEMO_SCRIPT.md](CUSTOMER_DEMO_SCRIPT.md) is an archived earlier plan, not the final transcript.
 
 ## 16. Test and verification evidence
 
@@ -105,13 +107,13 @@ Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/mili
 ## 18. Remaining blockers
 
 - Off-device retention of the encrypted backup copies; passwords remain in macOS Keychain and no keys may be shared with OctoGate or the VPS.
-- One final real-browser owner walkthrough and customer-led recording using retained historical activity. OKX mainnet switching was manually observed; signature authentication, session refresh/navigation and disconnection still require direct extension acceptance. Synthetic provider tests alone are insufficient.
-- Entrant identity/eligibility/team/social/offline details, video recording/upload and submission approval.
+- OKX mainnet switching was manually observed; signature authentication, session refresh/navigation and disconnection still require direct real-extension acceptance. Synthetic provider tests alone are insufficient.
+- Entrant identity/eligibility/team/social/offline details and explicit competition submission approval. The approved V4 video is already public.
 - Production hardening beyond the hackathon: audit, normalized ledger/migrations, reorg handling, monitoring and disaster-recovery drill.
 
 ## 19. Exact user actions required
 
-Retain an encrypted off-device copy of the verified backup directory. Run the read-only wallet/browser checklist against the public chain-196 application, record the customer-led video using the separate `/demo` and `/evidence` pages, supply entrant form fields, review the final claims and explicitly authorize submission. Do not recreate the completed mainnet transaction sequence.
+Retain an encrypted off-device copy of the verified backup directory. Run the read-only wallet/browser checklist against the public chain-196 application, supply entrant form fields, confirm the [approved V4 video](https://youtu.be/v2EjqGCWVhw) and final claims, then explicitly authorize submission. Do not recreate the completed mainnet transaction sequence.
 
 ## 20. Decisions requiring explicit approval
 
