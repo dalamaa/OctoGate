@@ -2,6 +2,14 @@
 
 Date: 2026-12-07
 
+## Repository ownership migration housekeeping (2026-12-07)
+
+- Updated all canonical `https://github.com/dalamaa/OctoGate` links in the documentation, submission material, public evidence pages and machine-readable evaluation resources to `https://github.com/milinames/OctoGate`. Historical commits, contributor attribution and product behavior were preserved. `npm run test:evaluation` passed and no old canonical URL remains in the source tree.
+- OctoGate's local `origin` uses `git@github-milinames:milinames/OctoGate.git` with repository-local author `milinames <milinames03@gmail.com>`; the global `dalamaa <lammics001@gmail.com>` identity is unchanged. Documentation commit `8298855` was pushed to `main` without a deployment command.
+- The existing OVH checkout at `/opt/octogate` now uses the transferred HTTPS repository URL. Its checkout remains at the previously deployed commit `f20ac19`; `octogate-backup.timer` is active and `octogate-api-1` remains running and healthy. No Mac private key was copied to the VPS, and no service was restarted.
+- Read-only verification returned HTTP 200 for the public health and config endpoints, with chain 196 reported. Local and remote branch synchronization is 9/9 with a clean worktree. The live evidence/evaluation pages still serve the pre-housekeeping links because no redeployment was performed.
+- Remaining manual actions: inspect GitHub Settings for branch protection, deploy keys, Actions secrets, webhooks and external integrations; deploy commit `8298855` during an approved maintenance window only if the live page links must change immediately.
+
 ## Final UI/UX and composable rule-builder correction (public deployment and acceptance complete)
 
 - Corrected the shared demo form language and hierarchy. Individual protections now use a robot summary plus Capital protection, Loss protection, Spending limits, Trading permissions and Trading conditions groups. Long labels are shortened without changing accounting semantics; labels are 13px/regular-medium, values are 14px/regular, inputs are 43px with stable aligned label rows, and helper text is kept outside the alignment calculation.
