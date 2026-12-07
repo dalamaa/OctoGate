@@ -100,7 +100,7 @@ Automated wallet harnesses are not real extension acceptance. The user confirmed
 
 ## 17. Public deployment and revision
 
-Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/dalamaa/OctoGate`. Mainnet configuration revision `e06e263` was deployed after checksum-backed PostgreSQL backup `octogate-postgres-20261203T101047Z.dump`. Customer-showcase revision `5a3c5ec` was later pushed and deployed by rebuilding **only** the API container. The API and private PostgreSQL remained healthy, the backup timer active, synthetic routing is disabled, server broadcasting is false, and public chain/factory/controller/router/token values match the confirmed deployment. Public Playwright passed at 1440×900 and 390×844 with no horizontal overflow. The pre-existing public sandbox response hash was unchanged after deployment. The current evidence and any later test-only revision are recorded in `PROGRESS.md`.
+Public URL: `https://octogate.penipex.com`. Repository: `https://github.com/milinames/OctoGate`. Mainnet configuration revision `e06e263` was deployed after checksum-backed PostgreSQL backup `octogate-postgres-20261203T101047Z.dump`. Customer-showcase revision `5a3c5ec` was later pushed and deployed by rebuilding **only** the API container. The API and private PostgreSQL remained healthy, the backup timer active, synthetic routing is disabled, server broadcasting is false, and public chain/factory/controller/router/token values match the confirmed deployment. Public Playwright passed at 1440×900 and 390×844 with no horizontal overflow. The pre-existing public sandbox response hash was unchanged after deployment. The current evidence and any later test-only revision are recorded in `PROGRESS.md`.
 
 ## 18. Remaining blockers
 

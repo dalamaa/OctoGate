@@ -17,13 +17,13 @@
     "evaluation": "https://octogate.penipex.com/evaluation",
     "simulatedDemo": "https://octogate.penipex.com/demo",
     "historicalEvidence": "https://octogate.penipex.com/evidence",
-    "repository": "https://github.com/dalamaa/OctoGate",
+    "repository": "https://github.com/milinames/OctoGate",
     "developerApi": "https://octogate.penipex.com/v1/openapi.json",
-    "developerExamples": "https://github.com/dalamaa/OctoGate/tree/main/examples/robots",
-    "evidenceLedger": "https://github.com/dalamaa/OctoGate/blob/main/MAINNET_DEMONSTRATION_EVIDENCE.md",
-    "trustDisclosure": "https://github.com/dalamaa/OctoGate/blob/main/TAPEOUT_TRUST_DECISION.md",
-    "capabilityMatrix": "https://github.com/dalamaa/OctoGate/blob/main/CAPABILITY_MATRIX.md",
-    "commercialReadiness": "https://github.com/dalamaa/OctoGate/blob/main/COMMERCIAL_READINESS.md",
+    "developerExamples": "https://github.com/milinames/OctoGate/tree/main/examples/robots",
+    "evidenceLedger": "https://github.com/milinames/OctoGate/blob/main/MAINNET_DEMONSTRATION_EVIDENCE.md",
+    "trustDisclosure": "https://github.com/milinames/OctoGate/blob/main/TAPEOUT_TRUST_DECISION.md",
+    "capabilityMatrix": "https://github.com/milinames/OctoGate/blob/main/CAPABILITY_MATRIX.md",
+    "commercialReadiness": "https://github.com/milinames/OctoGate/blob/main/COMMERCIAL_READINESS.md",
     "competitionRules": "https://web3.okx.com/xlayer/build-x-series"
   },
   "evidenceClasses": {
@@ -54,7 +54,7 @@
     "components": ["owner-signed factory/controller actions", "three isolated RobotVault contracts", "robot-scoped API credentials", "independent executor signers", "Fastify preparation API", "PostgreSQL durable records", "receipt reconciliation worker", "Uniswap V3 spot execution", "TapeOut Breaker #17 entry authorization"],
     "serverHasOwnerOrExecutorKeys": false,
     "serverBroadcastsTransactions": false,
-    "source": "https://github.com/dalamaa/OctoGate/blob/main/ARCHITECTURE.md"
+    "source": "https://github.com/milinames/OctoGate/blob/main/ARCHITECTURE.md"
   },
   "mainnetProof": {
     "status": "completed historical bounded demonstration; all executor permissions and scoped API credentials revoked and vaults emptied",
@@ -85,7 +85,7 @@
     "denialEvidence": "Nova's failed mainnet receipt plus a separate previous-block replay of step(17, 0x00, 0x0c) returning deny 0x00 and PolicyDenied before the router.",
     "finalVaultBalances": "0 OKB, 0 WOKB and 0 USDT0 in each of three vaults",
     "withdrawnOutput": "12,130 USDT0 base units returned to owner",
-    "source": "https://github.com/dalamaa/OctoGate/blob/main/MAINNET_DEMONSTRATION_EVIDENCE.md"
+    "source": "https://github.com/milinames/OctoGate/blob/main/MAINNET_DEMONSTRATION_EVIDENCE.md"
   },
   "implementedCapabilities": ["owner-controlled portfolio discovery and creation", "three independent robot vaults in the bounded proof", "fixed-token allocation and token-unit trade limits", "asset and router allowlists", "pause and exit-only controls", "directed cross-robot entry conflict", "scoped credentials and executor revocation", "owner-only withdrawals", "durable order states and receipt reconciliation"],
   "unsupportedOrUnverified": ["percentage allocation or spend controls", "live weekly drawdown or loss limits", "live calendar and market-price rules", "live conditional position closure", "10,000-robot capacity or cost", "audited or production-safe contracts", "verified paying customers or revenue", "full real-OKX extension sign-in, refresh and disconnect acceptance"],
@@ -97,19 +97,19 @@
     "evidenceBaselineRevision": "ce440a4",
     "testResults": "This focused demo release: TypeScript build/typecheck, evidence consistency, 30 browser-local conditional-evaluator checks, local and public Playwright desktop/mobile, wallet-provider/auth harnesses, security/sandbox/automation smoke tests passed. Earlier release tests included 18 controller tests. Public browser checks covered actual sandbox Controls read-only and separately isolated browser-local rules applied to demo order checks, not a real wallet extension or an audit.",
     "deploymentStatus": "Public HTTPS release 579d79e passed desktop/mobile browser acceptance; API and PostgreSQL were healthy, broadcasting disabled and the public sandbox digest unchanged. Final documentation revision is recorded in PROGRESS.md; no blockchain transaction occurred.",
-    "source": "https://github.com/dalamaa/OctoGate/blob/main/PROGRESS.md"
+    "source": "https://github.com/milinames/OctoGate/blob/main/PROGRESS.md"
   },
   "security": {
     "trustAssumptions": ["OctoGate and integrated contracts are unaudited", "official TapeOut factory remains unsealed", "official factory implementation differs from published TAP-21 reference", "bounded proof relied on processor/beacon code and implementation pins, not an immutability claim"],
     "ownerRecovery": "TapeOut failure does not gate owner-only withdrawal; the three proof vaults were withdrawn to zero.",
-    "source": "https://github.com/dalamaa/OctoGate/blob/main/TAPEOUT_TRUST_DECISION.md"
+    "source": "https://github.com/milinames/OctoGate/blob/main/TAPEOUT_TRUST_DECISION.md"
   },
   "commercial": {
     "status": "hypothesis, not launched commercial traction",
     "acquisition": "Open-source integrations and developer/partner discovery are proposed channels.",
     "retention": "Recurring monitoring, allocations, controls and credential operations are proposed drivers.",
     "monetization": "Free essential controls with possible future paid convenience/scale features; no payments or customers claimed.",
-    "source": "https://github.com/dalamaa/OctoGate/blob/main/COMMERCIAL_READINESS.md"
+    "source": "https://github.com/milinames/OctoGate/blob/main/COMMERCIAL_READINESS.md"
   },
   "competition": {
     "publishedCriteria": ["user value and commercial potential", "innovation", "ecosystem integration", "product readiness and UX"],

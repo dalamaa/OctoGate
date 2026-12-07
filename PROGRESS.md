@@ -462,7 +462,7 @@ Start the final local server for manual browser inspection at the reported loopb
 - A candidate encrypted Foundry keystore still exists outside the repository at `/private/tmp/octogate-dev-keystore/octogate-dev`, and `cast wallet list --dir /private/tmp/octogate-dev-keystore` recognizes the account name `octogate-dev`. Its password is not available in the current environment, so the keystore-to-funded-address match and any signing operation remain unverified. No private key was printed, read into project files, or committed.
 - No testnet broadcast was attempted in this audit. The remaining deployment blocker is the missing unlock authorization for the candidate owner keystore; a factory deployment, owner portfolio creation, executor configuration, and all subsequent receipts require that signer.
 - Homebrew PostgreSQL 16 is installed but not running as a service (`brew services` reports `postgresql@16 none`, port 5432 closed). The application now supports `OCTOGATE_DATABASE_URL` through a free local PostgreSQL snapshot repository, with JSON fallback; an isolated PostgreSQL restart/idempotency/reconciliation smoke test passed. No paid hosted service was introduced.
-- GitHub push remains blocked by the environment's sensitive-egress review for the configured `https://github.com/dalamaa/OctoGate.git` origin. Local commits are preserved on `fix/ui-functional-validation`; no force-push or branch-protection bypass was attempted.
+- GitHub push remains blocked by the environment's sensitive-egress review for the configured `https://github.com/milinames/OctoGate.git` origin. Local commits are preserved on `fix/ui-functional-validation`; no force-push or branch-protection bypass was attempted.
 
 ### Required user intervention
 

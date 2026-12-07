@@ -35,7 +35,7 @@ This text matches the narration column above. It is a script, not a transcript o
 
 ## Recording gates
 
-Pre-open the public [product](https://octogate.penipex.com), [interactive demo](https://octogate.penipex.com/demo), [historical evidence](https://octogate.penipex.com/evidence), and [full ledger](https://github.com/dalamaa/OctoGate/blob/main/MAINNET_DEMONSTRATION_EVIDENCE.md). From the evidence page, pre-open the linked Atlas, Nova-denial, Orion, Atlas-deactivation, Nova-success, revocation and withdrawal explorer receipts. Verify the browser tabs' chain and hash before capture; do not open unrelated wallet tabs or credential-bearing terminals.
+Pre-open the public [product](https://octogate.penipex.com), [interactive demo](https://octogate.penipex.com/demo), [historical evidence](https://octogate.penipex.com/evidence), and [full ledger](https://github.com/milinames/OctoGate/blob/main/MAINNET_DEMONSTRATION_EVIDENCE.md). From the evidence page, pre-open the linked Atlas, Nova-denial, Orion, Atlas-deactivation, Nova-success, revocation and withdrawal explorer receipts. Verify the browser tabs' chain and hash before capture; do not open unrelated wallet tabs or credential-bearing terminals.
 
 - Rehearse the live public screens and verify every linked receipt before recording. A recording of local or staging UI is not a public-product demonstration.
 - Keep the `/demo` banner visible while using fictional balances. Never cut from a simulated allowed order directly to a historical receipt as if they were the same event.
